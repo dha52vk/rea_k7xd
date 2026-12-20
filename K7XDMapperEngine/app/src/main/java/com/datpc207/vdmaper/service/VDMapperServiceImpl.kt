@@ -594,6 +594,15 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         }
 
         if (paused) {
+            if (keyName == "BTN_LEFT" && !inputDisabled && !capturingKey) {
+                mouseDown = pressed
+                if (pressed) {
+                    injector.down(PTR_VIRTUAL_MOUSE, mouseX, mouseY)
+                } else {
+                    injector.up(PTR_VIRTUAL_MOUSE, mouseX, mouseY)
+                }
+                return
+            }
             if (!pressed) releaseKeyStateIfHeld(keyName)
             return
         }
@@ -620,7 +629,15 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     override fun onMouseDeltaBatch(dx: Int, dy: Int, count: Int) {
         rawMouseDx += dx
         rawMouseDy += dy
-        if (paused || inputDisabled) return
+        if (inputDisabled) return
+        if (paused) {
+            mouseX = (mouseX + dx * mouseSensScale).coerceIn(0f, screenWidth.toFloat())
+            mouseY = (mouseY + dy * mouseSensScale).coerceIn(0f, screenHeight.toFloat())
+            if (mouseDown) {
+                injector.move(PTR_VIRTUAL_MOUSE, mouseX, mouseY)
+            }
+            return
+        }
 
         // Active radial drag overrides camera look while held
         if (activeRadials.isNotEmpty()) {

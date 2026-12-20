@@ -28,6 +28,7 @@ import android.os.Looper
 import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
+import android.view.Choreographer
 import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
@@ -96,8 +97,13 @@ class FloatingOverlayService : Service() {
     private var menuView: View? = null
     private var hintsOverlay: FrameLayout? = null
     private var editorOverlay: FrameLayout? = null
-    private var cursorView: ImageView? = null
+    private var cursorView: FrameLayout? = null
+    private var cursorIcon: ImageView? = null
     private var cursorParams: WindowManager.LayoutParams? = null
+    private var lastCursorX = -1f
+    private var lastCursorY = -1f
+    private var lastCursorVisible = false
+    private var cursorChoreoRunning = false
     private var crosshairView: View? = null
     private var fpsBadge: TextView? = null
     private var toastView: TextView? = null
@@ -116,6 +122,28 @@ class FloatingOverlayService : Service() {
     private val elevateCursorRunnable = Runnable {
         cursorElevateScheduled = false
         ensureCursorOnTop()
+    }
+
+    private val cursorFrameCallback = object : Choreographer.FrameCallback {
+        override fun doFrame(frameTimeNanos: Long) {
+            if (!cursorChoreoRunning) return
+            if (inGame) {
+                val svc = ShizukuServiceManager.service
+                if (svc != null && svc.isActive) {
+                    runCatching {
+                        val vmPacked = svc.takeVirtualMouseStatePacked()
+                        val fpsMode = (vmPacked and 1L) != 0L
+                        val y = ((vmPacked ushr 1) and 0x7fffffffL).toInt()
+                        val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
+                        val cursorShouldShow = !overlayHidden && (!fpsMode || menuView != null || editMode)
+                        updateCursorPosition(x, y, cursorShouldShow)
+                    }
+                }
+            }
+            if (cursorChoreoRunning) {
+                Choreographer.getInstance().postFrameCallback(this)
+            }
+        }
     }
 
     private val positions = mutableListOf<KeyPositionManager.KeyPosition>()
@@ -183,13 +211,6 @@ class FloatingOverlayService : Service() {
                 val svc = ShizukuServiceManager.service
                 if (svc != null && svc.isActive) {
                     runCatching {
-                        val vmPacked = svc.takeVirtualMouseStatePacked()
-                        val fpsMode = (vmPacked and 1L) != 0L
-                        val y = ((vmPacked ushr 1) and 0x7fffffffL).toInt()
-                        val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
-                        val cursorShouldShow = !overlayHidden && (!fpsMode || menuView != null || editMode)
-                        updateCursorPosition(x, y, cursorShouldShow)
-
                         val ctrlPacked = svc.takeControlEventsPacked()
                         if ((ctrlPacked and 1L) != 0L) {
                             overlayHidden = !overlayHidden
@@ -202,7 +223,7 @@ class FloatingOverlayService : Service() {
                     }
                 }
             }
-            mainHandler.postDelayed(this, 16L)
+            mainHandler.postDelayed(this, 100L)
         }
     }
 
@@ -284,13 +305,26 @@ class FloatingOverlayService : Service() {
         mainHandler.post(foregroundCheckRunnable)
         mainHandler.removeCallbacks(pollRunnable)
         mainHandler.post(pollRunnable)
+        startCursorChoreographer()
         return START_STICKY
+    }
+
+    private fun startCursorChoreographer() {
+        if (cursorChoreoRunning) return
+        cursorChoreoRunning = true
+        Choreographer.getInstance().postFrameCallback(cursorFrameCallback)
+    }
+
+    private fun stopCursorChoreographer() {
+        cursorChoreoRunning = false
+        runCatching { Choreographer.getInstance().removeFrameCallback(cursorFrameCallback) }
     }
 
     override fun onDestroy() {
         ShizukuServiceManager.removeConnectionListener(shizukuConnListener)
         runCatching { displayManager.unregisterDisplayListener(displayListener) }
         runCatching { unregisterReceiver(screenReceiver) }
+        stopCursorChoreographer()
         mainHandler.removeCallbacksAndMessages(null)
         dismissActiveDialog()
         if (editMode) {
@@ -424,7 +458,10 @@ class FloatingOverlayService : Service() {
         removeViewSafe(menuView); menuView = null
         removeViewSafe(hintsOverlay); hintsOverlay = null
         removeViewSafe(editorOverlay); editorOverlay = null
-        removeViewSafe(cursorView); cursorView = null; cursorParams = null
+        removeViewSafe(cursorView); cursorView = null; cursorIcon = null; cursorParams = null
+        lastCursorX = -1f
+        lastCursorY = -1f
+        lastCursorVisible = false
         removeViewSafe(crosshairView); crosshairView = null
         removeViewSafe(fpsBadge); fpsBadge = null
         removeViewSafe(toastView); toastView = null
@@ -476,6 +513,10 @@ class FloatingOverlayService : Service() {
         }
         activeDialog = dlg
         dlg.show()
+        mainHandler.post { ensureCursorOnTop(force = true) }
+        mainHandler.postDelayed({
+            if (activeDialog === dlg) ensureCursorOnTop(force = true)
+        }, 80L)
     }
 
     private fun loadSlotData() {
@@ -788,6 +829,8 @@ class FloatingOverlayService : Service() {
         }
         addViewSafe(root, params)
         rebuildEditorViews()
+        cursorIcon?.visibility = if (!overlayHidden) View.VISIBLE else View.GONE
+        mainHandler.post { ensureCursorOnTop(force = true) }
     }
 
     private fun currentWasdLabels(): Array<String> {
@@ -1349,6 +1392,10 @@ class FloatingOverlayService : Service() {
         }
         keyCaptureDialog = dlg
         dlg.show()
+        mainHandler.post { ensureCursorOnTop(force = true) }
+        mainHandler.postDelayed({
+            if (keyCaptureDialog === dlg) ensureCursorOnTop(force = true)
+        }, 80L)
         mainHandler.postDelayed(pollCapture, 80L)
     }
 
@@ -1894,6 +1941,7 @@ class FloatingOverlayService : Service() {
         removeViewSafe(cursorView)
         if (!inGame) {
             cursorView = null
+            cursorIcon = null
             cursorParams = null
             return
         }
@@ -1901,7 +1949,7 @@ class FloatingOverlayService : Service() {
         val customPath = AppPreferences.getSelectedCursorPath(this)
         val skinIdx = AppPreferences.getSelectedCursorSkin(this)
         val iv = ImageView(this).apply {
-            visibility = View.GONE
+            visibility = if (lastCursorVisible) View.VISIBLE else View.GONE
             val customBmp = customPath?.takeIf { File(it).exists() }?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
             if (customBmp != null) {
                 setImageBitmap(customBmp)
@@ -1910,14 +1958,30 @@ class FloatingOverlayService : Service() {
             } else {
                 setImageBitmap(renderBuiltInCursor(skinIdx, sz))
             }
+            if (lastCursorX >= 0f && lastCursorY >= 0f) {
+                translationX = lastCursorX
+                translationY = lastCursorY
+            }
         }
-        val params = baseOverlayParams(sz, sz, notFocusable = true, notTouchable = true).apply {
+        val container = FrameLayout(this).apply {
+            isClickable = false
+            isFocusable = false
+            setLayerType(View.LAYER_TYPE_HARDWARE, null)
+            addView(iv, FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.START))
+        }
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply {
             gravity = Gravity.TOP or Gravity.START
             title = "VDM-Cursor"
         }
-        cursorView = iv
+        cursorView = container
+        cursorIcon = iv
         cursorParams = params
-        addViewSafe(iv, params)
+        addViewSafe(container, params)
     }
 
     private fun renderBuiltInCursor(skinIdx: Int, sizePx: Int): Bitmap {
@@ -1951,13 +2015,22 @@ class FloatingOverlayService : Service() {
     }
 
     private fun updateCursorPosition(x: Int, y: Int, visible: Boolean) {
-        val iv = cursorView ?: return
-        val params = cursorParams ?: return
-        iv.visibility = if (visible) View.VISIBLE else View.GONE
-        if (visible && (params.x != x || params.y != y)) {
-            params.x = x
-            params.y = y
-            runCatching { windowManager.updateViewLayout(iv, params) }
+        val iv = cursorIcon ?: return
+        if (lastCursorVisible != visible) {
+            lastCursorVisible = visible
+            iv.visibility = if (visible) View.VISIBLE else View.GONE
+        }
+        if (visible) {
+            val fx = x.toFloat()
+            val fy = y.toFloat()
+            if (lastCursorX != fx) {
+                lastCursorX = fx
+                iv.translationX = fx
+            }
+            if (lastCursorY != fy) {
+                lastCursorY = fy
+                iv.translationY = fy
+            }
         }
     }
 
@@ -2074,7 +2147,10 @@ class FloatingOverlayService : Service() {
         if (!editMode) bubbleView?.visibility = vis
         crosshairView?.visibility = vis
         fpsBadge?.visibility = vis
-        if (!inGame || overlayHidden) cursorView?.visibility = View.GONE
+        if (!inGame || overlayHidden) {
+            lastCursorVisible = false
+            cursorIcon?.visibility = View.GONE
+        }
         updateHintsOverlay()
     }
 
@@ -2112,15 +2188,17 @@ class FloatingOverlayService : Service() {
         mainHandler.post(elevateCursorRunnable)
     }
 
-    private fun ensureCursorOnTop() {
-        val iv = cursorView ?: return
+    private fun ensureCursorOnTop(force: Boolean = false) {
+        val container = cursorView ?: return
         val params = cursorParams ?: return
-        if (!inGame || cursorWindowSeq >= topWindowSeq) return
-        if (iv.parent != null) {
-            runCatching { windowManager.removeView(iv) }
+        if (!inGame) return
+        if (!force && cursorWindowSeq >= topWindowSeq) return
+        if (force) topWindowSeq++
+        if (container.parent != null) {
+            runCatching { windowManager.removeView(container) }
         }
         runCatching {
-            windowManager.addView(iv, params)
+            windowManager.addView(container, params)
             cursorWindowSeq = topWindowSeq
         }.onFailure {
             Log.e(TAG, "ensureCursorOnTop failed: ${it.message}")
