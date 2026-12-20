@@ -129,7 +129,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private var evMappingTarget = 0
 
     // Key & loop tracking
-    private val activeKeyPointers = ConcurrentHashMap<String, Pair<Long, Pair<Float, Float>>>()
+    private val activeKeyPointers = ConcurrentHashMap<Long, Pair<Float, Float>>()
     private val autoTapFlags = ConcurrentHashMap<String, AtomicBoolean>()
     private val activeRadials = ConcurrentHashMap<String, RadialState>()
     private val pressedKeys = ConcurrentHashMap.newKeySet<String>()
@@ -714,24 +714,28 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             return
         }
 
-        // Mapped TAP / HOLD / SWIPE keys
-        profile.keys.firstOrNull { EvdevKeyMapper.normalize(it.keyCode) == key }?.let { mk ->
-            dispatchMappedKey(mk, pressed)
-        }
+        // Mapped TAP / HOLD / SWIPE keys (support up to 5 simultaneous bindings per key, matching a.smali)
+        profile.keys
+            .filter { EvdevKeyMapper.normalize(it.keyCode) == key }
+            .take(5)
+            .forEachIndexed { idx, mk ->
+                dispatchMappedKey(mk, pressed, idx)
+            }
     }
 
-    private fun dispatchMappedKey(mk: MappedKey, pressed: Boolean) {
-        val ptrId = PTR_KEY_BASE + (mk.keyCode.hashCode() and 0x3f)
+    private fun dispatchMappedKey(mk: MappedKey, pressed: Boolean, bindingIndex: Int = 0) {
+        val normKey = EvdevKeyMapper.normalize(mk.keyCode)
+        val ptrId = PTR_KEY_BASE + (((normKey.hashCode() and 0x7fffffff) % 10000).toLong() * 10L) + bindingIndex
         when (mk.actionType) {
             KeyActionType.TAP, KeyActionType.HOLD -> {
                 if (pressed) {
                     val (rx, ry) = applyRandomOffset(mk.x.toFloat(), mk.y.toFloat(), randomClickEnabled, randomClickRadius)
-                    activeKeyPointers[mk.keyCode] = ptrId to (rx to ry)
+                    activeKeyPointers[ptrId] = rx to ry
                     injector.down(ptrId, rx, ry)
                 } else {
-                    val prev = activeKeyPointers.remove(mk.keyCode)
-                    val px = prev?.second?.first ?: mk.x.toFloat()
-                    val py = prev?.second?.second ?: mk.y.toFloat()
+                    val prev = activeKeyPointers.remove(ptrId)
+                    val px = prev?.first ?: mk.x.toFloat()
+                    val py = prev?.second ?: mk.y.toFloat()
                     injector.up(ptrId, px, py)
                 }
             }

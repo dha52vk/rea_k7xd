@@ -42,11 +42,13 @@ class MultiTouchInjector {
     private val pointerCoords = Array(MAX_POINTERS) {
         MotionEvent.PointerCoords().apply {
             pressure = 1.0f
-            size = 1.0f
+            size = 0.05f
         }
     }
 
     private val activeIds = LongArray(MAX_POINTERS) { -1L }
+    private val activeCompactIds = IntArray(MAX_POINTERS) { -1 }
+    private val compactIdUsed = BooleanArray(MAX_POINTERS)
     private val activeXs = FloatArray(MAX_POINTERS)
     private val activeYs = FloatArray(MAX_POINTERS)
     private var activeCount = 0
@@ -142,6 +144,22 @@ class MultiTouchInjector {
         return -1
     }
 
+    private fun allocateCompactId(): Int {
+        for (id in 0 until MAX_POINTERS) {
+            if (!compactIdUsed[id]) {
+                compactIdUsed[id] = true
+                return id
+            }
+        }
+        return -1
+    }
+
+    private fun releaseCompactId(id: Int) {
+        if (id in 0 until MAX_POINTERS) {
+            compactIdUsed[id] = false
+        }
+    }
+
     @Synchronized
     private fun processEvent(ev: QueuedTouch) {
         val now = SystemClock.uptimeMillis()
@@ -155,8 +173,11 @@ class MultiTouchInjector {
                     return
                 }
                 if (activeCount >= MAX_POINTERS) return
+                val compactId = allocateCompactId()
+                if (compactId < 0) return
                 val idx = activeCount
                 activeIds[idx] = ev.pointerId
+                activeCompactIds[idx] = compactId
                 activeXs[idx] = ev.x
                 activeYs[idx] = ev.y
                 activeCount++
@@ -179,36 +200,44 @@ class MultiTouchInjector {
                 if (idx < 0) return
                 activeXs[idx] = ev.x
                 activeYs[idx] = ev.y
+                val releasedCompactId = activeCompactIds[idx]
                 if (activeCount == 1) {
-                    dispatch(now, MotionEvent.ACTION_UP)
+                    dispatch(now, MotionEvent.ACTION_UP, liftIndex = idx)
                     activeCount = 0
                 } else {
-                    dispatch(now, MotionEvent.ACTION_POINTER_UP or (idx shl MotionEvent.ACTION_POINTER_INDEX_SHIFT))
+                    dispatch(now, MotionEvent.ACTION_POINTER_UP or (idx shl MotionEvent.ACTION_POINTER_INDEX_SHIFT), liftIndex = idx)
                     for (j in idx until activeCount - 1) {
                         activeIds[j] = activeIds[j + 1]
+                        activeCompactIds[j] = activeCompactIds[j + 1]
                         activeXs[j] = activeXs[j + 1]
                         activeYs[j] = activeYs[j + 1]
                     }
                     activeCount--
                 }
+                releaseCompactId(releasedCompactId)
             }
             3 -> { // CANCEL_ALL
                 if (activeCount > 0) {
                     dispatch(now, MotionEvent.ACTION_CANCEL)
                     activeCount = 0
                 }
+                compactIdUsed.fill(false)
+                activeIds.fill(-1L)
+                activeCompactIds.fill(-1)
             }
         }
     }
 
-    private fun dispatch(eventTime: Long, action: Int) {
+    private fun dispatch(eventTime: Long, action: Int, liftIndex: Int = -1) {
         if (activeCount <= 0) return
         val im = inputManagerInstance ?: return
         val method = injectMethod ?: return
         for (i in 0 until activeCount) {
-            pointerProperties[i].id = (activeIds[i].toInt() and 0x7fff)
+            pointerProperties[i].id = activeCompactIds[i]
             pointerCoords[i].x = activeXs[i]
             pointerCoords[i].y = activeYs[i]
+            pointerCoords[i].pressure = if (i == liftIndex || action == MotionEvent.ACTION_CANCEL) 0.0f else 1.0f
+            pointerCoords[i].size = 0.05f
         }
         val ev = MotionEvent.obtain(
             downTime,

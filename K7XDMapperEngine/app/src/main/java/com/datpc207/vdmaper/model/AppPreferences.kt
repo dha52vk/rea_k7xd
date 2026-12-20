@@ -661,7 +661,7 @@ object AppPreferences {
         positions.forEach { pos ->
             val px = (coordToRatioX(pos.x) * screenWidth).toInt().coerceIn(0, screenWidth.coerceAtLeast(1))
             val py = (coordToRatioY(pos.y) * screenHeight).toInt().coerceIn(0, screenHeight.coerceAtLeast(1))
-            val sizePx = if (pos.sizeRatio > 0f) (pos.sizeRatio * screenWidth.coerceAtMost(screenHeight)).toInt() else pos.size.coerceAtLeast(80)
+            val sizePx = if (pos.sizeRatio > 0f) (pos.sizeRatio * screenWidth).toInt().coerceAtLeast(28) else pos.size.coerceAtLeast(80)
             when (pos.key) {
                 "KEY_FPS_LOOK" -> {
                     fpsEnabled = true
