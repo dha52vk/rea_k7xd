@@ -25,6 +25,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.provider.Settings
 import android.util.DisplayMetrics
 import android.util.Log
 import android.view.Gravity
@@ -97,7 +98,6 @@ class FloatingOverlayService : Service() {
     private var cursorView: ImageView? = null
     private var cursorParams: WindowManager.LayoutParams? = null
     private var crosshairView: View? = null
-    private var pointerLocationView: PointerLocationOverlayView? = null
     private var fpsBadge: TextView? = null
     private var toastView: TextView? = null
     private var activeDialog: AlertDialog? = null
@@ -107,7 +107,6 @@ class FloatingOverlayService : Service() {
     private var hintsVisible = true
     private var overlayHidden = false
     private var fpsMonitoring = false
-    private var pointerLocationEnabled = false
     private var selectedWidgetTag: String? = null
     private var topWindowSeq = 0L
     private var cursorWindowSeq = -1L
@@ -189,9 +188,6 @@ class FloatingOverlayService : Service() {
                         val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
                         val cursorShouldShow = !overlayHidden && (!fpsMode || menuView != null || editMode)
                         updateCursorPosition(x, y, cursorShouldShow)
-                        if (pointerLocationEnabled && !editMode) {
-                            pointerLocationView?.updatePointer(x.toFloat(), y.toFloat(), fpsMode)
-                        }
 
                         val ctrlPacked = svc.takeControlEventsPacked()
                         if ((ctrlPacked and 1L) != 0L) {
@@ -368,7 +364,6 @@ class FloatingOverlayService : Service() {
                 updateHintsOverlay()
             }
             setupCrosshairOverlay()
-            setupPointerLocationOverlay()
         }
     }
 
@@ -392,7 +387,6 @@ class FloatingOverlayService : Service() {
             setupFloatingBubble()
             setupCrosshairOverlay()
             setupFpsOverlay()
-            setupPointerLocationOverlay()
             updateHintsOverlay()
             setupCursorOverlay()
             applyOverlayVisibility()
@@ -430,7 +424,6 @@ class FloatingOverlayService : Service() {
         removeViewSafe(editorOverlay); editorOverlay = null
         removeViewSafe(cursorView); cursorView = null; cursorParams = null
         removeViewSafe(crosshairView); crosshairView = null
-        removeViewSafe(pointerLocationView); pointerLocationView = null
         removeViewSafe(fpsBadge); fpsBadge = null
         removeViewSafe(toastView); toastView = null
         topWindowSeq = 0L
@@ -1684,9 +1677,12 @@ class FloatingOverlayService : Service() {
             setText(R.string.show_fps)
             isChecked = AppPreferences.getShowFps(this@FloatingOverlayService, targetPackage)
         }
+        val systemPtrOn = runCatching {
+            Settings.System.getInt(contentResolver, "pointer_location", 0) != 0
+        }.getOrDefault(false)
         val swPtr = Switch(ctx).apply {
             setText(R.string.pointer_location)
-            isChecked = AppPreferences.getPointerLocation(this@FloatingOverlayService, targetPackage)
+            isChecked = systemPtrOn
         }
         val swArea = Switch(ctx).apply {
             setText(R.string.cursor_area_limit)
@@ -1756,8 +1752,10 @@ class FloatingOverlayService : Service() {
                     svc?.setMouseSensitivity(1 + seekSens.progress)
                     svc?.setPollingRate(pollHz)
                 }
+                if (swPtr.isChecked != systemPtrOn) {
+                    setSystemPointerLocation(swPtr.isChecked)
+                }
                 setupFpsOverlay()
-                setupPointerLocationOverlay()
                 updateHintsOverlay()
             }
             .setNegativeButton(R.string.cancel, null)
@@ -1946,22 +1944,13 @@ class FloatingOverlayService : Service() {
         addViewSafe(v, params)
     }
 
-    private fun setupPointerLocationOverlay() {
-        removeViewSafe(pointerLocationView)
-        pointerLocationEnabled = AppPreferences.getPointerLocation(this, targetPackage)
-        if (!inGame || !pointerLocationEnabled) {
-            pointerLocationView = null
-            return
+    private fun setSystemPointerLocation(enabled: Boolean) {
+        val value = if (enabled) 1 else 0
+        bgExecutor.execute {
+            runCatching {
+                ShizukuServiceManager.service?.executeCommand("settings put system pointer_location $value")
+            }
         }
-        val v = PointerLocationOverlayView(this)
-        pointerLocationView = v
-        val params = baseOverlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            notFocusable = true,
-            notTouchable = true
-        ).apply { title = "VDM-Pointer" }
-        addViewSafe(v, params)
     }
 
     private fun setupFpsOverlay() {
@@ -2037,7 +2026,6 @@ class FloatingOverlayService : Service() {
         val vis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
         if (!editMode) bubbleView?.visibility = vis
         crosshairView?.visibility = vis
-        pointerLocationView?.visibility = vis
         fpsBadge?.visibility = vis
         if (!inGame || overlayHidden) cursorView?.visibility = View.GONE
         updateHintsOverlay()
@@ -2134,33 +2122,6 @@ class FloatingOverlayService : Service() {
                     canvas.drawLine(sx, sy, ex, ey, paint)
                 }
             }
-        }
-    }
-
-    private class PointerLocationOverlayView(context: Context) : View(context) {
-        private var px = 0f
-        private var py = 0f
-        private var fpsActive = false
-        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = 0x9900E5FF.toInt()
-            strokeWidth = 1.5f * resources.displayMetrics.density
-        }
-        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-            color = Color.WHITE
-            textSize = 11f * resources.displayMetrics.density
-            setShadowLayer(3f, 0f, 0f, Color.BLACK)
-        }
-
-        fun updatePointer(x: Float, y: Float, fpsMode: Boolean) {
-            px = x; py = y; fpsActive = fpsMode
-            invalidate()
-        }
-
-        override fun onDraw(canvas: Canvas) {
-            canvas.drawLine(px, 0f, px, height.toFloat(), linePaint)
-            canvas.drawLine(0f, py, width.toFloat(), py, linePaint)
-            val mode = if (fpsActive) "FPS" else "CURSOR"
-            canvas.drawText("X:${px.toInt()} Y:${py.toInt()} [$mode]", 16f, 40f * resources.displayMetrics.density, textPaint)
         }
     }
 }
