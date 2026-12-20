@@ -78,6 +78,7 @@ class FloatingOverlayService : Service() {
     private val fpsExecutor = Executors.newSingleThreadExecutor()
     private val fpsMonitor = FpsMonitor()
     private val fgCheckInFlight = AtomicBoolean(false)
+    private val fpsCheckInFlight = AtomicBoolean(false)
 
     private var targetPackage: String = ""
     private var activeSlot: Int = 1
@@ -211,10 +212,13 @@ class FloatingOverlayService : Service() {
     private val fpsRunnable = object : Runnable {
         override fun run() {
             if (!fpsMonitoring || !inGame) return
-            fpsExecutor.execute {
-                val fps = fpsMonitor.sampleFps(targetPackage)
-                mainHandler.post {
-                    fpsBadge?.text = "$fps FPS"
+            if (fpsCheckInFlight.compareAndSet(false, true)) {
+                fpsExecutor.execute {
+                    val fps = runCatching { fpsMonitor.sampleFps(targetPackage) }.getOrDefault(0)
+                    fpsCheckInFlight.set(false)
+                    mainHandler.post {
+                        fpsBadge?.text = "$fps FPS"
+                    }
                 }
             }
             mainHandler.postDelayed(this, 1000L)
@@ -373,6 +377,7 @@ class FloatingOverlayService : Service() {
         inGame = nowInGame
         Log.d(TAG, "setInGame($nowInGame) target=$targetPackage size=${screenWidth}x${screenHeight}")
         if (nowInGame) {
+            fpsMonitor.reset()
             updateDisplayMetrics()
             loadSlotData()
             val col = AppPreferences.getColorSettings(this, targetPackage)
@@ -403,6 +408,7 @@ class FloatingOverlayService : Service() {
             dismissActiveDialog()
             removeAllOverlayViews()
             fpsMonitoring = false
+            fpsMonitor.reset()
             mainHandler.removeCallbacks(fpsRunnable)
             runCatching { ShizukuServiceManager.service?.stopService() }
             restoreDisplayColorIfNeeded()
