@@ -224,72 +224,240 @@ object AppPreferences {
         }
     }
 
-    // --- Export / Import JSON ---
-    fun exportSlotsToJson(context: Context, pkg: String, slots: List<Int>): JSONObject {
+    // --- Export / Import JSON (exact 1:1 K7XD format: app, settings, keyPositions, keyPositions2, ...) ---
+    private val JSON_ARRAY_KEYS = setOf("positions", "auto_taps", "macros", "radials", "release_taps")
+    private val JSON_STRING_KEYS = setOf(
+        "slot_name", "fps_trigger", "hide_overlay_key", "mapper_toggle_key",
+        "joy_key_up", "joy_key_down", "joy_key_left", "joy_key_right"
+    )
+    private val JSON_FLOAT_KEYS = setOf(
+        "fps_sens_x", "fps_sens_y", "fps_resistance", "fps_resistance_y",
+        "hide_overlay_posx", "hide_overlay_posy"
+    )
+    private val JSON_BOOL_KEYS = setOf("fps_resistance_off", "fps_resistance_off_y", "joy_opposite_cancellation")
+    private val JSON_INT_KEYS = setOf("fps_edge_reset_mode", "mouse_polling_rate", "joy_delay")
+    private val SETTINGS_BOOL_KEYS = setOf("shift_wasd_mode", "show_fps", "random_mode")
+
+    fun keyPositionsJsonKey(slotOrder: Int): String =
+        if (slotOrder <= 1) "keyPositions" else "keyPositions$slotOrder"
+
+    fun parseKeyPositionsSlots(root: JSONObject): List<Pair<Int, JSONObject>> {
+        val numbered = mutableListOf<Pair<Int, JSONObject>>()
+        val keys = root.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            val slotNum = when {
+                k == "keyPositions" -> 1
+                k.startsWith("keyPositions") -> k.removePrefix("keyPositions").toIntOrNull()?.takeIf { it >= 2 }
+                else -> null
+            } ?: continue
+            val obj = normalizeSlotObject(root.opt(k)) ?: continue
+            numbered.add(slotNum to obj)
+        }
+        if (numbered.isNotEmpty()) {
+            return numbered.sortedBy { it.first }
+        }
+        // Fallback for older {"mappings": [...]} format
+        val legacyArr = root.optJSONArray("mappings") ?: return emptyList()
+        val legacy = mutableListOf<Pair<Int, JSONObject>>()
+        for (i in 0 until legacyArr.length()) {
+            legacyArr.optJSONObject(i)?.let { legacy.add((i + 1) to it) }
+        }
+        return legacy
+    }
+
+    private fun normalizeSlotObject(raw: Any?): JSONObject? = when (raw) {
+        is JSONObject -> raw
+        is JSONArray -> JSONObject().put("positions", raw)
+        is String -> runCatching { JSONObject(raw) }.getOrNull()
+            ?: runCatching { JSONObject().put("positions", JSONArray(raw)) }.getOrNull()
+        else -> null
+    }
+
+    fun hasAnySlotData(context: Context, pkg: String): Boolean {
+        val count = getSlotCount(context, pkg)
         val kp = keyPositionsPrefs(context)
-        val arr = JSONArray()
-        slots.forEach { slot ->
-            val obj = JSONObject()
-            obj.put("slot_name", getSlotName(context, pkg, slot))
-            obj.put("slot", slot)
-            obj.put("positions", kp.getString(KeyPositionManager.positionsKey(pkg, slot), "[]"))
-            obj.put("auto_taps", kp.getString(KeyPositionManager.autoTapsKey(pkg, slot), "[]"))
-            obj.put("macros", kp.getString(KeyPositionManager.macrosKey(pkg, slot), "[]"))
-            obj.put("radials", kp.getString(KeyPositionManager.radialsKey(pkg, slot), "[]"))
-            obj.put("release_taps", kp.getString(KeyPositionManager.releaseTapsKey(pkg, slot), "[]"))
-            obj.put("fps_trigger", kp.getString(KeyPositionManager.fpsTriggerKey(pkg, slot), "KEY_RIGHT_MOUSE"))
-            obj.put("fps_sens_x", kp.getFloat(KeyPositionManager.fpsSensXKey(pkg, slot), 1.0f).toDouble())
-            obj.put("fps_sens_y", kp.getFloat(KeyPositionManager.fpsSensYKey(pkg, slot), 1.0f).toDouble())
-            obj.put("fps_resistance", kp.getFloat(KeyPositionManager.fpsResistanceKey(pkg, slot), 0.5f).toDouble())
-            obj.put("fps_resistance_off", kp.getBoolean(KeyPositionManager.fpsResistanceOffKey(pkg, slot), false))
-            obj.put("fps_resistance_y", kp.getFloat(KeyPositionManager.fpsResistanceYKey(pkg, slot), 50.0f).toDouble())
-            obj.put("fps_resistance_off_y", kp.getBoolean(KeyPositionManager.fpsResistanceOffYKey(pkg, slot), true))
-            obj.put("fps_edge_reset_mode", kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(pkg, slot), 0))
-            obj.put("mouse_polling_rate", kp.getInt(KeyPositionManager.mousePollingRateKey(pkg, slot), 250))
-            obj.put("joy_delay", kp.getInt(KeyPositionManager.joyDelayKey(pkg, slot), 10))
-            obj.put("joy_key_up", kp.getString(KeyPositionManager.joyKeyUp(pkg, slot), "KEY_W"))
-            obj.put("joy_key_down", kp.getString(KeyPositionManager.joyKeyDown(pkg, slot), "KEY_S"))
-            obj.put("joy_key_left", kp.getString(KeyPositionManager.joyKeyLeft(pkg, slot), "KEY_A"))
-            obj.put("joy_key_right", kp.getString(KeyPositionManager.joyKeyRight(pkg, slot), "KEY_D"))
-            obj.put("joy_opposite_cancellation", kp.getBoolean(KeyPositionManager.joyOppositeCancellationKey(pkg, slot), false))
-            obj.put("hide_overlay_key", kp.getString(KeyPositionManager.hideOverlayKey(pkg, slot), ""))
-            obj.put("mapper_toggle_key", kp.getString(KeyPositionManager.mapperToggleKey(pkg, slot), ""))
-            arr.put(obj)
+        val all = kp.all
+        for (slot in 1..count) {
+            val suffix = "${KeyPositionManager.slotSuffix(slot)}_$pkg"
+            val hasSlotKey = all.keys.any { k ->
+                k.endsWith(suffix) && (slot > 1 || !k.contains("_slot"))
+            }
+            if (hasSlotKey) return true
         }
-        return JSONObject().apply {
-            put("version", 1)
-            put("packageName", pkg)
-            put("mappings", arr)
+        return false
+    }
+
+    fun exportSlotsToJson(context: Context, pkg: String, slots: List<Int>): JSONObject {
+        val root = JSONObject()
+        root.put("app", pkg)
+
+        val settingsObj = JSONObject().apply {
+            put("overlay_opacity", getOverlayOpacity(context, pkg))
+            put("random_joystick_level", getRandomJoystickLevel(context, pkg))
+            put("shift_wasd_mode", getShiftWasdMode(context, pkg))
+            put("overlay_size", getOverlaySize(context, pkg))
+            put("random_mode", getRandomMode(context, pkg))
+            put("show_fps", getShowFps(context, pkg))
         }
+        val ep = enginePrefs(context)
+        val pkgSuffix = "_$pkg"
+        ep.all.forEach { (k, v) ->
+            if (k.endsWith(pkgSuffix) && v != null) {
+                val base = k.removeSuffix(pkgSuffix)
+                if (!settingsObj.has(base)) {
+                    putAnyJson(settingsObj, base, v)
+                }
+            }
+        }
+        root.put("settings", settingsObj)
+
+        val kp = keyPositionsPrefs(context)
+        val kpAll = kp.all
+        slots.forEachIndexed { index, slot ->
+            val slotObj = JSONObject()
+            val slotSuffix = KeyPositionManager.slotSuffix(slot)
+            val fullSuffix = "${slotSuffix}_$pkg"
+            kpAll.forEach { (k, v) ->
+                if (v == null || !k.endsWith(fullSuffix)) return@forEach
+                val withoutPkg = k.removeSuffix(pkgSuffix)
+                val base = if (slot <= 1) {
+                    if (Regex("_slot\\d+$").containsMatchIn(withoutPkg)) return@forEach
+                    withoutPkg
+                } else {
+                    if (!withoutPkg.endsWith(slotSuffix)) return@forEach
+                    withoutPkg.removeSuffix(slotSuffix)
+                }
+                putAnyJson(slotObj, base, v)
+            }
+            // Ensure all standard keys exist matching the exact K7XD schema
+            if (!slotObj.has("slot_name")) slotObj.put("slot_name", getSlotName(context, pkg, slot))
+            if (!slotObj.has("positions")) slotObj.put("positions", kp.getString(KeyPositionManager.positionsKey(pkg, slot), "[]"))
+            if (!slotObj.has("auto_taps")) slotObj.put("auto_taps", kp.getString(KeyPositionManager.autoTapsKey(pkg, slot), "[]"))
+            if (!slotObj.has("macros")) slotObj.put("macros", kp.getString(KeyPositionManager.macrosKey(pkg, slot), "[]"))
+            if (!slotObj.has("radials")) slotObj.put("radials", kp.getString(KeyPositionManager.radialsKey(pkg, slot), "[]"))
+            if (!slotObj.has("release_taps")) slotObj.put("release_taps", kp.getString(KeyPositionManager.releaseTapsKey(pkg, slot), "[]"))
+            if (!slotObj.has("fps_trigger")) slotObj.put("fps_trigger", kp.getString(KeyPositionManager.fpsTriggerKey(pkg, slot), "KEY_RIGHT_MOUSE"))
+            if (!slotObj.has("fps_sens_x")) slotObj.put("fps_sens_x", kp.getFloat(KeyPositionManager.fpsSensXKey(pkg, slot), 1.0f).toDouble())
+            if (!slotObj.has("fps_sens_y")) slotObj.put("fps_sens_y", kp.getFloat(KeyPositionManager.fpsSensYKey(pkg, slot), 1.0f).toDouble())
+            if (!slotObj.has("fps_resistance")) slotObj.put("fps_resistance", kp.getFloat(KeyPositionManager.fpsResistanceKey(pkg, slot), 0.5f).toDouble())
+            if (!slotObj.has("fps_resistance_y")) slotObj.put("fps_resistance_y", kp.getFloat(KeyPositionManager.fpsResistanceYKey(pkg, slot), 50.0f).toDouble())
+            if (!slotObj.has("fps_edge_reset_mode")) slotObj.put("fps_edge_reset_mode", kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(pkg, slot), 0))
+            if (!slotObj.has("mouse_polling_rate")) slotObj.put("mouse_polling_rate", kp.getInt(KeyPositionManager.mousePollingRateKey(pkg, slot), 250))
+            if (!slotObj.has("joy_delay")) slotObj.put("joy_delay", kp.getInt(KeyPositionManager.joyDelayKey(pkg, slot), 10))
+            if (!slotObj.has("joy_key_up")) slotObj.put("joy_key_up", kp.getString(KeyPositionManager.joyKeyUp(pkg, slot), "KEY_W"))
+            if (!slotObj.has("joy_key_down")) slotObj.put("joy_key_down", kp.getString(KeyPositionManager.joyKeyDown(pkg, slot), "KEY_S"))
+            if (!slotObj.has("joy_key_left")) slotObj.put("joy_key_left", kp.getString(KeyPositionManager.joyKeyLeft(pkg, slot), "KEY_A"))
+            if (!slotObj.has("joy_key_right")) slotObj.put("joy_key_right", kp.getString(KeyPositionManager.joyKeyRight(pkg, slot), "KEY_D"))
+            if (!slotObj.has("joy_opposite_cancellation")) slotObj.put("joy_opposite_cancellation", kp.getBoolean(KeyPositionManager.joyOppositeCancellationKey(pkg, slot), false))
+            if (!slotObj.has("hide_overlay_key")) slotObj.put("hide_overlay_key", kp.getString(KeyPositionManager.hideOverlayKey(pkg, slot), ""))
+            if (!slotObj.has("mapper_toggle_key")) slotObj.put("mapper_toggle_key", kp.getString(KeyPositionManager.mapperToggleKey(pkg, slot), ""))
+            root.put(keyPositionsJsonKey(index + 1), slotObj)
+        }
+        return root
+    }
+
+    private fun putAnyJson(target: JSONObject, key: String, value: Any) {
+        when (value) {
+            is Boolean, is Int, is Long, is String -> target.put(key, value)
+            is Float -> if (value.isFinite()) target.put(key, value.toDouble())
+            is Double -> if (value.isFinite()) target.put(key, value)
+            else -> target.put(key, value.toString())
+        }
+    }
+
+    private fun coerceJsonArrayString(value: Any?): String = when (value) {
+        is JSONArray -> value.toString()
+        is JSONObject -> JSONArray().put(value).toString()
+        is String -> runCatching { JSONArray(value).toString() }.getOrDefault("[]")
+        else -> "[]"
+    }
+
+    private fun coerceJsonBoolean(value: Any?): Boolean? = when (value) {
+        is Boolean -> value
+        is Number -> value.toInt() != 0
+        is String -> when (value.trim().lowercase()) {
+            "true", "1", "yes" -> true
+            "false", "0", "no" -> false
+            else -> null
+        }
+        else -> null
+    }
+
+    private fun coerceJsonInt(value: Any?): Int? = when (value) {
+        is Number -> value.toInt()
+        is String -> value.trim().toIntOrNull() ?: value.trim().toFloatOrNull()?.toInt()
+        else -> null
+    }
+
+    private fun coerceJsonFloat(value: Any?): Float? = when (value) {
+        is Number -> value.toFloat()
+        is String -> value.trim().toFloatOrNull()
+        else -> null
+    }
+
+    fun importSettingsFromJson(context: Context, pkg: String, root: JSONObject) {
+        val rawSettings = root.opt("settings")
+        val settingsObj = when (rawSettings) {
+            is JSONObject -> rawSettings
+            is String -> runCatching { JSONObject(rawSettings) }.getOrNull()
+            else -> null
+        } ?: return
+        val ed = enginePrefs(context).edit()
+        val keys = settingsObj.keys()
+        while (keys.hasNext()) {
+            val base = keys.next()
+            val v = settingsObj.opt(base) ?: continue
+            if (v === JSONObject.NULL) continue
+            val prefKey = KeyPositionManager.settingKey(base, pkg)
+            if (SETTINGS_BOOL_KEYS.contains(base) || v is Boolean) {
+                coerceJsonBoolean(v)?.let { ed.putBoolean(prefKey, it) }
+            } else {
+                coerceJsonInt(v)?.let { ed.putInt(prefKey, it) }
+            }
+        }
+        ed.apply()
     }
 
     fun importSlotFromJson(context: Context, pkg: String, obj: JSONObject, targetSlot: Int) {
         val kp = keyPositionsPrefs(context)
         val ed = kp.edit()
+        val suffix = KeyPositionManager.slotSuffix(targetSlot)
         val name = obj.optString("slot_name", "mapping").trim().ifEmpty { "mapping" }.take(16)
-        ed.putString("slot_name${KeyPositionManager.slotSuffix(targetSlot)}_$pkg", name)
-        ed.putString(KeyPositionManager.positionsKey(pkg, targetSlot), obj.optString("positions", "[]"))
-        ed.putString(KeyPositionManager.autoTapsKey(pkg, targetSlot), obj.optString("auto_taps", "[]"))
-        ed.putString(KeyPositionManager.macrosKey(pkg, targetSlot), obj.optString("macros", "[]"))
-        ed.putString(KeyPositionManager.radialsKey(pkg, targetSlot), obj.optString("radials", "[]"))
-        ed.putString(KeyPositionManager.releaseTapsKey(pkg, targetSlot), obj.optString("release_taps", "[]"))
-        ed.putString(KeyPositionManager.fpsTriggerKey(pkg, targetSlot), obj.optString("fps_trigger", "KEY_RIGHT_MOUSE"))
-        ed.putFloat(KeyPositionManager.fpsSensXKey(pkg, targetSlot), obj.optDouble("fps_sens_x", 1.0).toFloat())
-        ed.putFloat(KeyPositionManager.fpsSensYKey(pkg, targetSlot), obj.optDouble("fps_sens_y", 1.0).toFloat())
-        ed.putFloat(KeyPositionManager.fpsResistanceKey(pkg, targetSlot), obj.optDouble("fps_resistance", 0.5).toFloat())
-        ed.putBoolean(KeyPositionManager.fpsResistanceOffKey(pkg, targetSlot), obj.optBoolean("fps_resistance_off", false))
-        ed.putFloat(KeyPositionManager.fpsResistanceYKey(pkg, targetSlot), obj.optDouble("fps_resistance_y", 50.0).toFloat())
-        ed.putBoolean(KeyPositionManager.fpsResistanceOffYKey(pkg, targetSlot), obj.optBoolean("fps_resistance_off_y", true))
-        ed.putInt(KeyPositionManager.fpsEdgeResetModeKey(pkg, targetSlot), obj.optInt("fps_edge_reset_mode", 0))
-        ed.putInt(KeyPositionManager.mousePollingRateKey(pkg, targetSlot), obj.optInt("mouse_polling_rate", 250))
-        ed.putInt(KeyPositionManager.joyDelayKey(pkg, targetSlot), obj.optInt("joy_delay", 10))
-        ed.putString(KeyPositionManager.joyKeyUp(pkg, targetSlot), obj.optString("joy_key_up", "KEY_W"))
-        ed.putString(KeyPositionManager.joyKeyDown(pkg, targetSlot), obj.optString("joy_key_down", "KEY_S"))
-        ed.putString(KeyPositionManager.joyKeyLeft(pkg, targetSlot), obj.optString("joy_key_left", "KEY_A"))
-        ed.putString(KeyPositionManager.joyKeyRight(pkg, targetSlot), obj.optString("joy_key_right", "KEY_D"))
-        ed.putBoolean(KeyPositionManager.joyOppositeCancellationKey(pkg, targetSlot), obj.optBoolean("joy_opposite_cancellation", false))
-        ed.putString(KeyPositionManager.hideOverlayKey(pkg, targetSlot), obj.optString("hide_overlay_key", ""))
-        ed.putString(KeyPositionManager.mapperToggleKey(pkg, targetSlot), obj.optString("mapper_toggle_key", ""))
+        ed.putString("slot_name${suffix}_$pkg", name)
+
+        // When fps_resistance / fps_resistance_y are present without explicit *_off flags, enable them if > 0
+        val hasExplicitResOffX = obj.has("fps_resistance_off")
+        val hasExplicitResOffY = obj.has("fps_resistance_off_y")
+        if (!hasExplicitResOffX && obj.has("fps_resistance")) {
+            val v = coerceJsonFloat(obj.opt("fps_resistance")) ?: 0f
+            ed.putBoolean(KeyPositionManager.fpsResistanceOffKey(pkg, targetSlot), v <= 0f)
+        }
+        if (!hasExplicitResOffY && obj.has("fps_resistance_y")) {
+            val v = coerceJsonFloat(obj.opt("fps_resistance_y")) ?: 0f
+            ed.putBoolean(KeyPositionManager.fpsResistanceOffYKey(pkg, targetSlot), v <= 0f)
+        }
+
+        val keys = obj.keys()
+        while (keys.hasNext()) {
+            val base = keys.next()
+            if (base == "slot" || base == "slot_name") continue
+            val v = obj.opt(base) ?: continue
+            if (v === JSONObject.NULL) continue
+            val prefKey = KeyPositionManager.slotKey(pkg, base, targetSlot)
+            when {
+                JSON_ARRAY_KEYS.contains(base) -> ed.putString(prefKey, coerceJsonArrayString(v))
+                JSON_STRING_KEYS.contains(base) -> ed.putString(prefKey, v.toString())
+                JSON_FLOAT_KEYS.contains(base) -> coerceJsonFloat(v)?.let { ed.putFloat(prefKey, it) }
+                JSON_BOOL_KEYS.contains(base) -> coerceJsonBoolean(v)?.let { ed.putBoolean(prefKey, it) }
+                JSON_INT_KEYS.contains(base) -> coerceJsonInt(v)?.let { ed.putInt(prefKey, it) }
+                v is Boolean -> ed.putBoolean(prefKey, v)
+                v is Int -> ed.putInt(prefKey, v)
+                v is Long -> ed.putLong(prefKey, v)
+                v is Double || v is Float -> coerceJsonFloat(v)?.let { ed.putFloat(prefKey, it) }
+                v is String -> ed.putString(prefKey, v)
+            }
+        }
         ed.apply()
     }
 

@@ -653,18 +653,28 @@ class FloatingOverlayService : Service() {
 
     // --- Hints Overlay (separate window from Editor) ---
 
+    private fun resolveWidgetSizePx(pos: KeyPositionManager.KeyPosition, defaultPx: Int): Int = when {
+        pos.sizeRatio > 0f -> (pos.sizeRatio * screenWidth).toInt().coerceIn(dp(24), 600)
+        pos.size > 0 -> pos.size.coerceIn(dp(24), 600)
+        else -> defaultPx
+    }
+
     private fun updateHintsOverlay() {
         removeViewSafe(hintsOverlay)
         hintsOverlay = null
         if (!inGame || editMode || overlayHidden || !hintsVisible) return
 
+        val opacityPct = AppPreferences.getOverlayOpacity(this, targetPackage)
+        if (opacityPct <= 0) return
+
         val root = FrameLayout(this)
-        val opacity = (AppPreferences.getOverlayOpacity(this, targetPackage) / 100f).coerceIn(0.15f, 1.0f)
+        val opacity = (opacityPct / 100f).coerceIn(0f, 1.0f)
         val scale = (AppPreferences.getOverlaySize(this, targetPackage) / 25f).coerceIn(0.5f, 2.5f)
         root.alpha = opacity
 
         positions.forEach { pos ->
-            val baseSz = if (pos.size > 0) pos.size else dp(44)
+            val defaultSz = if (pos.key == "KEY_WASD_JOYSTICK") dp(130) else dp(44)
+            val baseSz = resolveWidgetSizePx(pos, defaultSz)
             val sz = (baseSz * scale).toInt().coerceIn(dp(20), 600)
             val kv = OverlayKeyView(this).apply {
                 keyId = pos.key
@@ -797,7 +807,7 @@ class FloatingOverlayService : Service() {
                 }
             }
             val defaultSz = if (pos.key == "KEY_WASD_JOYSTICK") dp(130) else dp(52)
-            val sizePx = (if (pos.size > 0) pos.size else defaultSz).coerceIn(dp(28), 1000)
+            val sizePx = resolveWidgetSizePx(pos, defaultSz)
             val kv = OverlayKeyView(this).apply {
                 keyId = pos.key
                 keyLabel = label
@@ -821,7 +831,10 @@ class FloatingOverlayService : Service() {
                     pos.y = AppPreferences.ratioToPercent(cy / screenHeight)
                     lineLayer.invalidate()
                 },
-                onResize = { newSize -> pos.size = newSize },
+                onResize = { newSize ->
+                    pos.size = 0
+                    pos.sizeRatio = newSize.toFloat() / screenWidth.coerceAtLeast(1)
+                },
                 onDelete = {
                     positions.removeAt(idx)
                     selectedWidgetTag = null
@@ -1141,7 +1154,7 @@ class FloatingOverlayService : Service() {
     private fun showMappedKeyDialog(pos: KeyPositionManager.KeyPosition, idx: Int) {
         val ctx = dialogContext()
         var chosenKey = pos.key
-        var chosenSize = (if (pos.size > 0) pos.size else dp(52)).coerceIn(dp(28), 300)
+        var chosenSize = resolveWidgetSizePx(pos, dp(52)).coerceIn(dp(28), 300)
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
@@ -1188,7 +1201,8 @@ class FloatingOverlayService : Service() {
             .setView(layout)
             .setPositiveButton(R.string.save) { _, _ ->
                 pos.key = chosenKey
-                pos.size = chosenSize
+                pos.size = 0
+                pos.sizeRatio = chosenSize.toFloat() / screenWidth.coerceAtLeast(1)
                 pos.actionType = (modeGroup.checkedRadioButtonId - 100).coerceIn(0, 2)
                 if (pos.actionType == 2 && (pos.swipeEndX < 0f || pos.swipeEndY < 0f)) {
                     val rx = AppPreferences.coordToRatioX(pos.x)
@@ -1311,7 +1325,7 @@ class FloatingOverlayService : Service() {
         val ctx = dialogContext()
         val kp = AppPreferences.keyPositionsPrefs(this)
         var triggerKey = kp.getString(KeyPositionManager.fpsTriggerKey(targetPackage, activeSlot), "KEY_RIGHT_MOUSE") ?: "KEY_RIGHT_MOUSE"
-        var chosenSize = (if (pos.size > 0) pos.size else dp(56)).coerceIn(dp(32), 240)
+        var chosenSize = resolveWidgetSizePx(pos, dp(56)).coerceIn(dp(32), 240)
         val scroll = ScrollView(ctx)
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -1411,7 +1425,8 @@ class FloatingOverlayService : Service() {
             .setTitle(R.string.menu_fps_view)
             .setView(scroll)
             .setPositiveButton(R.string.save) { _, _ ->
-                pos.size = chosenSize
+                pos.size = 0
+                pos.sizeRatio = chosenSize.toFloat() / screenWidth.coerceAtLeast(1)
                 val pollIdx = (pollGroup.checkedRadioButtonId - 300).coerceIn(0, AppPreferences.POLLING_RATE_VALUES.lastIndex)
                 val pollHz = AppPreferences.POLLING_RATE_VALUES[pollIdx]
                 kp.edit()
@@ -1448,7 +1463,7 @@ class FloatingOverlayService : Service() {
         var kDown = kp.getString(KeyPositionManager.joyKeyDown(targetPackage, activeSlot), "KEY_S") ?: "KEY_S"
         var kLeft = kp.getString(KeyPositionManager.joyKeyLeft(targetPackage, activeSlot), "KEY_A") ?: "KEY_A"
         var kRight = kp.getString(KeyPositionManager.joyKeyRight(targetPackage, activeSlot), "KEY_D") ?: "KEY_D"
-        var chosenSize = (if (pos.size > 0) pos.size else dp(130)).coerceIn(dp(60), 500)
+        var chosenSize = resolveWidgetSizePx(pos, dp(130)).coerceIn(dp(60), 500)
 
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
@@ -1503,7 +1518,8 @@ class FloatingOverlayService : Service() {
             .setTitle(R.string.menu_wasd)
             .setView(layout)
             .setPositiveButton(R.string.save) { _, _ ->
-                pos.size = chosenSize
+                pos.size = 0
+                pos.sizeRatio = chosenSize.toFloat() / screenWidth.coerceAtLeast(1)
                 kp.edit()
                     .putString(KeyPositionManager.joyKeyUp(targetPackage, activeSlot), kUp)
                     .putString(KeyPositionManager.joyKeyDown(targetPackage, activeSlot), kDown)

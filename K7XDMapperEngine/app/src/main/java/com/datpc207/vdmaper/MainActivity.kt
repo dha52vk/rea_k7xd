@@ -158,8 +158,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         runCatching {
             val raw = contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }.orEmpty()
             val json = JSONObject(raw)
-            val mappings = json.optJSONArray("mappings") ?: JSONArray()
-            showImportSelectionDialog(pkg, mappings)
+            val slots = AppPreferences.parseKeyPositionsSlots(json)
+            if (slots.isEmpty()) {
+                Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+            } else {
+                showImportSelectionDialog(pkg, json, slots)
+            }
         }.onFailure {
             Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
         }
@@ -962,8 +966,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         dialog.show()
     }
 
-    private fun showImportSelectionDialog(pkg: String, mappings: JSONArray) {
-        if (mappings.length() == 0) {
+    private fun showImportSelectionDialog(pkg: String, rootJson: JSONObject, slots: List<Pair<Int, JSONObject>>) {
+        if (slots.isEmpty()) {
             Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
             return
         }
@@ -972,32 +976,49 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val list = v.findViewById<LinearLayout>(R.id.exportMappingList)
         v.findViewById<TextView>(R.id.exportMappingTitle).setText(R.string.select_mappings_to_import)
         val selected = mutableSetOf<Int>()
-        for (i in 0 until mappings.length()) {
-            val obj = mappings.optJSONObject(i) ?: continue
-            selected.add(i)
+        slots.forEachIndexed { idx, (_, obj) ->
+            selected.add(idx)
             val row = layoutInflater.inflate(R.layout.item_export_mapping, list, false)
-            row.findViewById<TextView>(R.id.exportMappingName).text = obj.optString("slot_name", "mapping ${i + 1}")
+            val slotName = obj.optString("slot_name", "").trim().ifEmpty { "mapping" }.take(16)
+            row.findViewById<TextView>(R.id.exportMappingName).text = "${idx + 1}. $slotName"
             val check = row.findViewById<TextView>(R.id.exportMappingCheck)
             check.text = "✓"
             row.setOnClickListener {
-                if (selected.contains(i)) {
-                    selected.remove(i); check.text = ""
+                if (selected.contains(idx)) {
+                    selected.remove(idx); check.text = ""
                 } else {
-                    selected.add(i); check.text = "✓"
+                    selected.add(idx); check.text = "✓"
                 }
             }
             list.addView(row)
         }
         v.findViewById<View>(R.id.exportMappingCancel).setOnClickListener { dialog.dismiss() }
         v.findViewById<View>(R.id.exportMappingConfirm).setOnClickListener {
-            var count = AppPreferences.getSlotCount(this, pkg)
+            if (selected.isEmpty()) {
+                Toast.makeText(this, R.string.select_at_least_one_mapping, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val existingCount = if (AppPreferences.hasAnySlotData(this, pkg)) AppPreferences.getSlotCount(this, pkg) else 0
+            if (existingCount + selected.size > AppPreferences.MAX_MAPPING_SLOTS) {
+                Toast.makeText(
+                    this,
+                    getString(R.string.mapping_limit, AppPreferences.MAX_MAPPING_SLOTS),
+                    Toast.LENGTH_SHORT
+                ).show()
+                return@setOnClickListener
+            }
+            AppPreferences.importSettingsFromJson(this, pkg, rootJson)
+            var count = existingCount
+            var firstImportedSlot = 0
             selected.sorted().forEach { idx ->
-                val obj = mappings.optJSONObject(idx) ?: return@forEach
-                if (count < AppPreferences.MAX_MAPPING_SLOTS) {
-                    count++
-                    AppPreferences.importSlotFromJson(this, pkg, obj, count)
-                    AppPreferences.setSlotCount(this, pkg, count)
-                }
+                val obj = slots[idx].second
+                count++
+                AppPreferences.importSlotFromJson(this, pkg, obj, count)
+                if (firstImportedSlot == 0) firstImportedSlot = count
+            }
+            AppPreferences.setSlotCount(this, pkg, count)
+            if (existingCount == 0 && firstImportedSlot > 0) {
+                AppPreferences.setActiveSlot(this, pkg, firstImportedSlot)
             }
             configRecycler.adapter?.notifyDataSetChanged()
             Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
