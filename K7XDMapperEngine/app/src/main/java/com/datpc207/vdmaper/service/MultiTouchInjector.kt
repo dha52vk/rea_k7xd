@@ -8,8 +8,10 @@ import android.view.InputDevice
 import android.view.InputEvent
 import android.view.MotionEvent
 import java.lang.reflect.Method
-import java.util.concurrent.ArrayBlockingQueue
+import java.util.ArrayDeque
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.locks.ReentrantLock
+import kotlin.concurrent.withLock
 
 /**
  * Multi-touch input injector matching xq.smali 1:1.
@@ -20,18 +22,20 @@ class MultiTouchInjector {
     companion object {
         private const val TAG = "MultiTouchInjector"
         private const val MAX_POINTERS = 16
-        private const val QUEUE_CAPACITY = 64
+        private const val QUEUE_CAPACITY = 256
         private const val INJECT_INPUT_EVENT_MODE_ASYNC = 0
     }
 
-    private data class QueuedTouch(
+    private class QueuedTouch(
         val type: Int, // 0=DOWN, 1=MOVE, 2=UP, 3=CANCEL_ALL
         val pointerId: Long,
-        val x: Float,
-        val y: Float
+        var x: Float,
+        var y: Float
     )
 
-    private val queue = ArrayBlockingQueue<QueuedTouch>(QUEUE_CAPACITY)
+    private val queueLock = ReentrantLock()
+    private val queueNotEmpty = queueLock.newCondition()
+    private val queue = ArrayDeque<QueuedTouch>(QUEUE_CAPACITY)
     private val running = AtomicBoolean(true)
 
     private val pointerProperties = Array(MAX_POINTERS) {
@@ -63,11 +67,16 @@ class MultiTouchInjector {
 
     private val worker = Thread({
         while (running.get()) {
-            val ev = try {
-                queue.take()
-            } catch (_: InterruptedException) {
-                continue
-            }
+            val ev = queueLock.withLock {
+                while (queue.isEmpty() && running.get()) {
+                    try {
+                        queueNotEmpty.await()
+                    } catch (_: InterruptedException) {
+                        if (!running.get()) return@withLock null
+                    }
+                }
+                if (queue.isEmpty()) null else queue.removeFirst()
+            } ?: continue
             processEvent(ev)
         }
     }, "VDM-TouchInjector").apply {
@@ -117,23 +126,50 @@ class MultiTouchInjector {
     }
 
     fun cancelAll() {
-        queue.clear()
-        enqueue(QueuedTouch(3, -1L, 0f, 0f))
+        queueLock.withLock {
+            queue.clear()
+            queue.addLast(QueuedTouch(3, -1L, 0f, 0f))
+            queueNotEmpty.signal()
+        }
     }
 
     fun shutdown() {
         cancelAll()
         running.set(false)
+        queueLock.withLock {
+            queueNotEmpty.signalAll()
+        }
         worker.interrupt()
     }
 
     private fun enqueue(ev: QueuedTouch) {
-        if (!queue.offer(ev)) {
+        queueLock.withLock {
+            // Coalesce consecutive MOVE for same pointerId so high-polling mouse never floods UP/DOWN
             if (ev.type == 1) {
-                // Drop oldest move if congested
-                queue.poll()
+                val tail = queue.peekLast()
+                if (tail != null && tail.type == 1 && tail.pointerId == ev.pointerId) {
+                    tail.x = ev.x
+                    tail.y = ev.y
+                    return
+                }
             }
-            queue.offer(ev)
+            // Never drop DOWN (0), UP (2), or CANCEL_ALL (3): evict oldest MOVE if full
+            if (queue.size >= QUEUE_CAPACITY) {
+                val it = queue.iterator()
+                var removedMove = false
+                while (it.hasNext()) {
+                    if (it.next().type == 1) {
+                        it.remove()
+                        removedMove = true
+                        break
+                    }
+                }
+                if (!removedMove && ev.type == 1) {
+                    return
+                }
+            }
+            queue.addLast(ev)
+            queueNotEmpty.signal()
         }
     }
 

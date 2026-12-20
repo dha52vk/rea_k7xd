@@ -97,12 +97,14 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private var lastMouseNs = 0L
     private var lastMouseYNs = 0L
 
-    // Joystick state
+    // Joystick state (guarded by joystickLock to prevent release/interpolation race conditions)
+    private val joystickLock = Any()
+    private var joyGen = 0L
     private var joyUpPressed = false
     private var joyDownPressed = false
     private var joyLeftPressed = false
     private var joyRightPressed = false
-    private var shiftPressed = false
+    @Volatile private var shiftPressed = false
     private var joyTouchDown = false
     private var joyCurX = 0f
     private var joyCurY = 0f
@@ -151,6 +153,9 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
                 val shouldType = detectImeVisible()
                 if (shouldType != typingMode) {
                     typingMode = shouldType
+                    if (shouldType) {
+                        releaseAllHeldInputs()
+                    }
                     grabber.setTypingMode(shouldType)
                     logDiag("IME typingMode=$shouldType")
                 }
@@ -330,19 +335,36 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun setInputDisabled(disabled: Boolean) {
         inputDisabled = disabled
+        if (disabled) {
+            releaseAllHeldInputs()
+        }
     }
 
     override fun setTypingMode(enabled: Boolean) {
         typingMode = enabled
+        if (enabled) {
+            releaseAllHeldInputs()
+        }
         grabber.setTypingMode(enabled)
     }
 
     override fun setMapperPaused(paused: Boolean) {
         this.paused = paused
         if (paused) {
-            liftAimPointer()
-            resetJoystickState()
+            releaseAllHeldInputs()
         }
+    }
+
+    private fun releaseAllHeldInputs() {
+        resetJoystickState()
+        liftAimPointer()
+        val toRelease = activeKeyPointers.entries.toList()
+        activeKeyPointers.clear()
+        toRelease.forEach { (ptrId, pos) ->
+            injector.up(ptrId, pos.first, pos.second)
+        }
+        pressedKeys.clear()
+        shiftPressed = false
     }
 
     override fun isMapperPaused(): Boolean = paused
@@ -535,7 +557,10 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             rawMouseClicked = true
         }
 
-        if (inputDisabled) return
+        if (inputDisabled) {
+            if (!pressed) releaseKeyStateIfHeld(keyName)
+            return
+        }
 
         // Global hotkeys work even while paused
         if (pressed && profile.hideOverlayKey.isNotEmpty() &&
@@ -557,8 +582,28 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             return
         }
 
-        if (paused) return
+        if (paused) {
+            if (!pressed) releaseKeyStateIfHeld(keyName)
+            return
+        }
         handleKeyEvent(keyName, pressed)
+    }
+
+    private fun releaseKeyStateIfHeld(rawKey: String) {
+        val key = EvdevKeyMapper.normalize(rawKey)
+        pressedKeys.remove(key)
+        if (EvdevKeyMapper.isShiftKey(key)) shiftPressed = false
+        val joy = profile.joystick
+        val joyMatched = synchronized(joystickLock) {
+            when (key) {
+                EvdevKeyMapper.normalize(joy.keyUp) -> { joyUpPressed = false; true }
+                EvdevKeyMapper.normalize(joy.keyDown) -> { joyDownPressed = false; true }
+                EvdevKeyMapper.normalize(joy.keyLeft) -> { joyLeftPressed = false; true }
+                EvdevKeyMapper.normalize(joy.keyRight) -> { joyRightPressed = false; true }
+                else -> false
+            }
+        }
+        if (joyMatched) updateJoystickTouch()
     }
 
     override fun onMouseDeltaBatch(dx: Int, dy: Int, count: Int) {
@@ -638,11 +683,18 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         // Joystick WASD keys
         val joy = profile.joystick
         if (joy.enabled) {
-            when (key) {
-                EvdevKeyMapper.normalize(joy.keyUp) -> { joyUpPressed = pressed; updateJoystickTouch(); return }
-                EvdevKeyMapper.normalize(joy.keyDown) -> { joyDownPressed = pressed; updateJoystickTouch(); return }
-                EvdevKeyMapper.normalize(joy.keyLeft) -> { joyLeftPressed = pressed; updateJoystickTouch(); return }
-                EvdevKeyMapper.normalize(joy.keyRight) -> { joyRightPressed = pressed; updateJoystickTouch(); return }
+            val matchedJoy = synchronized(joystickLock) {
+                when (key) {
+                    EvdevKeyMapper.normalize(joy.keyUp) -> { joyUpPressed = pressed; true }
+                    EvdevKeyMapper.normalize(joy.keyDown) -> { joyDownPressed = pressed; true }
+                    EvdevKeyMapper.normalize(joy.keyLeft) -> { joyLeftPressed = pressed; true }
+                    EvdevKeyMapper.normalize(joy.keyRight) -> { joyRightPressed = pressed; true }
+                    else -> false
+                }
+            }
+            if (matchedJoy) {
+                updateJoystickTouch()
+                return
             }
         }
 
@@ -845,102 +897,144 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     private fun setJoyDirection(keyName: String, pressed: Boolean) {
         val cfg = profile.joystick
-        when (EvdevKeyMapper.normalize(keyName)) {
-            EvdevKeyMapper.normalize(cfg.keyUp) -> joyUpPressed = pressed
-            EvdevKeyMapper.normalize(cfg.keyDown) -> joyDownPressed = pressed
-            EvdevKeyMapper.normalize(cfg.keyLeft) -> joyLeftPressed = pressed
-            EvdevKeyMapper.normalize(cfg.keyRight) -> joyRightPressed = pressed
+        synchronized(joystickLock) {
+            when (EvdevKeyMapper.normalize(keyName)) {
+                EvdevKeyMapper.normalize(cfg.keyUp) -> joyUpPressed = pressed
+                EvdevKeyMapper.normalize(cfg.keyDown) -> joyDownPressed = pressed
+                EvdevKeyMapper.normalize(cfg.keyLeft) -> joyLeftPressed = pressed
+                EvdevKeyMapper.normalize(cfg.keyRight) -> joyRightPressed = pressed
+            }
         }
         updateJoystickTouch()
     }
 
     private fun resetJoystickState() {
-        joyInterpRunnable?.let { handler.removeCallbacks(it) }
-        joyInterpRunnable = null
-        joyUpPressed = false
-        joyDownPressed = false
-        joyLeftPressed = false
-        joyRightPressed = false
-        if (joyTouchDown) {
-            joyTouchDown = false
-            injector.up(PTR_JOYSTICK, joyCurX, joyCurY)
+        val liftPos: Pair<Float, Float>?
+        synchronized(joystickLock) {
+            joyGen++
+            joyInterpRunnable?.let { handler.removeCallbacks(it) }
+            joyInterpRunnable = null
+            joyUpPressed = false
+            joyDownPressed = false
+            joyLeftPressed = false
+            joyRightPressed = false
+            liftPos = if (joyTouchDown) {
+                joyTouchDown = false
+                joyCurX to joyCurY
+            } else {
+                null
+            }
+        }
+        liftPos?.let { (x, y) ->
+            injector.up(PTR_JOYSTICK, x, y)
         }
     }
 
     private fun updateJoystickTouch() {
         val cfg = profile.joystick
         if (!cfg.enabled) return
-        joyInterpRunnable?.let { handler.removeCallbacks(it) }
-        joyInterpRunnable = null
 
-        var vx = 0f
-        var vy = 0f
-        if (cfg.oppositeCancellation) {
-            if (joyUpPressed && !joyDownPressed) vy = -1f
-            else if (joyDownPressed && !joyUpPressed) vy = 1f
-            if (joyLeftPressed && !joyRightPressed) vx = -1f
-            else if (joyRightPressed && !joyLeftPressed) vx = 1f
-        } else {
-            if (joyUpPressed) vy -= 1f
-            if (joyDownPressed) vy += 1f
-            if (joyLeftPressed) vx -= 1f
-            if (joyRightPressed) vx += 1f
-        }
+        var liftPos: Pair<Float, Float>? = null
+        var needDownAt: Pair<Float, Float>? = null
+        var immediateMoveTo: Pair<Float, Float>? = null
+        var interpRunnable: Runnable? = null
+        var stepDelayMs = 0L
 
-        if (vx == 0f && vy == 0f) {
-            if (joyTouchDown) {
-                joyTouchDown = false
-                injector.up(PTR_JOYSTICK, joyCurX, joyCurY)
+        synchronized(joystickLock) {
+            joyGen++
+            val myGen = joyGen
+            joyInterpRunnable?.let { handler.removeCallbacks(it) }
+            joyInterpRunnable = null
+
+            var vx = 0f
+            var vy = 0f
+            if (cfg.oppositeCancellation) {
+                if (joyUpPressed && !joyDownPressed) vy = -1f
+                else if (joyDownPressed && !joyUpPressed) vy = 1f
+                if (joyLeftPressed && !joyRightPressed) vx = -1f
+                else if (joyRightPressed && !joyLeftPressed) vx = 1f
+            } else {
+                if (joyUpPressed) vy -= 1f
+                if (joyDownPressed) vy += 1f
+                if (joyLeftPressed) vx -= 1f
+                if (joyRightPressed) vx += 1f
             }
-            return
-        }
 
-        val mag = hypot(vx, vy)
-        if (mag > 1f) {
-            vx /= mag
-            vy /= mag
-        }
-        val walkScale = if (shiftWasdMode && shiftPressed) 0.45f else 1.0f
-        val radius = cfg.radius.coerceAtLeast(20).toFloat() * walkScale
-        val cx = cfg.centerX.toFloat()
-        val cy = cfg.centerY.toFloat()
-        val (tx, ty) = applyRandomOffset(cx + vx * radius, cy + vy * radius, randomJoyEnabled, randomJoyRadius)
+            if (vx == 0f && vy == 0f) {
+                if (joyTouchDown) {
+                    joyTouchDown = false
+                    liftPos = joyCurX to joyCurY
+                }
+                return@synchronized
+            }
 
-        if (!joyTouchDown) {
-            joyTouchDown = true
-            joyCurX = cx
-            joyCurY = cy
-            injector.down(PTR_JOYSTICK, joyCurX, joyCurY)
-        }
+            val mag = hypot(vx, vy)
+            if (mag > 1f) {
+                vx /= mag
+                vy /= mag
+            }
+            val walkScale = if (shiftWasdMode && shiftPressed) 0.45f else 1.0f
+            val radius = cfg.radius.coerceAtLeast(20).toFloat() * walkScale
+            val cx = cfg.centerX.toFloat()
+            val cy = cfg.centerY.toFloat()
+            val (tx, ty) = applyRandomOffset(cx + vx * radius, cy + vy * radius, randomJoyEnabled, randomJoyRadius)
 
-        if (cfg.delay > 0) {
-            val steps = (cfg.delay / 4).coerceIn(2, 6)
-            val stepIntervalMs = (cfg.delay / 3).coerceIn(4, 16).toLong()
-            val startX = joyCurX
-            val startY = joyCurY
-            var step = 1
-            val runnable = object : Runnable {
-                override fun run() {
-                    if (!joyTouchDown || !active) return
-                    val t = step.toFloat() / steps
-                    joyCurX = startX + (tx - startX) * t
-                    joyCurY = startY + (ty - startY) * t
-                    injector.move(PTR_JOYSTICK, joyCurX, joyCurY)
-                    if (step < steps) {
-                        step++
-                        handler.postDelayed(this, stepIntervalMs)
-                    } else {
-                        joyInterpRunnable = null
+            if (!joyTouchDown) {
+                joyTouchDown = true
+                joyCurX = cx
+                joyCurY = cy
+                needDownAt = cx to cy
+            }
+
+            if (cfg.delay > 0) {
+                val steps = (cfg.delay / 4).coerceIn(2, 6)
+                val stepIntervalMs = (cfg.delay / 3).coerceIn(4, 16).toLong()
+                val startX = joyCurX
+                val startY = joyCurY
+                var step = 1
+                val runnable = object : Runnable {
+                    override fun run() {
+                        var stuckLift: Pair<Float, Float>? = null
+                        val moveTo: Pair<Float, Float>? = synchronized(joystickLock) {
+                            if (myGen != joyGen || !joyTouchDown || !active) return@synchronized null
+                            if (!joyUpPressed && !joyDownPressed && !joyLeftPressed && !joyRightPressed) {
+                                joyTouchDown = false
+                                stuckLift = joyCurX to joyCurY
+                                joyInterpRunnable = null
+                                return@synchronized null
+                            }
+                            val t = step.toFloat() / steps
+                            joyCurX = startX + (tx - startX) * t
+                            joyCurY = startY + (ty - startY) * t
+                            val pos = joyCurX to joyCurY
+                            if (step < steps) {
+                                step++
+                                handler.postDelayed(this, stepIntervalMs)
+                            } else {
+                                joyInterpRunnable = null
+                            }
+                            pos
+                        }
+                        stuckLift?.let { (x, y) -> injector.up(PTR_JOYSTICK, x, y) }
+                        if (moveTo != null) {
+                            injector.move(PTR_JOYSTICK, moveTo.first, moveTo.second)
+                        }
                     }
                 }
+                joyInterpRunnable = runnable
+                interpRunnable = runnable
+                stepDelayMs = stepIntervalMs
+            } else {
+                joyCurX = tx
+                joyCurY = ty
+                immediateMoveTo = tx to ty
             }
-            joyInterpRunnable = runnable
-            handler.postDelayed(runnable, stepIntervalMs)
-        } else {
-            joyCurX = tx
-            joyCurY = ty
-            injector.move(PTR_JOYSTICK, joyCurX, joyCurY)
         }
+
+        liftPos?.let { (x, y) -> injector.up(PTR_JOYSTICK, x, y) }
+        needDownAt?.let { (x, y) -> injector.down(PTR_JOYSTICK, x, y) }
+        immediateMoveTo?.let { (x, y) -> injector.move(PTR_JOYSTICK, x, y) }
+        interpRunnable?.let { handler.postDelayed(it, stepDelayMs) }
     }
 
     // --- MacroEngine.Callbacks ---
