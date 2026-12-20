@@ -670,6 +670,27 @@ object AppPreferences {
         enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("show_fps", pkg), enabled).apply()
     }
 
+    fun getBubblePosXRatio(context: Context, pkg: String): Float =
+        enginePrefs(context).getFloat(KeyPositionManager.settingKey("bubble_x_ratio", pkg), -1f)
+
+    fun setBubblePosXRatio(context: Context, pkg: String, ratio: Float) {
+        enginePrefs(context).edit().putFloat(KeyPositionManager.settingKey("bubble_x_ratio", pkg), ratio.coerceIn(0f, 1f)).apply()
+    }
+
+    fun getBubblePosYRatio(context: Context, pkg: String): Float =
+        enginePrefs(context).getFloat(KeyPositionManager.settingKey("bubble_y_ratio", pkg), -1f)
+
+    fun setBubblePosYRatio(context: Context, pkg: String, ratio: Float) {
+        enginePrefs(context).edit().putFloat(KeyPositionManager.settingKey("bubble_y_ratio", pkg), ratio.coerceIn(0f, 1f)).apply()
+    }
+
+    fun isFloatingBubbleHidden(context: Context, pkg: String): Boolean =
+        enginePrefs(context).getBoolean(KeyPositionManager.settingKey("bubble_hidden", pkg), false)
+
+    fun setFloatingBubbleHidden(context: Context, pkg: String, hidden: Boolean) {
+        enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("bubble_hidden", pkg), hidden).apply()
+    }
+
     fun getPointerLocation(context: Context, pkg: String): Boolean =
         enginePrefs(context).getBoolean(KeyPositionManager.settingKey("pointer_location", pkg), false)
 

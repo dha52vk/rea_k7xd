@@ -5,6 +5,7 @@ import android.app.AlertDialog
 import android.app.Notification
 import android.app.NotificationChannel
 import android.app.NotificationManager
+import android.app.PendingIntent
 import android.app.Service
 import android.content.BroadcastReceiver
 import android.content.Context
@@ -70,6 +71,7 @@ class FloatingOverlayService : Service() {
     companion object {
         const val EXTRA_TARGET_PACKAGE = "target_package"
         const val EXTRA_GAME_PACKAGE = "game_package"
+        const val ACTION_SHOW_FLOATING_BUBBLE = "com.datpc207.vdmaper.ACTION_SHOW_FLOATING_BUBBLE"
         private const val CHANNEL_ID = "vdmaper_overlay"
         private const val NOTIF_ID = 101
         private const val TAG = "FloatingOverlayService"
@@ -264,6 +266,7 @@ class FloatingOverlayService : Service() {
                         val ctrlPacked = svc.takeControlEventsPacked()
                         if ((ctrlPacked and 1L) != 0L) {
                             overlayHidden = !overlayHidden
+                            AppPreferences.setFloatingBubbleHidden(this@FloatingOverlayService, targetPackage, overlayHidden)
                             applyOverlayVisibility()
                         }
                         if ((ctrlPacked and 4L) != 0L) {
@@ -345,6 +348,12 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_SHOW_FLOATING_BUBBLE) {
+            overlayHidden = false
+            AppPreferences.setFloatingBubbleHidden(this, targetPackage, false)
+            applyOverlayVisibility()
+            return START_STICKY
+        }
         val pkg = intent?.getStringExtra(EXTRA_GAME_PACKAGE)
             ?: intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
         val pkgChanged = !pkg.isNullOrEmpty() && pkg != targetPackage
@@ -354,6 +363,7 @@ class FloatingOverlayService : Service() {
         }
         updateDisplayMetrics()
         activeSlot = AppPreferences.getActiveSlot(this, targetPackage)
+        overlayHidden = AppPreferences.isFloatingBubbleHidden(this, targetPackage)
         loadSlotData()
 
         // Ensure overlays stay hidden until foreground monitor confirms target game is active
@@ -401,10 +411,20 @@ class FloatingOverlayService : Service() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = NotificationChannel(CHANNEL_ID, "K7XD Engine", NotificationManager.IMPORTANCE_LOW)
         nm.createNotificationChannel(ch)
+        val showIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            action = ACTION_SHOW_FLOATING_BUBBLE
+        }
+        val showPendingIntent = PendingIntent.getService(
+            this,
+            0,
+            showIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("K7XD Mapper Engine")
             .setContentText("K7XD ENGINE IS RUNNING")
+            .setContentIntent(showPendingIntent)
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
@@ -443,8 +463,12 @@ class FloatingOverlayService : Service() {
         val bv = bubbleView
         if (bp != null && bv != null) {
             val sz = bp.width.coerceAtLeast(dp(44))
-            bp.x = bp.x.coerceIn(0, (screenWidth - sz).coerceAtLeast(0))
-            bp.y = bp.y.coerceIn(0, (screenHeight - sz).coerceAtLeast(0))
+            val maxX = (screenWidth - sz).coerceAtLeast(0)
+            val maxY = (screenHeight - sz).coerceAtLeast(0)
+            val rx = AppPreferences.getBubblePosXRatio(this, targetPackage)
+            val ry = AppPreferences.getBubblePosYRatio(this, targetPackage)
+            bp.x = if (rx >= 0f) (rx * maxX).toInt().coerceIn(0, maxX) else bp.x.coerceIn(0, maxX)
+            bp.y = if (ry >= 0f) (ry * maxY).toInt().coerceIn(0, maxY) else bp.y.coerceIn(0, maxY)
             runCatching { windowManager.updateViewLayout(bv, bp) }
         }
         runCatching { ShizukuServiceManager.service?.updateScreenSize(screenWidth, screenHeight) }
@@ -481,6 +505,7 @@ class FloatingOverlayService : Service() {
             setupFpsOverlay()
             updateHintsOverlay()
             setupCursorOverlay()
+            overlayHidden = AppPreferences.isFloatingBubbleHidden(this, targetPackage)
             applyOverlayVisibility()
             startEngine()
             runCatching {
@@ -661,10 +686,14 @@ class FloatingOverlayService : Service() {
             return
         }
         val size = dp(44)
+        val maxX = (screenWidth - size).coerceAtLeast(0)
+        val maxY = (screenHeight - size).coerceAtLeast(0)
+        val savedXRatio = AppPreferences.getBubblePosXRatio(this, targetPackage)
+        val savedYRatio = AppPreferences.getBubblePosYRatio(this, targetPackage)
         val params = baseOverlayParams(size, size, notFocusable = true).apply {
             gravity = Gravity.TOP or Gravity.START
-            x = dp(16)
-            y = (screenHeight / 3).coerceIn(0, (screenHeight - size).coerceAtLeast(0))
+            x = if (savedXRatio >= 0f) (savedXRatio * maxX).toInt().coerceIn(0, maxX) else dp(16).coerceIn(0, maxX)
+            y = if (savedYRatio >= 0f) (savedYRatio * maxY).toInt().coerceIn(0, maxY) else (screenHeight / 3).coerceIn(0, maxY)
             title = "VDM-Logo"
         }
         val bubble = TextView(this).apply {
@@ -698,7 +727,14 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
-                    if (!moved) toggleMenu()
+                    if (!moved) {
+                        toggleMenu()
+                    } else {
+                        val curMaxX = (screenWidth - size).coerceAtLeast(1)
+                        val curMaxY = (screenHeight - size).coerceAtLeast(1)
+                        AppPreferences.setBubblePosXRatio(this@FloatingOverlayService, targetPackage, params.x.toFloat() / curMaxX)
+                        AppPreferences.setBubblePosYRatio(this@FloatingOverlayService, targetPackage, params.y.toFloat() / curMaxY)
+                    }
                     true
                 }
                 else -> false
@@ -761,6 +797,24 @@ class FloatingOverlayService : Service() {
             updateHintsOverlay()
         }
         addMenuBtn(R.string.exit_app, 0xFFC62828.toInt()) { stopSelf() }
+        panel.addView(Button(this).apply {
+            text = "Hide Button"
+            setTextColor(Color.WHITE)
+            textSize = 12f
+            isAllCaps = false
+            background = GradientDrawable().apply {
+                setColor(0xFF374151.toInt())
+                cornerRadius = dp(8).toFloat()
+            }
+            layoutParams = LinearLayout.LayoutParams(dp(176), dp(36))
+            setOnClickListener {
+                toggleMenu()
+                overlayHidden = true
+                AppPreferences.setFloatingBubbleHidden(this@FloatingOverlayService, targetPackage, true)
+                applyOverlayVisibility()
+                showOverlayToast("Hidden — tap notification to show")
+            }
+        })
 
         val params = baseOverlayParams(
             WindowManager.LayoutParams.WRAP_CONTENT,
