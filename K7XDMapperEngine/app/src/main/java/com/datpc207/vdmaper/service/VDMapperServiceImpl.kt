@@ -147,11 +147,13 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private val imeCheckRunnable = object : Runnable {
         override fun run() {
             if (!active) return
-            val shouldType = detectImeVisible()
-            if (shouldType != typingMode) {
-                typingMode = shouldType
-                grabber.setTypingMode(shouldType)
-                logDiag("IME typingMode=$shouldType")
+            if (!capturingKey) {
+                val shouldType = detectImeVisible()
+                if (shouldType != typingMode) {
+                    typingMode = shouldType
+                    grabber.setTypingMode(shouldType)
+                    logDiag("IME typingMode=$shouldType")
+                }
             }
             handler.postDelayed(this, 800L)
         }
@@ -282,6 +284,9 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         if (!active) {
             runCatching { grabber.start() }
         }
+        // Ensure keyboards are grabbed so EV_KEY capture always works even if IME was open
+        typingMode = false
+        grabber.setTypingMode(false)
     }
 
     override fun takeCapturedRawKey(): String? {

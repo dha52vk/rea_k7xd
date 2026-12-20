@@ -100,6 +100,7 @@ class FloatingOverlayService : Service() {
     private var fpsBadge: TextView? = null
     private var toastView: TextView? = null
     private var activeDialog: AlertDialog? = null
+    private var keyCaptureDialog: AlertDialog? = null
 
     private var editMode = false
     private var hintsVisible = true
@@ -417,7 +418,13 @@ class FloatingOverlayService : Service() {
         removeViewSafe(toastView); toastView = null
     }
 
+    private fun dismissKeyCaptureDialog() {
+        runCatching { keyCaptureDialog?.dismiss() }
+        keyCaptureDialog = null
+    }
+
     private fun dismissActiveDialog() {
+        dismissKeyCaptureDialog()
         runCatching { activeDialog?.dismiss() }
         activeDialog = null
     }
@@ -1273,7 +1280,17 @@ class FloatingOverlayService : Service() {
                 }
             }
         }
-        showManagedDialog(dlg)
+        dismissKeyCaptureDialog()
+        dlg.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dlg.setOnDismissListener {
+            if (keyCaptureDialog === dlg) keyCaptureDialog = null
+            if (!completed) {
+                completed = true
+                runCatching { svc?.cancelRawKeyCapture() }
+            }
+        }
+        keyCaptureDialog = dlg
+        dlg.show()
         mainHandler.postDelayed(pollCapture, 80L)
     }
 
