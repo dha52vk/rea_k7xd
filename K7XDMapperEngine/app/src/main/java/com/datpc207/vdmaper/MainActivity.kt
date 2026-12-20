@@ -634,13 +634,24 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun startGameAndOverlay(entry: GameEntry) {
         ShizukuServiceManager.bind(this)
         lifecycleScope.launch(Dispatchers.IO) {
-            AppPreferences.getResolutionPreset(this@MainActivity, entry.packageName)?.let {
-                ResolutionDpiManager.apply(it)
+            val svc = ShizukuServiceManager.awaitService(this@MainActivity, 2500L)
+            if (svc != null) {
+                AppPreferences.getResolutionPreset(this@MainActivity, entry.packageName)?.let {
+                    ResolutionDpiManager.apply(it)
+                }
+                val tex = AppPreferences.getTextureSettings(this@MainActivity, entry.packageName)
+                if (tex.enabled) {
+                    AngleTextureManager.apply(this@MainActivity, entry.packageName, tex)
+                } else {
+                    AngleTextureManager.restore(this@MainActivity, entry.packageName)
+                }
+                val col = AppPreferences.getColorSettings(this@MainActivity, entry.packageName)
+                if (col.enabled) {
+                    DisplayColorManager.apply(this@MainActivity, col)
+                } else {
+                    DisplayColorManager.reset(this@MainActivity)
+                }
             }
-            val tex = AppPreferences.getTextureSettings(this@MainActivity, entry.packageName)
-            if (tex.enabled) AngleTextureManager.apply(this@MainActivity, entry.packageName, tex)
-            val col = AppPreferences.getColorSettings(this@MainActivity, entry.packageName)
-            if (col.enabled) DisplayColorManager.apply(this@MainActivity, col)
         }
 
         val overlayIntent = Intent(this, FloatingOverlayService::class.java).apply {
@@ -1185,7 +1196,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
         val lodNames = listOf(
             getString(R.string.texture_lod_off),
-            getString(R.string.texture_detail_original),
             getString(R.string.texture_detail_medium),
             getString(R.string.texture_detail_low),
             getString(R.string.texture_detail_light),
@@ -1193,18 +1203,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         )
 
         swEnabled.isChecked = cur.enabled
-        seekScale.max = 70
-        seekScale.progress = (cur.resolutionScalePercent - 30).coerceIn(0, 70)
-        tvScale.text = getString(R.string.resolution_scale_value, cur.resolutionScalePercent)
+        seekScale.max = 90
+        seekScale.progress = (cur.resolutionScalePercent - 10).coerceIn(0, 90)
+        tvScale.text = getString(R.string.resolution_scale_value, cur.resolutionScalePercent.coerceIn(10, 100))
         seekScale.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            tvScale.text = getString(R.string.resolution_scale_value, 30 + p)
+            tvScale.text = getString(R.string.resolution_scale_value, 10 + p)
         })
 
-        seekLod.max = 5
-        seekLod.progress = cur.lodLevel.coerceIn(0, 5)
+        seekLod.max = 4
+        seekLod.progress = cur.lodLevel.coerceIn(0, 4)
         tvLod.text = lodNames[seekLod.progress]
         seekLod.setOnSeekBarChangeListener(simpleSeekListener { p ->
-            tvLod.text = lodNames[p.coerceIn(0, 5)]
+            tvLod.text = lodNames[p.coerceIn(0, 4)]
         })
 
         swSharp.isChecked = cur.sharpPixels
@@ -1214,13 +1224,24 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
             val s = TextureSettings(
                 enabled = swEnabled.isChecked,
-                resolutionScalePercent = 30 + seekScale.progress,
+                resolutionScalePercent = 10 + seekScale.progress,
                 lodLevel = seekLod.progress,
                 sharpPixels = swSharp.isChecked,
                 hardDistanceSteps = swHard.isChecked
             )
             AppPreferences.setTextureSettings(this, pkg, s)
-            Toast.makeText(this, R.string.texture_settings_saved, Toast.LENGTH_SHORT).show()
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    val svc = ShizukuServiceManager.awaitService(this@MainActivity, 2500L)
+                    if (svc == null) false
+                    else AngleTextureManager.apply(this@MainActivity, pkg, s)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    if (ok) R.string.texture_settings_saved else R.string.shizuku_not_connected,
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
             dialog.dismiss()
         }
         dialog.show()
@@ -1249,9 +1270,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         tvHue.text = getString(R.string.color_hue_value, cur.hue)
         seekHue.setOnSeekBarChangeListener(simpleSeekListener { tvHue.text = getString(R.string.color_hue_value, it) })
 
-        seekCon.max = 150
-        seekCon.progress = (cur.contrast - 50).coerceIn(0, 150)
-        tvCon.text = getString(R.string.color_percent_value, cur.contrast)
+        seekCon.max = 100
+        seekCon.progress = (cur.contrast - 50).coerceIn(0, 100)
+        tvCon.text = getString(R.string.color_percent_value, cur.contrast.coerceIn(50, 150))
         seekCon.setOnSeekBarChangeListener(simpleSeekListener { tvCon.text = getString(R.string.color_percent_value, 50 + it) })
 
         v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
@@ -1263,10 +1284,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 contrast = 50 + seekCon.progress
             )
             AppPreferences.setColorSettings(this, pkg, s)
-            lifecycleScope.launch(Dispatchers.IO) {
-                DisplayColorManager.apply(this@MainActivity, s)
+            lifecycleScope.launch {
+                val ok = withContext(Dispatchers.IO) {
+                    val svc = ShizukuServiceManager.awaitService(this@MainActivity, 2500L)
+                    if (svc == null) false
+                    else DisplayColorManager.apply(this@MainActivity, s)
+                }
+                Toast.makeText(
+                    this@MainActivity,
+                    if (ok) R.string.color_settings_saved else R.string.shizuku_not_connected,
+                    Toast.LENGTH_SHORT
+                ).show()
             }
-            Toast.makeText(this, R.string.color_settings_saved, Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
         dialog.show()

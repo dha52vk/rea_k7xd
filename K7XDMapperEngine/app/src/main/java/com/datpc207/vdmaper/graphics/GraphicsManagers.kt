@@ -41,81 +41,168 @@ object AngleTextureManager {
         }
     }
 
-    fun apply(context: Context, pkg: String, settings: TextureSettings): Boolean {
-        if (!settings.enabled) {
-            return restore(context)
-        }
-        val prefs = AppPreferences.resolutionPrefs(context)
-        if (!prefs.getBoolean("texture_override_active", false)) {
-            val priorPkgs = ShizukuServiceManager.executeShell("settings get global angle_gl_driver_selection_pkgs")
-            val priorVals = ShizukuServiceManager.executeShell("settings get global angle_gl_driver_selection_values")
-            val priorFeatures = ShizukuServiceManager.executeShell("getprop debug.angle.feature_overrides_enabled")
-            prefs.edit()
-                .putString("texture_override_package", pkg)
-                .putString("texture_override_prior_driver", if (priorVals.isBlank() || priorVals == "null") SENTINEL_NONE else "$priorPkgs\n$priorVals")
-                .putString("texture_override_prior_features", if (priorFeatures.isBlank()) SENTINEL_NONE else priorFeatures)
-                .apply()
-        }
+    private fun isValidPackageName(pkg: String): Boolean =
+        pkg.isNotBlank() && pkg.all { it.isLetterOrDigit() || it == '.' || it == '_' }
 
-        val scale = (settings.resolutionScalePercent / 100f).coerceIn(0.3f, 1.0f)
-        val features = buildList {
-            if (settings.lodLevel > 0) add("forceLod${settings.lodLevel}")
-            if (settings.sharpPixels) add("forceNearestFilter")
-            if (settings.hardDistanceSteps) add("hardMipmapSteps")
-        }.joinToString(",")
-
-        val cmd = buildString {
-            append(String.format(Locale.US, "cmd game downscale %.2f %s >/dev/null 2>&1", scale, shellEscape(pkg)))
-            if (features.isNotEmpty()) {
-                append(" && settings put global angle_gl_driver_selection_pkgs ${shellEscape(pkg)} >/dev/null 2>&1")
-                append(" && settings put global angle_gl_driver_selection_values angle >/dev/null 2>&1")
-                append(" && setprop debug.angle.feature_overrides_enabled ${shellEscape(features)}")
-            }
-            append(" && (am refresh-settings-cache >/dev/null 2>&1 || true) && echo VDM_TEXTURE_LOD_OK")
-        }
-
-        val out = ShizukuServiceManager.executeShell(cmd)
-        val ok = out.contains("VDM_TEXTURE_LOD_OK")
-        if (ok) {
-            prefs.edit()
-                .putBoolean("texture_override_active", true)
-                .putString("texture_override_package", pkg)
-                .putString("texture_override_applied_features", features)
-                .apply()
-        }
-        return ok
+    private fun readDriverLists(): Pair<MutableList<String>, MutableList<String>> {
+        val rawPkgs = ShizukuServiceManager.executeShell("settings get global angle_gl_driver_selection_pkgs")
+            .trim().let { if (it == "null") "" else it }
+        val rawVals = ShizukuServiceManager.executeShell("settings get global angle_gl_driver_selection_values")
+            .trim().let { if (it == "null") "" else it }
+        val pkgs = rawPkgs.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        val vals = rawVals.split(',').map { it.trim() }.filter { it.isNotEmpty() }.toMutableList()
+        return pkgs to vals
     }
 
-    fun restore(context: Context): Boolean {
+    private fun updateDriverEntry(
+        pkgs: MutableList<String>,
+        vals: MutableList<String>,
+        pkg: String,
+        value: String?
+    ) {
+        val existingIdx = pkgs.indexOf(pkg)
+        if (value == null) {
+            if (existingIdx >= 0) {
+                pkgs.removeAt(existingIdx)
+                if (existingIdx < vals.size) vals.removeAt(existingIdx)
+            }
+        } else if (existingIdx >= 0) {
+            while (vals.size <= existingIdx) vals.add("default")
+            vals[existingIdx] = value
+        } else {
+            while (vals.size < pkgs.size) vals.add("default")
+            pkgs.add(pkg)
+            vals.add(value)
+        }
+    }
+
+    fun apply(context: Context, pkg: String, settings: TextureSettings): Boolean {
+        if (!settings.enabled) {
+            return restore(context, pkg)
+        }
+        if (!isValidPackageName(pkg)) return false
+        val prefs = AppPreferences.resolutionPrefs(context)
+
+        // 1. Apply ANGLE texture/filter overrides using exact 1:1 feature names and ':' separator (kn.smali)
+        val lodLevel = settings.lodLevel.coerceIn(0, 4)
+        val features = buildList {
+            if (settings.sharpPixels) add("forceNearestFiltering")
+            if (settings.hardDistanceSteps) add("forceNearestMipFiltering")
+            if (lodLevel > 0) add("forceTextureLodOffset$lodLevel")
+        }.joinToString(":")
+
+        var angleOk = true
+        if (features.isNotEmpty()) {
+            val (pkgs, vals) = readDriverLists()
+            val prevIdx = pkgs.indexOf(pkg)
+            val prevDriver = if (prevIdx >= 0 && prevIdx < vals.size) vals[prevIdx] else null
+            val priorFeatures = ShizukuServiceManager.executeShell("getprop debug.angle.feature_overrides_enabled").trim()
+            if (!prefs.getBoolean("texture_override_active", false)) {
+                prefs.edit()
+                    .putBoolean("texture_override_active", true)
+                    .putString("texture_override_package", pkg)
+                    .putString("texture_override_prior_driver", prevDriver ?: SENTINEL_NONE)
+                    .putString("texture_override_prior_features", priorFeatures)
+                    .putString("texture_override_applied_features", features)
+                    .commit()
+            } else {
+                prefs.edit()
+                    .putString("texture_override_package", pkg)
+                    .putString("texture_override_applied_features", features)
+                    .commit()
+            }
+
+            updateDriverEntry(pkgs, vals, pkg, "angle")
+            val angleCmd = buildString {
+                append(putOrDeleteGlobal("angle_gl_driver_selection_pkgs", pkgs.joinToString(",")))
+                append(" && ")
+                append(putOrDeleteGlobal("angle_gl_driver_selection_values", vals.joinToString(",")))
+                append(" && setprop debug.angle.feature_overrides_enabled ${shellEscape(features)}")
+                append(" && (am refresh-settings-cache >/dev/null 2>&1 || true) && echo VDM_TEXTURE_LOD_OK")
+            }
+            val out = ShizukuServiceManager.executeShell(angleCmd)
+            angleOk = out.lineSequence().any { it.trim() == "VDM_TEXTURE_LOD_OK" }
+            if (!angleOk) {
+                restoreAngleOnly(context)
+            }
+        } else {
+            restoreAngleOnly(context)
+        }
+
+        // 2. Apply game resolution downscale with exact 1:1 fallback chain (kn.smali)
+        val scalePercent = settings.resolutionScalePercent.coerceIn(10, 100)
+        val scaleKey = "game_downscale_applied_$pkg"
+        var downscaleOk = true
+        if (scalePercent == 100) {
+            if (prefs.getBoolean(scaleKey, false)) {
+                val cmd = "(cmd game reset ${shellEscape(pkg)} >/dev/null 2>&1 || cmd game downscale disable ${shellEscape(pkg)} >/dev/null 2>&1) && echo VDM_GAME_DOWNSCALE_OK"
+                val out = ShizukuServiceManager.executeShell(cmd)
+                downscaleOk = out.lineSequence().any { it.trim() == "VDM_GAME_DOWNSCALE_OK" }
+                if (downscaleOk) prefs.edit().remove(scaleKey).commit()
+            }
+        } else {
+            val scaleStr = String.format(Locale.US, "%.2f", scalePercent / 100f)
+                .trimEnd('0')
+                .trimEnd('.')
+            val escapedPkg = shellEscape(pkg)
+            val cmd = "(cmd game set --downscale $scaleStr $escapedPkg >/dev/null 2>&1" +
+                " || cmd game set --mode 2 --downscale $scaleStr $escapedPkg >/dev/null 2>&1" +
+                " || cmd game downscale $scaleStr $escapedPkg >/dev/null 2>&1)" +
+                " && echo VDM_GAME_DOWNSCALE_OK"
+            val out = ShizukuServiceManager.executeShell(cmd)
+            downscaleOk = out.lineSequence().any { it.trim() == "VDM_GAME_DOWNSCALE_OK" }
+            if (downscaleOk) prefs.edit().putBoolean(scaleKey, true).commit()
+        }
+
+        return angleOk && downscaleOk
+    }
+
+    fun restore(context: Context, targetPkg: String? = null): Boolean {
+        val prefs = AppPreferences.resolutionPrefs(context)
+        val angleOk = restoreAngleOnly(context)
+        val pkg = targetPkg?.takeIf { isValidPackageName(it) }
+            ?: prefs.getString("texture_override_package", "").orEmpty().takeIf { isValidPackageName(it) }
+        var downscaleOk = true
+        if (pkg != null) {
+            val scaleKey = "game_downscale_applied_$pkg"
+            if (prefs.getBoolean(scaleKey, false)) {
+                val cmd = "(cmd game reset ${shellEscape(pkg)} >/dev/null 2>&1 || cmd game downscale disable ${shellEscape(pkg)} >/dev/null 2>&1) && echo VDM_GAME_DOWNSCALE_OK"
+                val out = ShizukuServiceManager.executeShell(cmd)
+                downscaleOk = out.lineSequence().any { it.trim() == "VDM_GAME_DOWNSCALE_OK" }
+                if (downscaleOk) prefs.edit().remove(scaleKey).commit()
+            }
+        }
+        return angleOk && downscaleOk
+    }
+
+    private fun restoreAngleOnly(context: Context): Boolean {
         val prefs = AppPreferences.resolutionPrefs(context)
         if (!prefs.getBoolean("texture_override_active", false)) return true
 
         val pkg = prefs.getString("texture_override_package", "").orEmpty()
-        val priorDriver = prefs.getString("texture_override_prior_driver", SENTINEL_NONE) ?: SENTINEL_NONE
-        val priorFeatures = prefs.getString("texture_override_prior_features", SENTINEL_NONE) ?: SENTINEL_NONE
+        val priorDriverRaw = prefs.getString("texture_override_prior_driver", SENTINEL_NONE) ?: SENTINEL_NONE
+        val priorDriver = if (priorDriverRaw == SENTINEL_NONE) null else priorDriverRaw
+        val priorFeatures = prefs.getString("texture_override_prior_features", "").orEmpty()
         val appliedFeatures = prefs.getString("texture_override_applied_features", "").orEmpty()
-        val currentFeatures = ShizukuServiceManager.executeShell("getprop debug.angle.feature_overrides_enabled")
+        val currentFeatures = ShizukuServiceManager.executeShell("getprop debug.angle.feature_overrides_enabled").trim()
 
-        val parts = if (priorDriver != SENTINEL_NONE && priorDriver.contains("\n")) {
-            priorDriver.split("\n", limit = 2)
-        } else listOf("", "")
+        val (pkgs, vals) = readDriverLists()
+        if (pkg.isNotEmpty()) {
+            updateDriverEntry(pkgs, vals, pkg, priorDriver)
+        }
 
         val cmd = buildString {
-            if (pkg.isNotEmpty()) {
-                append("cmd game downscale disable ${shellEscape(pkg)} >/dev/null 2>&1 && ")
-            }
-            append(putOrDeleteGlobal("angle_gl_driver_selection_pkgs", parts[0]))
+            append(putOrDeleteGlobal("angle_gl_driver_selection_pkgs", pkgs.joinToString(",")))
             append(" && ")
-            append(putOrDeleteGlobal("angle_gl_driver_selection_values", parts[1]))
+            append(putOrDeleteGlobal("angle_gl_driver_selection_values", vals.joinToString(",")))
             if (currentFeatures == appliedFeatures) {
-                val restoreFeat = if (priorFeatures == SENTINEL_NONE) "" else priorFeatures
-                append(" && setprop debug.angle.feature_overrides_enabled ${shellEscape(restoreFeat)}")
+                append(" && setprop debug.angle.feature_overrides_enabled ${shellEscape(priorFeatures)}")
             }
             append(" && (am refresh-settings-cache >/dev/null 2>&1 || true) && echo VDM_TEXTURE_LOD_OK")
         }
 
         val out = ShizukuServiceManager.executeShell(cmd)
-        val ok = out.contains("VDM_TEXTURE_LOD_OK")
+        val ok = out.lineSequence().any { it.trim() == "VDM_TEXTURE_LOD_OK" }
         if (ok) {
             prefs.edit()
                 .remove("texture_override_active")
@@ -123,7 +210,7 @@ object AngleTextureManager {
                 .remove("texture_override_prior_driver")
                 .remove("texture_override_prior_features")
                 .remove("texture_override_applied_features")
-                .apply()
+                .commit()
         }
         return ok
     }
@@ -135,7 +222,7 @@ object AngleTextureManager {
 object DisplayColorManager {
     fun apply(context: Context, settings: ColorSettings): Boolean {
         if (!settings.enabled || (settings.saturation == 100 && settings.hue == 0 && settings.contrast == 100)) {
-            return reset(context)
+            return reset(context, force = true)
         }
 
         val s = settings.saturation / 100f
@@ -186,13 +273,13 @@ object DisplayColorManager {
         return ok
     }
 
-    fun reset(context: Context): Boolean {
+    fun reset(context: Context, force: Boolean = false): Boolean {
         val prefs = AppPreferences.resolutionPrefs(context)
-        if (!prefs.getBoolean("display_color_active", false)) return true
+        if (!force && !prefs.getBoolean("display_color_active", false)) return true
         val out = ShizukuServiceManager.executeShell("service call SurfaceFlinger 1015 i32 0 && echo VDM_DISPLAY_COLOR_RESET")
         val ok = out.contains("VDM_DISPLAY_COLOR_RESET")
         if (ok) {
-            prefs.edit().remove("display_color_active").apply()
+            prefs.edit().remove("display_color_active").commit()
         }
         return ok
     }

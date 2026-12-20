@@ -564,8 +564,8 @@ object AppPreferences {
         val p = resolutionPrefs(context)
         return TextureSettings(
             enabled = p.getBoolean("tex_enabled_$pkg", false),
-            resolutionScalePercent = p.getInt("tex_scale_$pkg", 100).coerceIn(30, 100),
-            lodLevel = p.getInt("tex_lod_$pkg", 0).coerceIn(0, 5),
+            resolutionScalePercent = p.getInt("tex_scale_$pkg", 100).coerceIn(10, 100),
+            lodLevel = p.getInt("tex_lod_$pkg", 0).coerceIn(0, 4),
             sharpPixels = p.getBoolean("tex_sharp_$pkg", false),
             hardDistanceSteps = p.getBoolean("tex_hard_$pkg", false)
         )
@@ -574,8 +574,8 @@ object AppPreferences {
     fun setTextureSettings(context: Context, pkg: String, s: TextureSettings) {
         resolutionPrefs(context).edit()
             .putBoolean("tex_enabled_$pkg", s.enabled)
-            .putInt("tex_scale_$pkg", s.resolutionScalePercent.coerceIn(30, 100))
-            .putInt("tex_lod_$pkg", s.lodLevel.coerceIn(0, 5))
+            .putInt("tex_scale_$pkg", s.resolutionScalePercent.coerceIn(10, 100))
+            .putInt("tex_lod_$pkg", s.lodLevel.coerceIn(0, 4))
             .putBoolean("tex_sharp_$pkg", s.sharpPixels)
             .putBoolean("tex_hard_$pkg", s.hardDistanceSteps)
             .apply()
@@ -587,7 +587,7 @@ object AppPreferences {
             enabled = p.getBoolean("color_enabled_$pkg", false),
             saturation = p.getInt("color_sat_$pkg", 100).coerceIn(0, 200),
             hue = p.getInt("color_hue_$pkg", 0).coerceIn(0, 360),
-            contrast = p.getInt("color_contrast_$pkg", 100).coerceIn(50, 200)
+            contrast = p.getInt("color_contrast_$pkg", 100).coerceIn(50, 150)
         )
     }
 
@@ -596,7 +596,7 @@ object AppPreferences {
             .putBoolean("color_enabled_$pkg", s.enabled)
             .putInt("color_sat_$pkg", s.saturation.coerceIn(0, 200))
             .putInt("color_hue_$pkg", s.hue.coerceIn(0, 360))
-            .putInt("color_contrast_$pkg", s.contrast.coerceIn(50, 200))
+            .putInt("color_contrast_$pkg", s.contrast.coerceIn(50, 150))
             .apply()
     }
 

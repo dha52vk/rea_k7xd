@@ -119,6 +119,21 @@ object ShizukuServiceManager {
         notifyListeners(false)
     }
 
+    fun awaitService(context: Context, timeoutMs: Long = 2500L): IVDMapperService? {
+        service?.let { return it }
+        bind(context)
+        val deadline = android.os.SystemClock.elapsedRealtime() + timeoutMs
+        while (service == null && android.os.SystemClock.elapsedRealtime() < deadline) {
+            try {
+                Thread.sleep(50L)
+            } catch (_: InterruptedException) {
+                Thread.currentThread().interrupt()
+                break
+            }
+        }
+        return service
+    }
+
     fun executeShell(command: String): String {
         val svc = service ?: return ""
         return runCatching { svc.executeCommand(command).orEmpty() }.getOrDefault("")

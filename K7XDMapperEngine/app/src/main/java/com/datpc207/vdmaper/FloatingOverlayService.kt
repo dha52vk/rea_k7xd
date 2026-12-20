@@ -379,7 +379,9 @@ class FloatingOverlayService : Service() {
             if (col.enabled) {
                 colorApplied = true
                 bgExecutor.execute {
-                    runCatching { DisplayColorManager.apply(this, col) }
+                    if (ShizukuServiceManager.awaitService(this, 2000L) != null) {
+                        runCatching { DisplayColorManager.apply(this, col) }
+                    }
                 }
             }
             setupFloatingBubble()
