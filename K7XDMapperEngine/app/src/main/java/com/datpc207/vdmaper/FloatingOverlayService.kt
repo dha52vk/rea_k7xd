@@ -33,6 +33,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
 import android.widget.EditText
@@ -392,6 +393,7 @@ class FloatingOverlayService : Service() {
             applyOverlayVisibility()
             startEngine()
             runCatching {
+                ShizukuServiceManager.service?.setTypingMode(false)
                 ShizukuServiceManager.service?.setInputDisabled(false)
                 ShizukuServiceManager.service?.setMapperPaused(false)
             }
@@ -443,11 +445,34 @@ class FloatingOverlayService : Service() {
         activeDialog = null
     }
 
+    private fun hideSoftKeyboard(view: View?) {
+        val token = view?.windowToken ?: return
+        runCatching {
+            val imm = getSystemService(Context.INPUT_METHOD_SERVICE) as? InputMethodManager
+            imm?.hideSoftInputFromWindow(token, 0)
+        }
+    }
+
+    private fun restoreKeyboardMapping() {
+        bgExecutor.execute {
+            runCatching {
+                ShizukuServiceManager.service?.setTypingMode(false)
+            }
+        }
+    }
+
     private fun showManagedDialog(dlg: AlertDialog) {
         dismissActiveDialog()
         dlg.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
         dlg.setOnDismissListener {
+            hideSoftKeyboard(dlg.currentFocus ?: dlg.window?.decorView)
             if (activeDialog === dlg) activeDialog = null
+            restoreKeyboardMapping()
+            mainHandler.postDelayed({
+                if (inGame && activeDialog == null && keyCaptureDialog == null) {
+                    restoreKeyboardMapping()
+                }
+            }, 200L)
         }
         activeDialog = dlg
         dlg.show()
@@ -720,6 +745,7 @@ class FloatingOverlayService : Service() {
         runCatching { ShizukuServiceManager.service?.setMapperPaused(enable) }
 
         if (!enable) {
+            hideSoftKeyboard(editorOverlay)
             dismissActiveDialog()
             removeViewSafe(editorOverlay)
             editorOverlay = null
@@ -731,6 +757,11 @@ class FloatingOverlayService : Service() {
             if (inGame) {
                 bubbleView?.visibility = if (overlayHidden) View.GONE else View.VISIBLE
                 updateHintsOverlay()
+                restoreKeyboardMapping()
+                runCatching {
+                    ShizukuServiceManager.service?.setInputDisabled(false)
+                    ShizukuServiceManager.service?.setMapperPaused(false)
+                }
             }
             return
         }

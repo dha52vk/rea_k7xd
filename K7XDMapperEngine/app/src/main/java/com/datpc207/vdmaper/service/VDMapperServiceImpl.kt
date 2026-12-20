@@ -16,6 +16,7 @@ import com.datpc207.vdmaper.model.MappedKey
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.concurrent.ConcurrentHashMap
+import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.regex.Pattern
 import kotlin.math.abs
@@ -57,12 +58,16 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             "(?:mInputShown|isInputViewShown)\\s*=\\s*true",
             Pattern.CASE_INSENSITIVE or Pattern.DOTALL
         )
-        private val IME_VIS_PATTERN = Pattern.compile("mImeWindowVis\\s*=\\s*0x([0-9a-fA-F]+)")
+        private val IME_VIS_PATTERN = Pattern.compile("mImeWindowVis\\s*=\\s*(0x[0-9a-fA-F]+|\\d+)")
         private val FG_COMPONENT_PATTERN = Pattern.compile("([A-Za-z][A-Za-z0-9_]*(?:\\.[A-Za-z0-9_]+)+)/")
     }
 
     private val handlerThread = HandlerThread("VDM-Engine").apply { start() }
     private val handler = Handler(handlerThread.looper)
+    private val imeExecutor = Executors.newSingleThreadExecutor { r ->
+        Thread(r, "VDM-ImeCheck").apply { isDaemon = true }
+    }
+    private val imeCheckInFlight = AtomicBoolean(false)
 
     private val injector = MultiTouchInjector()
     private val grabber = NativeInputGrabber(this)
@@ -149,15 +154,19 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private val imeCheckRunnable = object : Runnable {
         override fun run() {
             if (!active) return
-            if (!capturingKey) {
-                val shouldType = detectImeVisible()
-                if (shouldType != typingMode) {
-                    typingMode = shouldType
-                    if (shouldType) {
-                        releaseAllHeldInputs()
+            if (!capturingKey && imeCheckInFlight.compareAndSet(false, true)) {
+                imeExecutor.execute {
+                    val shouldType = runCatching { detectImeVisible() }.getOrDefault(false)
+                    imeCheckInFlight.set(false)
+                    if (!active || capturingKey) return@execute
+                    if (shouldType != typingMode) {
+                        typingMode = shouldType
+                        if (shouldType) {
+                            releaseAllHeldInputs()
+                        }
+                        grabber.setTypingMode(shouldType)
+                        logDiag("IME typingMode=$shouldType")
                     }
-                    grabber.setTypingMode(shouldType)
-                    logDiag("IME typingMode=$shouldType")
                 }
             }
             handler.postDelayed(this, 800L)
@@ -169,6 +178,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     override fun destroy() {
         stopService()
         injector.shutdown()
+        imeExecutor.shutdownNow()
         handlerThread.quitSafely()
         exitProcess(0)
     }
@@ -346,6 +356,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             releaseAllHeldInputs()
         }
         grabber.setTypingMode(enabled)
+        logDiag("setTypingMode($enabled)")
     }
 
     override fun setMapperPaused(paused: Boolean) {
@@ -1103,12 +1114,17 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     private fun detectImeVisible(): Boolean {
-        val out = executeCommand("dumpsys input_method")
-        if (out.isBlank()) return false
+        val out = executeCommand("dumpsys input_method | grep -E 'mInputShown|isInputViewShown|mImeWindowVis'")
+        if (out.isBlank() || out.startsWith("ERROR:")) return false
         if (IME_SHOWN_PATTERN.matcher(out).find()) return true
         val m = IME_VIS_PATTERN.matcher(out)
-        if (m.find()) {
-            val vis = m.group(1)?.toIntOrNull(16) ?: 0
+        while (m.find()) {
+            val raw = m.group(1) ?: continue
+            val vis = if (raw.startsWith("0x", ignoreCase = true)) {
+                raw.substring(2).toIntOrNull(16) ?: 0
+            } else {
+                raw.toIntOrNull(10) ?: 0
+            }
             if ((vis and 0x2) != 0) return true
         }
         return false
