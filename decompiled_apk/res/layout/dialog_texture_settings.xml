@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="true"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14.0dp" android:paddingEnd="14.0dp">
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+            <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/texture_downscale" />
+            <androidx.appcompat.widget.SwitchCompat android:id="@id/switchDownscaleEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4.0dp" />
+        </LinearLayout>
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/tvResolutionScaleTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp" android:text="@string/resolution_downscale" />
+        <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@id/tvResolutionScaleValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <SeekBar android:id="@id/seekResolutionScale" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="90" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/tvTextureLodTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:text="@string/texture_lod" />
+        <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@id/tvTextureLodValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+        <SeekBar android:id="@id/seekTextureLod" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="4" />
+        <TextView android:textSize="11.0sp" android:textColor="@color/vdm_text_dim" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="2.0dp" android:text="@string/texture_manual_restart_hint" />
+        <androidx.appcompat.widget.SwitchCompat android:textSize="13.0sp" android:textColor="@color/vdm_text" android:id="@id/switchSharpPixels" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:text="@string/sharp_pixels" />
+        <androidx.appcompat.widget.SwitchCompat android:textSize="13.0sp" android:textColor="@color/vdm_text" android:id="@id/switchHardDistanceSteps" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/hard_distance_steps" />
+        <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="10.0dp" />
+        <LinearLayout android:orientation="horizontal" android:id="@id/textureActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
+            <androidx.appcompat.widget.AppCompatButton android:id="@id/btnCancel" android:layout_width="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@id/btnSave" android:layout_width="wrap_content" android:text="@string/save" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

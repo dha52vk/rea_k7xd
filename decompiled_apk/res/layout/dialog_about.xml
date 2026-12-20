@@ -1,0 +1,25 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="18.0dp" android:paddingBottom="14.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="18.0dp" android:paddingEnd="18.0dp"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <FrameLayout android:background="@drawable/bg_logo_ring" android:layout_width="64.0dp" android:layout_height="64.0dp" android:elevation="6.0dp">
+            <ImageView android:layout_gravity="center" android:background="@drawable/bg_logo_circle" android:layout_width="52.0dp" android:layout_height="52.0dp" android:src="@mipmap/ic_launcher_round" android:contentDescription="@string/about" android:clipToOutline="true" />
+        </FrameLayout>
+        <LinearLayout android:orientation="vertical" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_weight="1.0" android:layout_marginStart="14.0dp">
+            <TextView android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/about_product_name" />
+            <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text_dim" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="3.0dp" android:text="@string/about_tagline" />
+            <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/aboutVersion" android:background="@drawable/bg_pill_ghost" android:paddingTop="3.0dp" android:paddingBottom="3.0dp" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:paddingStart="9.0dp" android:paddingEnd="9.0dp" />
+        </LinearLayout>
+    </LinearLayout>
+    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="16.0dp" />
+    <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dp" android:text="@string/about_description" android:lineSpacingExtra="2.0dp" />
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dp">
+        <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text_dim" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="@string/about_developer" android:layout_weight="1.0" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/about_studio_name" />
+    </LinearLayout>
+    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="14.0dp" />
+    <LinearLayout android:orientation="horizontal" android:id="@id/aboutActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dp">
+        <androidx.appcompat.widget.AppCompatButton android:id="@id/btnAboutMore" android:layout_width="0.0dp" android:text="@string/more" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@id/btnAboutClose" android:layout_width="wrap_content" android:text="@string/close" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
+    </LinearLayout>
+</LinearLayout>

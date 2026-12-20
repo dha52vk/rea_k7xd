@@ -1,0 +1,14 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14.0dp" android:paddingEnd="14.0dp"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/exportMappingTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/select_mappings_to_export" android:letterSpacing="0.04" />
+    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="10.0dp" />
+    <ScrollView android:id="@id/exportMappingScroll" android:scrollbars="none" android:layout_width="match_parent" android:layout_height="wrap_content" android:fillViewport="false" android:overScrollMode="never">
+        <LinearLayout android:orientation="vertical" android:id="@id/exportMappingList" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    </ScrollView>
+    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" />
+    <LinearLayout android:orientation="horizontal" android:id="@id/exportMappingActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
+        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center" android:id="@id/exportMappingCancel" android:background="@drawable/bg_pill_ghost" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:layout_width="0.0dp" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="14.0dp" android:paddingEnd="14.0dp" android:stateListAnimator="@null" />
+        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@id/exportMappingConfirm" android:background="@drawable/bg_pill_accent" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:layout_width="wrap_content" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/export_setting" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="24.0dp" android:paddingEnd="24.0dp" android:layout_marginStart="10.0dp" android:stateListAnimator="@null" />
+    </LinearLayout>
+</LinearLayout>

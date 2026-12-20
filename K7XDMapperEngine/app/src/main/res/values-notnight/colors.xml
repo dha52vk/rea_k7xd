@@ -1,0 +1,19 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="vdm_bg">#fff5f6f8</color>
+    <color name="vdm_border">#ff747982</color>
+    <color name="vdm_circle">#ff727780</color>
+    <color name="vdm_danger">#ffd32f2f</color>
+    <color name="vdm_divider">#26000000</color>
+    <color name="vdm_field">#ffeceef2</color>
+    <color name="vdm_off">#ff9aa0a8</color>
+    <color name="vdm_ok">#ff4f8500</color>
+    <color name="vdm_ring">#66000000</color>
+    <color name="vdm_scroll_thumb">#ff858b94</color>
+    <color name="vdm_scroll_track">#ffd9dce2</color>
+    <color name="vdm_stroke">#ffd9dce2</color>
+    <color name="vdm_surface">#ffffffff</color>
+    <color name="vdm_text">#ff17191c</color>
+    <color name="vdm_text_dim">#ff686d75</color>
+    <color name="vdm_warn">#ffe37800</color>
+</resources>

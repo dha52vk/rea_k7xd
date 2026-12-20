@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:id="@id/rootLayout" android:background="@color/vdm_bg" android:padding="18.0dp" android:layout_width="match_parent" android:layout_height="match_parent"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <FrameLayout android:background="@drawable/bg_logo_ring" android:layout_width="40.0dp" android:layout_height="40.0dp" android:layout_margin="3.0dp" android:elevation="6.0dp">
+            <ImageView android:layout_gravity="center" android:background="@drawable/bg_logo_circle" android:layout_width="30.0dp" android:layout_height="30.0dp" android:src="@mipmap/ic_launcher_round" android:contentDescription="@string/menu_title" android:clipToOutline="true" />
+        </FrameLayout>
+        <TextView android:textSize="19.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/titleText" android:layout_width="0.0dp" android:layout_height="wrap_content" android:text="@string/menu_title" android:singleLine="true" android:layout_weight="1.0" android:layout_marginStart="10.0dp" android:letterSpacing="0.06" />
+        <androidx.appcompat.widget.AppCompatImageButton android:id="@id/moreButton" android:background="@drawable/bg_tab_unselected" android:padding="9.0dp" android:layout_width="40.0dp" android:layout_height="40.0dp" android:src="@drawable/ic_menu_three_lines" android:contentDescription="@string/menu" android:stateListAnimator="@null" />
+    </LinearLayout>
+    <LinearLayout android:orientation="horizontal" android:id="@id/statusPanels" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="16.0dp" android:baselineAligned="false">
+        <LinearLayout android:orientation="horizontal" android:id="@id/infoPanel" android:background="@drawable/bg_card" android:clipChildren="false" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="wrap_content" android:baselineAligned="false">
+            <LinearLayout android:gravity="center_vertical" android:orientation="vertical" android:id="@id/licensePanel" android:background="@drawable/bg_border_end" android:paddingTop="10.0dp" android:paddingBottom="10.0dp" android:clipChildren="false" android:clipToPadding="false" android:layout_width="0.0dp" android:layout_height="match_parent" android:layout_weight="1.0" android:paddingStart="10.0dp" android:paddingEnd="11.0dp">
+                <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="@color/vdm_text_dim" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/license_label" android:letterSpacing="0.12" />
+                <TextView android:textSize="12.0sp" android:textStyle="bold" android:textColor="@color/vdm_text_dim" android:ellipsize="end" android:id="@id/licenseState" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/license_unknown" android:singleLine="true" android:letterSpacing="0.04" />
+                <View android:id="@id/peripheralDivider" android:background="@color/vdm_stroke" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="8.0dp" android:layout_marginStart="-11.0dp" android:layout_marginEnd="-11.0dp" />
+                <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/peripheralRow" android:layout_width="match_parent" android:layout_height="24.0dp" android:layout_marginTop="8.0dp">
+                    <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="@color/vdm_text_dim" android:ellipsize="end" android:gravity="center_vertical" android:layout_width="0.0dp" android:layout_height="match_parent" android:text="@string/input_devices" android:maxLines="1" android:layout_weight="1.0" android:letterSpacing="0.08" />
+                    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/inputDeviceRow" android:background="@drawable/bg_pill" android:layout_width="110.0dp" android:layout_height="24.0dp" android:paddingStart="8.0dp" android:paddingEnd="2.0dp" android:layout_marginStart="8.0dp">
+                        <TextView android:textSize="9.0sp" android:textColor="@color/vdm_on_accent" android:ellipsize="end" android:gravity="center_vertical" android:id="@id/inputDeviceStatus" android:layout_width="0.0dp" android:layout_height="match_parent" android:singleLine="true" android:layout_weight="1.0" />
+                        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@id/inputDeviceDetails" android:background="@drawable/bg_tab_unselected" android:focusable="true" android:visibility="gone" android:clickable="true" android:layout_width="22.0dp" android:layout_height="match_parent" android:text=">" />
+                    </LinearLayout>
+                </LinearLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="vertical" android:id="@id/permissionPanel" android:paddingTop="10.0dp" android:paddingBottom="10.0dp" android:layout_width="0.0dp" android:layout_height="match_parent" android:layout_weight="1.0" android:paddingEnd="10.0dp" android:layout_marginStart="11.0dp">
+                <TextView android:textSize="11.0sp" android:textStyle="bold" android:textColor="@color/vdm_text_dim" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/permission_label" android:letterSpacing="0.12" />
+                <LinearLayout android:orientation="horizontal" android:id="@id/permissionRow1" android:layout_width="match_parent" android:layout_height="24.0dp" android:layout_marginTop="6.0dp">
+                    <Button android:textSize="9.0sp" android:textColor="@color/vdm_on_accent" android:ellipsize="end" android:id="@id/btnOverlay" android:background="@drawable/bg_pill" android:padding="2.0dp" android:layout_width="0.0dp" android:layout_height="match_parent" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/permission_overlay" android:maxLines="1" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:layout_marginEnd="3.0dp" android:stateListAnimator="@null" android:backgroundTint="@color/vdm_off" android:letterSpacing="0.02" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6.0sp" android:autoSizeMaxTextSize="9.0sp" />
+                    <Button android:textSize="9.0sp" android:textColor="@color/vdm_on_accent" android:ellipsize="end" android:id="@id/btnNotification" android:background="@drawable/bg_pill" android:padding="2.0dp" android:layout_width="0.0dp" android:layout_height="match_parent" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/permission_notification" android:maxLines="1" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:layout_marginStart="3.0dp" android:stateListAnimator="@null" android:backgroundTint="@color/vdm_off" android:letterSpacing="0.02" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6.0sp" android:autoSizeMaxTextSize="9.0sp" />
+                </LinearLayout>
+                <LinearLayout android:orientation="horizontal" android:id="@id/permissionRow2" android:layout_width="match_parent" android:layout_height="24.0dp" android:layout_marginTop="4.0dp">
+                    <Button android:textSize="9.0sp" android:textColor="@color/vdm_on_accent" android:ellipsize="end" android:id="@id/btnBattery" android:background="@drawable/bg_pill" android:padding="2.0dp" android:layout_width="0.0dp" android:layout_height="match_parent" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/permission_battery" android:maxLines="1" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:layout_marginEnd="3.0dp" android:stateListAnimator="@null" android:backgroundTint="@color/vdm_off" android:letterSpacing="0.02" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6.0sp" android:autoSizeMaxTextSize="9.0sp" />
+                    <Button android:textSize="9.0sp" android:textColor="@color/vdm_on_accent" android:ellipsize="end" android:id="@id/btnShizuku" android:background="@drawable/bg_pill" android:padding="2.0dp" android:layout_width="0.0dp" android:layout_height="match_parent" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/shizuku" android:maxLines="1" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:layout_marginStart="3.0dp" android:stateListAnimator="@null" android:backgroundTint="@color/vdm_off" android:letterSpacing="0.02" android:autoSizeTextType="uniform" android:autoSizeMinTextSize="6.0sp" android:autoSizeMaxTextSize="9.0sp" />
+                </LinearLayout>
+            </LinearLayout>
+        </LinearLayout>
+    </LinearLayout>
+    <LinearLayout android:id="@id/mainBody" android:baselineAligned="false" style="@style/MainBodyLayout">
+        <com.datpc207.vdmaper.NavigationTabsLayout android:id="@id/mainTabs" style="@style/MainTabsLayout">
+            <com.datpc207.vdmaper.ExpandSidebarButton android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="start|center" android:id="@id/tabExpand" android:background="@drawable/bg_tab_unselected" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:visibility="gone" android:minWidth="0.0dp" android:minHeight="0.0dp" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="12.0dp" android:paddingEnd="8.0dp" android:stateListAnimator="@null" style="@style/MainExpandButtonLayout" />
+            <FrameLayout style="@style/MainTabSlotLayout">
+                <com.datpc207.vdmaper.NavigationTabView android:id="@id/tabGame" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+            </FrameLayout>
+            <FrameLayout style="@style/MainTabSlotLayout">
+                <com.datpc207.vdmaper.NavigationTabView android:id="@id/tabConfig" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+            </FrameLayout>
+            <FrameLayout style="@style/MainTabSlotLayout">
+                <com.datpc207.vdmaper.NavigationTabView android:id="@id/tabResolution" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+            </FrameLayout>
+            <FrameLayout style="@style/MainTabSlotLayout">
+                <com.datpc207.vdmaper.NavigationTabView android:id="@id/tabSettings" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+            </FrameLayout>
+        </com.datpc207.vdmaper.NavigationTabsLayout>
+        <FrameLayout android:id="@id/mainTabContentHost" android:clipChildren="true" style="@style/MainTabContentHostLayout">
+            <LinearLayout android:orientation="vertical" android:id="@id/gameTabContent" style="@style/MainGameContentLayout">
+                <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="30.0dp" android:layout_marginTop="16.0dp">
+                    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center_vertical" android:layout_width="0.0dp" android:layout_height="match_parent" android:text="@string/section_game_title" android:layout_weight="1.0" android:letterSpacing="0.04" />
+                    <androidx.appcompat.widget.AppCompatButton android:textSize="12.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@id/addButton" android:background="@drawable/bg_pill_gray" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:visibility="visible" android:layout_width="wrap_content" android:layout_height="30.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/add_game" android:maxLines="1" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="12.0dp" android:paddingEnd="12.0dp" android:stateListAnimator="@null" />
+                </LinearLayout>
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
+                    <androidx.recyclerview.widget.RecyclerView android:id="@id/gameRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
+                    <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@id/emptyHint" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
+                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@id/gameScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                </FrameLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="vertical" android:id="@id/configTabContent" android:visibility="gone" style="@style/MainSettingsContentLayout">
+                <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="30.0dp" android:layout_marginTop="@dimen/main_section_title_top" android:text="@string/section_config_title" android:letterSpacing="0.04" />
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
+                    <androidx.recyclerview.widget.RecyclerView android:id="@id/configRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
+                    <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@id/configEmptyHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
+                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@id/configScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                </FrameLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="vertical" android:id="@id/resolutionTabContent" android:visibility="gone" style="@style/MainSettingsContentLayout">
+                <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="30.0dp" android:layout_marginTop="@dimen/main_section_title_top">
+                    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center_vertical" android:layout_width="match_parent" android:layout_height="match_parent" android:text="@string/section_resolution_title" android:letterSpacing="0.04" />
+                </LinearLayout>
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
+                    <androidx.recyclerview.widget.RecyclerView android:id="@id/resolutionRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
+                    <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@id/resolutionEmptyHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
+                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@id/resolutionScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                </FrameLayout>
+            </LinearLayout>
+            <LinearLayout android:orientation="vertical" android:id="@id/settingsTabContainer" android:visibility="gone" style="@style/MainSettingsContentLayout">
+                <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center_vertical" android:layout_width="wrap_content" android:layout_height="30.0dp" android:layout_marginTop="@dimen/main_section_title_top" android:text="@string/section_setting_title" android:letterSpacing="0.04" />
+                <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
+                    <ScrollView android:id="@id/settingsTabContent" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:fillViewport="true" android:paddingEnd="26.0dp">
+                        <LinearLayout android:orientation="vertical" android:layout_width="match_parent" android:layout_height="wrap_content">
+                            <include android:id="@id/cursorSettingsEditor" layout="@layout/inline_cursor_settings" />
+                            <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/btnExitApp" android:background="@drawable/bg_pill_ghost" android:layout_width="match_parent" android:layout_height="48.0dp" android:layout_marginTop="12.0dp" android:layout_marginBottom="16.0dp" android:minHeight="0.0dp" android:text="@string/exit_app" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:stateListAnimator="@null" />
+                        </LinearLayout>
+                    </ScrollView>
+                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@id/settingsScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                </FrameLayout>
+            </LinearLayout>
+        </FrameLayout>
+    </LinearLayout>
+</LinearLayout>

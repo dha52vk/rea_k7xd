@@ -1,0 +1,1381 @@
+package com.datpc207.vdmaper
+
+import android.app.AlertDialog
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ActivityInfo
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.graphics.BitmapFactory
+import android.graphics.Color
+import android.graphics.drawable.Drawable
+import android.hardware.input.InputManager
+import android.net.Uri
+import android.os.Build
+import android.os.Bundle
+import android.os.PowerManager
+import android.provider.Settings
+import android.text.Editable
+import android.text.TextWatcher
+import android.view.Gravity
+import android.view.InputDevice
+import android.view.LayoutInflater
+import android.view.View
+import android.view.ViewGroup
+import android.widget.BaseAdapter
+import android.widget.Button
+import android.widget.EditText
+import android.widget.GridLayout
+import android.widget.ImageButton
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.ListView
+import android.widget.PopupWindow
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.SeekBar
+import android.widget.TextView
+import android.widget.Toast
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.appcompat.app.AppCompatActivity
+import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.AppCompatRadioButton
+import androidx.appcompat.widget.SwitchCompat
+import androidx.core.app.ActivityCompat
+import androidx.core.content.ContextCompat
+import androidx.core.os.LocaleListCompat
+import androidx.lifecycle.lifecycleScope
+import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.RecyclerView
+import com.datpc207.vdmaper.graphics.AngleTextureManager
+import com.datpc207.vdmaper.graphics.DiagnosticsLogger
+import com.datpc207.vdmaper.graphics.DisplayColorManager
+import com.datpc207.vdmaper.graphics.ResolutionDpiManager
+import com.datpc207.vdmaper.model.AppPreferences
+import com.datpc207.vdmaper.model.ColorSettings
+import com.datpc207.vdmaper.model.GameEntry
+import com.datpc207.vdmaper.model.ResolutionPreset
+import com.datpc207.vdmaper.model.TextureSettings
+import com.datpc207.vdmaper.service.ShizukuServiceManager
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
+import org.json.JSONArray
+import org.json.JSONObject
+import rikka.shizuku.Shizuku
+import java.io.File
+
+class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
+
+    companion object {
+        private const val REQUEST_NOTIFICATIONS = 2001
+        private const val ABOUT_URL = "https://www.k7xdstudio.workers.dev/about"
+        private const val SHIZUKU_PLAY_URL = "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api"
+    }
+
+    private lateinit var inputManager: InputManager
+    private val games = mutableListOf<GameEntry>()
+
+    private lateinit var licenseState: TextView
+    private lateinit var inputDeviceStatus: TextView
+    private lateinit var btnOverlay: Button
+    private lateinit var btnNotification: Button
+    private lateinit var btnBattery: Button
+    private lateinit var btnShizuku: Button
+
+    private lateinit var mainTabs: NavigationTabsLayout
+    private lateinit var tabExpand: ExpandSidebarButton
+    private lateinit var tabGame: NavigationTabView
+    private lateinit var tabConfig: NavigationTabView
+    private lateinit var tabResolution: NavigationTabView
+    private lateinit var tabSettings: NavigationTabView
+
+    private lateinit var gameTabContent: View
+    private lateinit var configTabContent: View
+    private lateinit var resolutionTabContent: View
+    private lateinit var settingsTabContainer: View
+
+    private lateinit var gameRecycler: RecyclerView
+    private lateinit var configRecycler: RecyclerView
+    private lateinit var resolutionRecycler: RecyclerView
+    private lateinit var emptyHint: TextView
+    private lateinit var configEmptyHint: TextView
+    private lateinit var resolutionEmptyHint: TextView
+
+    private var sidebarExpanded = false
+    private var currentTab = 0
+    private var pendingExportPkg: String? = null
+    private var pendingExportSlots: List<Int> = emptyList()
+    private var pendingImportPkg: String? = null
+
+    private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
+        if (requestCode == ShizukuServiceManager.REQUEST_CODE_PERMISSION) {
+            runOnUiThread {
+                updatePermissionUI()
+                if (ShizukuServiceManager.hasPermission()) {
+                    ShizukuServiceManager.bind(this)
+                }
+            }
+        }
+    }
+
+    private val shizukuBinderListener = Shizuku.OnBinderReceivedListener {
+        runOnUiThread {
+            updatePermissionUI()
+            if (ShizukuServiceManager.hasPermission()) ShizukuServiceManager.bind(this)
+        }
+    }
+
+    private val shizukuDeadListener = Shizuku.OnBinderDeadListener {
+        runOnUiThread { updatePermissionUI() }
+    }
+
+    private val shizukuConnListener: (Boolean) -> Unit = {
+        runOnUiThread { updatePermissionUI() }
+    }
+
+    private val exportMappingLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("application/json")
+    ) { uri ->
+        val pkg = pendingExportPkg ?: return@registerForActivityResult
+        if (uri == null || pendingExportSlots.isEmpty()) return@registerForActivityResult
+        runCatching {
+            val json = AppPreferences.exportSlotsToJson(this, pkg, pendingExportSlots)
+            contentResolver.openOutputStream(uri, "wt")?.use { out ->
+                out.write(json.toString(2).toByteArray(Charsets.UTF_8))
+            }
+            Toast.makeText(this, R.string.export_done, Toast.LENGTH_SHORT).show()
+        }.onFailure {
+            Toast.makeText(this, R.string.export_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val importMappingLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        val pkg = pendingImportPkg ?: return@registerForActivityResult
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val raw = contentResolver.openInputStream(uri)?.use { it.bufferedReader().readText() }.orEmpty()
+            val json = JSONObject(raw)
+            val mappings = json.optJSONArray("mappings") ?: JSONArray()
+            showImportSelectionDialog(pkg, mappings)
+        }.onFailure {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val exportDebugLauncher = registerForActivityResult(
+        ActivityResultContracts.CreateDocument("text/plain")
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        lifecycleScope.launch {
+            val ok = withContext(Dispatchers.IO) {
+                runCatching {
+                    val report = DiagnosticsLogger.readFullReport(this@MainActivity)
+                    contentResolver.openOutputStream(uri, "wt")?.use { it.write(report.toByteArray()) }
+                    true
+                }.getOrDefault(false)
+            }
+            Toast.makeText(
+                this@MainActivity,
+                if (ok) R.string.debug_export_done else R.string.debug_export_failed,
+                Toast.LENGTH_SHORT
+            ).show()
+        }
+    }
+
+    private val importCursorLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val dir = File(filesDir, "cursors").apply { mkdirs() }
+            val dest = File(dir, "cursor_${System.currentTimeMillis()}.png")
+            contentResolver.openInputStream(uri)?.use { input ->
+                dest.outputStream().use { output -> input.copyTo(output) }
+            }
+            val lib = AppPreferences.loadCursorLibrary(this)
+            lib.add(dest.absolutePath)
+            AppPreferences.saveCursorLibrary(this, lib)
+            AppPreferences.setSelectedCursorPath(this, dest.absolutePath)
+            setupCursorLibraryGrid(findViewById(R.id.cursorLibrary))
+        }.onFailure {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        applySavedUiPreferences()
+        super.onCreate(savedInstanceState)
+        setContentView(R.layout.activity_main)
+
+        inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
+
+        bindViews()
+        setupHeader()
+        setupPermissions()
+        setupTabs()
+        setupSettingsTab()
+        loadGamesAndRefresh()
+        updatePermissionUI()
+        updatePeripheralUI()
+
+        inputManager.registerInputDeviceListener(this, null)
+        Shizuku.addRequestPermissionResultListener(shizukuPermListener)
+        Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener)
+        Shizuku.addBinderDeadListener(shizukuDeadListener)
+        ShizukuServiceManager.addConnectionListener(shizukuConnListener)
+    }
+
+    override fun onResume() {
+        super.onResume()
+        updatePermissionUI()
+        updatePeripheralUI()
+        if (ShizukuServiceManager.isShizukuRunning() && ShizukuServiceManager.hasPermission()) {
+            ShizukuServiceManager.bind(this)
+        }
+    }
+
+    override fun onDestroy() {
+        if (::inputManager.isInitialized) {
+            inputManager.unregisterInputDeviceListener(this)
+        }
+        Shizuku.removeRequestPermissionResultListener(shizukuPermListener)
+        Shizuku.removeBinderReceivedListener(shizukuBinderListener)
+        Shizuku.removeBinderDeadListener(shizukuDeadListener)
+        ShizukuServiceManager.removeConnectionListener(shizukuConnListener)
+        super.onDestroy()
+    }
+
+    override fun onInputDeviceAdded(deviceId: Int) {
+        updatePeripheralUI()
+        val dev = inputManager.getInputDevice(deviceId)
+        if (dev != null && isMouseOrKeyboard(dev)) {
+            Toast.makeText(this, getString(R.string.input_device_toast_added, dev.name), Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    override fun onInputDeviceRemoved(deviceId: Int) {
+        updatePeripheralUI()
+    }
+
+    override fun onInputDeviceChanged(deviceId: Int) {
+        updatePeripheralUI()
+    }
+
+    private fun applySavedUiPreferences() {
+        when (AppPreferences.getThemeMode(this)) {
+            "dark" -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_YES)
+            "light" -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_NO)
+            else -> AppCompatDelegate.setDefaultNightMode(AppCompatDelegate.MODE_NIGHT_FOLLOW_SYSTEM)
+        }
+        requestedOrientation = when (AppPreferences.getOrientationMode(this)) {
+            "portrait" -> ActivityInfo.SCREEN_ORIENTATION_PORTRAIT
+            "landscape" -> ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+            else -> ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
+        }
+    }
+
+    private fun bindViews() {
+        licenseState = findViewById(R.id.licenseState)
+        licenseState.setText(R.string.license_valid)
+        licenseState.setTextColor(ContextCompat.getColor(this, R.color.vdm_ok))
+
+        inputDeviceStatus = findViewById(R.id.inputDeviceStatus)
+        btnOverlay = findViewById(R.id.btnOverlay)
+        btnNotification = findViewById(R.id.btnNotification)
+        btnBattery = findViewById(R.id.btnBattery)
+        btnShizuku = findViewById(R.id.btnShizuku)
+
+        mainTabs = findViewById(R.id.mainTabs)
+        tabExpand = findViewById(R.id.tabExpand)
+        tabGame = findViewById(R.id.tabGame)
+        tabConfig = findViewById(R.id.tabConfig)
+        tabResolution = findViewById(R.id.tabResolution)
+        tabSettings = findViewById(R.id.tabSettings)
+
+        gameTabContent = findViewById(R.id.gameTabContent)
+        configTabContent = findViewById(R.id.configTabContent)
+        resolutionTabContent = findViewById(R.id.resolutionTabContent)
+        settingsTabContainer = findViewById(R.id.settingsTabContainer)
+
+        gameRecycler = findViewById(R.id.gameRecycler)
+        configRecycler = findViewById(R.id.configRecycler)
+        resolutionRecycler = findViewById(R.id.resolutionRecycler)
+        emptyHint = findViewById(R.id.emptyHint)
+        configEmptyHint = findViewById(R.id.configEmptyHint)
+        resolutionEmptyHint = findViewById(R.id.resolutionEmptyHint)
+
+        gameRecycler.layoutManager = LinearLayoutManager(this)
+        configRecycler.layoutManager = LinearLayoutManager(this)
+        resolutionRecycler.layoutManager = LinearLayoutManager(this)
+
+        findViewById<GameListScrollbar>(R.id.gameScrollbar).attachTo(gameRecycler)
+        findViewById<GameListScrollbar>(R.id.configScrollbar).attachTo(configRecycler)
+        findViewById<GameListScrollbar>(R.id.resolutionScrollbar).attachTo(resolutionRecycler)
+        findViewById<GameListScrollbar>(R.id.settingsScrollbar).attachTo(findViewById(R.id.settingsTabContent))
+
+        findViewById<View>(R.id.addButton).setOnClickListener { showAppPickerDialog() }
+        findViewById<View>(R.id.inputDeviceRow).setOnClickListener { showInputDevicesDialog() }
+    }
+
+    private fun setupHeader() {
+        findViewById<ImageButton>(R.id.moreButton).setOnClickListener { anchor ->
+            val panel = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                setBackgroundResource(R.drawable.bg_popup_panel)
+                val pad = dp(6)
+                setPadding(pad, pad, pad, pad)
+            }
+            val popup = PopupWindow(panel, dp(170), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
+                elevation = dp(8).toFloat()
+            }
+            fun addItem(labelRes: Int, action: () -> Unit) {
+                val tv = layoutInflater.inflate(R.layout.item_popup_menu, panel, false) as TextView
+                tv.setText(labelRes)
+                tv.setOnClickListener { popup.dismiss(); action() }
+                panel.addView(tv)
+            }
+            addItem(R.string.guides) { openUrl(ABOUT_URL) }
+            addItem(R.string.website) { openUrl(ABOUT_URL) }
+            addItem(R.string.about) { showAboutDialog() }
+            popup.showAsDropDown(anchor, -dp(120), dp(4))
+        }
+    }
+
+    private fun setupPermissions() {
+        btnOverlay.setOnClickListener {
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        btnNotification.setOnClickListener {
+            if (Build.VERSION.SDK_INT >= 33 &&
+                ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
+            ) {
+                ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            }
+        }
+        btnBattery.setOnClickListener {
+            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
+            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                }
+            }
+        }
+        btnShizuku.setOnClickListener {
+            when {
+                !ShizukuServiceManager.isShizukuInstalled(this) -> {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.shizuku_not_installed)
+                        .setMessage(R.string.shizuku_install_message)
+                        .setPositiveButton(R.string.ok) { _, _ -> openUrl(SHIZUKU_PLAY_URL) }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+                !ShizukuServiceManager.isShizukuRunning() -> {
+                    Toast.makeText(this, R.string.permission_shizuku_not_running, Toast.LENGTH_LONG).show()
+                }
+                !ShizukuServiceManager.hasPermission() -> {
+                    ShizukuServiceManager.requestPermission()
+                }
+                else -> {
+                    ShizukuServiceManager.bind(this)
+                }
+            }
+        }
+    }
+
+    private fun updatePermissionUI() {
+        if (!::btnOverlay.isInitialized) return
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val hasNotif = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val hasBattery = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        val hasShizuku = ShizukuServiceManager.hasPermission()
+
+        stylePermissionButton(btnOverlay, hasOverlay)
+        stylePermissionButton(btnNotification, hasNotif)
+        stylePermissionButton(btnBattery, hasBattery)
+        stylePermissionButton(btnShizuku, hasShizuku)
+    }
+
+    private fun stylePermissionButton(btn: Button, granted: Boolean) {
+        btn.setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_danger)
+        btn.setTextColor(ContextCompat.getColor(this, R.color.vdm_on_accent))
+    }
+
+    private fun setupTabs() {
+        tabGame.setTabContent(null, ContextCompat.getDrawable(this, R.drawable.ic_tab_gamepad), getString(R.string.section_game_title))
+        tabConfig.setTabContent("\u21c4", null, getString(R.string.section_config_title))
+        tabResolution.setTabContent("\u26f6", null, getString(R.string.section_resolution_title))
+        tabSettings.setTabContent("\u2699\ufe0e", null, getString(R.string.section_setting_title))
+
+        val tabs = listOf(tabGame, tabConfig, tabResolution, tabSettings)
+        tabs.forEachIndexed { idx, tab ->
+            tab.setOnClickListener { selectTab(idx, true) }
+        }
+        tabExpand.setOnClickListener {
+            sidebarExpanded = !sidebarExpanded
+            tabExpand.expanded = sidebarExpanded
+            tabs.forEach { it.expandedMode = sidebarExpanded }
+            val lp = mainTabs.layoutParams
+            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
+                lp.width = dp(if (sidebarExpanded) 168 else 56)
+                mainTabs.layoutParams = lp
+            }
+            mainTabs.post { mainTabs.selectTab(tabs[currentTab], false) }
+        }
+        selectTab(0, false)
+    }
+
+    private fun selectTab(index: Int, animate: Boolean) {
+        currentTab = index
+        val tabs = listOf(tabGame, tabConfig, tabResolution, tabSettings)
+        val panels = listOf(gameTabContent, configTabContent, resolutionTabContent, settingsTabContainer)
+        val activeColor = ContextCompat.getColor(this, R.color.vdm_text)
+        val dimColor = ContextCompat.getColor(this, R.color.vdm_text_dim)
+        tabs.forEachIndexed { i, t -> t.setLabelColor(if (i == index) activeColor else dimColor) }
+        panels.forEachIndexed { i, p -> p.visibility = if (i == index) View.VISIBLE else View.GONE }
+        mainTabs.selectTab(tabs[index], animate)
+    }
+
+    private fun setupSettingsTab() {
+        val themeGroup = findViewById<RadioGroup>(R.id.themeMode)
+        when (AppPreferences.getThemeMode(this)) {
+            "dark" -> themeGroup.check(R.id.themeDark)
+            "light" -> themeGroup.check(R.id.themeLight)
+            else -> themeGroup.check(R.id.themeSystem)
+        }
+        themeGroup.setOnCheckedChangeListener { _, checkedId ->
+            val mode = when (checkedId) {
+                R.id.themeDark -> "dark"
+                R.id.themeLight -> "light"
+                else -> "system"
+            }
+            AppPreferences.setThemeMode(this, mode)
+            applySavedUiPreferences()
+        }
+
+        val orientGroup = findViewById<RadioGroup>(R.id.orientationMode)
+        when (AppPreferences.getOrientationMode(this)) {
+            "portrait" -> orientGroup.check(R.id.orientationPortrait)
+            "landscape" -> orientGroup.check(R.id.orientationLandscape)
+            else -> orientGroup.check(R.id.orientationSystem)
+        }
+        orientGroup.setOnCheckedChangeListener { _, checkedId ->
+            val mode = when (checkedId) {
+                R.id.orientationPortrait -> "portrait"
+                R.id.orientationLandscape -> "landscape"
+                else -> "system"
+            }
+            AppPreferences.setOrientationMode(this, mode)
+            applySavedUiPreferences()
+        }
+
+        val langPairs = listOf(
+            findViewById<AppCompatRadioButton>(R.id.languageSystem) to "system",
+            findViewById<AppCompatRadioButton>(R.id.languageVietnamese) to "vi",
+            findViewById<AppCompatRadioButton>(R.id.languageEnglish) to "en",
+            findViewById<AppCompatRadioButton>(R.id.languagePortugueseBrazil) to "pt-BR",
+            findViewById<AppCompatRadioButton>(R.id.languageIndonesian) to "id",
+            findViewById<AppCompatRadioButton>(R.id.languageSpanish) to "es",
+            findViewById<AppCompatRadioButton>(R.id.languageThai) to "th"
+        )
+        val savedLang = AppPreferences.getLanguageMode(this).let { if (it == "in") "id" else it }
+        langPairs.forEach { (rb, code) ->
+            rb.isChecked = (code == savedLang)
+            rb.setOnClickListener {
+                langPairs.forEach { (other, c) -> other.isChecked = (c == code) }
+                AppPreferences.setLanguageMode(this, code)
+                val tag = if (code == "system") "" else code
+                AppCompatDelegate.setApplicationLocales(LocaleListCompat.forLanguageTags(tag))
+            }
+        }
+
+        val sizeLabel = findViewById<TextView>(R.id.sizeLabel)
+        fun refreshCursorSizeLabel() {
+            sizeLabel.text = getString(R.string.size_format, AppPreferences.getCursorSizePx(this))
+        }
+        refreshCursorSizeLabel()
+        findViewById<View>(R.id.btnSizeMinus).setOnClickListener {
+            AppPreferences.setCursorSizePx(this, AppPreferences.getCursorSizePx(this) - 4)
+            refreshCursorSizeLabel()
+        }
+        findViewById<View>(R.id.btnSizePlus).setOnClickListener {
+            AppPreferences.setCursorSizePx(this, AppPreferences.getCursorSizePx(this) + 4)
+            refreshCursorSizeLabel()
+        }
+
+        setupCursorLibraryGrid(findViewById(R.id.cursorLibrary))
+
+        val debugSwitch = findViewById<SwitchCompat>(R.id.debugModeSwitch)
+        debugSwitch.isChecked = AppPreferences.isDiagnosticsEnabled(this)
+        debugSwitch.setOnCheckedChangeListener { _, checked ->
+            AppPreferences.setDiagnosticsEnabled(this, checked)
+            runCatching { ShizukuServiceManager.service?.setSupportDiagnosticsEnabled(checked) }
+        }
+        findViewById<View>(R.id.btnExportDebug).setOnClickListener {
+            exportDebugLauncher.launch("debug.txt")
+        }
+
+        findViewById<View>(R.id.btnExitApp).setOnClickListener {
+            stopService(Intent(this, FloatingOverlayService::class.java))
+            lifecycleScope.launch(Dispatchers.IO) {
+                DisplayColorManager.reset(this@MainActivity)
+                AngleTextureManager.restore(this@MainActivity)
+                ResolutionDpiManager.reset()
+                ShizukuServiceManager.unbind(this@MainActivity)
+            }
+            finishAffinity()
+        }
+    }
+
+    private fun setupCursorLibraryGrid(grid: GridLayout) {
+        grid.removeAllViews()
+        val selectedSkin = AppPreferences.getSelectedCursorSkin(this)
+        val selectedPath = AppPreferences.getSelectedCursorPath(this)
+        val skins = listOf("↖", "✛", "◈", "▲")
+        skins.forEachIndexed { idx, symbol ->
+            val isSelected = selectedPath == null && idx == selectedSkin
+            val cell: View = if (idx == 0) {
+                ImageView(this).apply {
+                    setImageResource(R.drawable.mouse_cursor)
+                    scaleType = ImageView.ScaleType.CENTER_INSIDE
+                    setPadding(dp(10), dp(10), dp(10), dp(10))
+                }
+            } else {
+                TextView(this).apply {
+                    text = symbol
+                    textSize = 20f
+                    gravity = Gravity.CENTER
+                    setTextColor(Color.WHITE)
+                }
+            }
+            cell.setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
+            cell.layoutParams = GridLayout.LayoutParams().apply {
+                width = dp(52)
+                height = dp(52)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            cell.setOnClickListener {
+                AppPreferences.setSelectedCursorPath(this@MainActivity, null)
+                AppPreferences.setSelectedCursorSkin(this@MainActivity, idx)
+                setupCursorLibraryGrid(grid)
+            }
+            grid.addView(cell)
+        }
+
+        val customPaths = AppPreferences.loadCursorLibrary(this).filter { File(it).exists() }
+        customPaths.forEach { path ->
+            val isSelected = selectedPath == path
+            val bmp = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            val iv = ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = dp(52)
+                    height = dp(52)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                }
+                setOnClickListener {
+                    AppPreferences.setSelectedCursorPath(this@MainActivity, path)
+                    setupCursorLibraryGrid(grid)
+                }
+            }
+            grid.addView(iv)
+        }
+
+        val addBtn = TextView(this).apply {
+            text = "+"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+            setBackgroundResource(R.drawable.bg_cursor_unselected)
+            layoutParams = GridLayout.LayoutParams().apply {
+                width = dp(52)
+                height = dp(52)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            setOnClickListener {
+                importCursorLauncher.launch(arrayOf("image/*"))
+            }
+        }
+        grid.addView(addBtn)
+    }
+
+    private fun loadGamesAndRefresh() {
+        games.clear()
+        games.addAll(AppPreferences.loadGames(this))
+        val isEmpty = games.isEmpty()
+        emptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        configEmptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        resolutionEmptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
+
+        gameRecycler.adapter = GameCardAdapter(0)
+        configRecycler.adapter = GameCardAdapter(1)
+        resolutionRecycler.adapter = GameCardAdapter(2)
+    }
+
+    private fun launchGame(entry: GameEntry) {
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val hasShizuku = ShizukuServiceManager.hasPermission()
+        if (!hasOverlay || !hasShizuku) {
+            showMissingPermissionsDialog(entry)
+            return
+        }
+        startGameAndOverlay(entry)
+    }
+
+    private fun startGameAndOverlay(entry: GameEntry) {
+        ShizukuServiceManager.bind(this)
+        lifecycleScope.launch(Dispatchers.IO) {
+            AppPreferences.getResolutionPreset(this@MainActivity, entry.packageName)?.let {
+                ResolutionDpiManager.apply(it)
+            }
+            val tex = AppPreferences.getTextureSettings(this@MainActivity, entry.packageName)
+            if (tex.enabled) AngleTextureManager.apply(this@MainActivity, entry.packageName, tex)
+            val col = AppPreferences.getColorSettings(this@MainActivity, entry.packageName)
+            if (col.enabled) DisplayColorManager.apply(this@MainActivity, col)
+        }
+
+        val overlayIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            putExtra(FloatingOverlayService.EXTRA_TARGET_PACKAGE, entry.packageName)
+            putExtra("game_package", entry.packageName)
+        }
+        ContextCompat.startForegroundService(this, overlayIntent)
+
+        val launchIntent = packageManager.getLaunchIntentForPackage(entry.packageName)
+        if (launchIntent != null) {
+            launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            startActivity(launchIntent)
+        } else {
+            Toast.makeText(this, R.string.no_apps, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun showSlotManagerDialog(pkg: String) {
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(12), dp(16), dp(12))
+        }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle(R.string.section_config_title)
+            .setView(android.widget.ScrollView(this).apply { addView(container) })
+            .setNegativeButton(R.string.close, null)
+            .create()
+
+        fun refresh() {
+            container.removeAllViews()
+            val count = AppPreferences.getSlotCount(this, pkg)
+            val active = AppPreferences.getActiveSlot(this, pkg)
+
+            for (slot in 1..count) {
+                val row = LinearLayout(this).apply {
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
+                    setPadding(dp(4), dp(6), dp(4), dp(6))
+                }
+                val slotName = AppPreferences.getSlotName(this, pkg, slot)
+                val radio = AppCompatRadioButton(this).apply {
+                    text = if (slot == active) "✓ $slotName" else slotName
+                    isChecked = (slot == active)
+                    setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+                    layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+                    setOnClickListener {
+                        AppPreferences.setActiveSlot(this@MainActivity, pkg, slot)
+                        configRecycler.adapter?.notifyDataSetChanged()
+                        refresh()
+                    }
+                }
+                val renameBtn = Button(this).apply {
+                    text = "✎"
+                    textSize = 12f
+                    layoutParams = LinearLayout.LayoutParams(dp(40), dp(34)).apply { marginEnd = dp(4) }
+                    setOnClickListener {
+                        val et = EditText(this@MainActivity).apply { setText(slotName) }
+                        AlertDialog.Builder(this@MainActivity)
+                            .setTitle("Rename slot")
+                            .setView(et)
+                            .setPositiveButton(R.string.save) { _, _ ->
+                                AppPreferences.setSlotName(this@MainActivity, pkg, slot, et.text.toString())
+                                configRecycler.adapter?.notifyDataSetChanged()
+                                refresh()
+                            }
+                            .setNegativeButton(R.string.cancel, null)
+                            .show()
+                    }
+                }
+                row.addView(radio)
+                row.addView(renameBtn)
+                if (count > 1) {
+                    val delBtn = Button(this).apply {
+                        text = "×"
+                        textSize = 12f
+                        layoutParams = LinearLayout.LayoutParams(dp(40), dp(34))
+                        setOnClickListener {
+                            AppPreferences.deleteSlot(this@MainActivity, pkg, slot)
+                            configRecycler.adapter?.notifyDataSetChanged()
+                            refresh()
+                        }
+                    }
+                    row.addView(delBtn)
+                }
+                container.addView(row)
+            }
+
+            val switchKey = AppPreferences.getSwitchKey(this, pkg)
+            val etSwitch = EditText(this).apply {
+                hint = "Switch key (e.g. KEY_F1)"
+                setText(switchKey)
+            }
+            val btnSaveSwitch = Button(this).apply {
+                text = "Save switch key"
+                setOnClickListener {
+                    AppPreferences.setSwitchKey(this@MainActivity, pkg, etSwitch.text.toString().trim().uppercase())
+                    Toast.makeText(this@MainActivity, R.string.save, Toast.LENGTH_SHORT).show()
+                }
+            }
+            val btnDup = Button(this).apply {
+                text = "+ Duplicate active slot"
+                setOnClickListener {
+                    val created = AppPreferences.duplicateSlot(this@MainActivity, pkg, AppPreferences.getActiveSlot(this@MainActivity, pkg))
+                    if (created == null) {
+                        Toast.makeText(this@MainActivity, getString(R.string.mapping_limit, AppPreferences.MAX_MAPPING_SLOTS), Toast.LENGTH_SHORT).show()
+                    } else {
+                        AppPreferences.setActiveSlot(this@MainActivity, pkg, created)
+                        configRecycler.adapter?.notifyDataSetChanged()
+                        refresh()
+                    }
+                }
+            }
+            container.addView(btnDup)
+            container.addView(etSwitch)
+            container.addView(btnSaveSwitch)
+        }
+        refresh()
+        dlg.show()
+    }
+
+    private fun showMissingPermissionsDialog(entry: GameEntry) {
+        val v = layoutInflater.inflate(R.layout.dialog_missing_permissions, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val container = v.findViewById<LinearLayout>(R.id.missingPermContainer)
+        val miuiBox = v.findViewById<View>(R.id.miuiWarningBox)
+        if (Build.MANUFACTURER.equals("Xiaomi", ignoreCase = true) ||
+            Build.MANUFACTURER.equals("Redmi", ignoreCase = true) ||
+            Build.MANUFACTURER.equals("POCO", ignoreCase = true)
+        ) {
+            miuiBox.visibility = View.VISIBLE
+        }
+        fun addRow(name: String, desc: String, granted: Boolean, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+                gravity = Gravity.CENTER_VERTICAL
+            }
+            val info = LinearLayout(this).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
+            }
+            info.addView(TextView(this).apply {
+                text = name
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+                textSize = 14f
+                setTypeface(typeface, android.graphics.Typeface.BOLD)
+            })
+            info.addView(TextView(this).apply {
+                text = desc
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text_dim))
+                textSize = 12f
+            })
+            val btn = Button(this).apply {
+                text = getString(if (granted) R.string.permission_status_granted else R.string.permission_grant_action)
+                setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_accent)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_on_accent))
+                isEnabled = !granted
+                setOnClickListener { onClick() }
+            }
+            row.addView(info)
+            row.addView(btn)
+            container.addView(row)
+        }
+        addRow(getString(R.string.permission_overlay), getString(R.string.permission_overlay_desc), Settings.canDrawOverlays(this)) {
+            btnOverlay.performClick()
+            dialog.dismiss()
+        }
+        addRow(getString(R.string.shizuku), getString(R.string.permission_shizuku_desc), ShizukuServiceManager.hasPermission()) {
+            btnShizuku.performClick()
+            dialog.dismiss()
+        }
+        v.findViewById<View>(R.id.btnDismissMissingPerm).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnLaunchMissingPerm).setOnClickListener {
+            dialog.dismiss()
+            if (Settings.canDrawOverlays(this) && ShizukuServiceManager.hasPermission()) {
+                startGameAndOverlay(entry)
+            } else {
+                Toast.makeText(this, R.string.permission_need_required_toast, Toast.LENGTH_SHORT).show()
+            }
+        }
+        dialog.show()
+    }
+
+    private fun showAppPickerDialog() {
+        val v = layoutInflater.inflate(R.layout.dialog_app_picker, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val list = v.findViewById<ListView>(R.id.pickerList)
+        val search = v.findViewById<EditText>(R.id.pickerSearch)
+        val empty = v.findViewById<TextView>(R.id.pickerEmpty)
+        v.findViewById<GameListScrollbar>(R.id.pickerScrollbar).attachTo(list)
+        v.findViewById<View>(R.id.pickerCancel).setOnClickListener { dialog.dismiss() }
+
+        lifecycleScope.launch {
+            val installed = withContext(Dispatchers.IO) {
+                val mainIntent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+                packageManager.queryIntentActivities(mainIntent, 0)
+                    .map { it.activityInfo.packageName to it.loadLabel(packageManager).toString() }
+                    .distinctBy { it.first }
+                    .filter { it.first != packageName }
+                    .sortedBy { it.second.lowercase() }
+            }
+            val shown = installed.toMutableList()
+            val adapter = object : BaseAdapter() {
+                override fun getCount(): Int = shown.size
+                override fun getItem(position: Int): Pair<String, String> = shown[position]
+                override fun getItemId(position: Int): Long = position.toLong()
+                override fun getView(position: Int, convertView: View?, parent: ViewGroup?): View {
+                    val row = convertView ?: LayoutInflater.from(this@MainActivity).inflate(R.layout.item_app_picker, parent, false)
+                    val (pkg, label) = shown[position]
+                    row.findViewById<TextView>(R.id.appName).text = label
+                    row.findViewById<ImageView>(R.id.appIcon).setImageDrawable(loadAppIcon(pkg))
+                    return row
+                }
+            }
+            list.adapter = adapter
+            list.setOnItemClickListener { _, _, position, _ ->
+                val (pkg, label) = shown[position]
+                if (games.none { it.packageName == pkg }) {
+                    games.add(GameEntry(pkg, label))
+                    AppPreferences.saveGames(this@MainActivity, games)
+                    loadGamesAndRefresh()
+                }
+                dialog.dismiss()
+            }
+            empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+            search.addTextChangedListener(object : TextWatcher {
+                override fun beforeTextChanged(s: CharSequence?, start: Int, count: Int, after: Int) = Unit
+                override fun onTextChanged(s: CharSequence?, start: Int, before: Int, count: Int) = Unit
+                override fun afterTextChanged(s: Editable?) {
+                    val q = s?.toString()?.trim()?.lowercase().orEmpty()
+                    shown.clear()
+                    shown.addAll(installed.filter { it.second.lowercase().contains(q) || it.first.lowercase().contains(q) })
+                    empty.visibility = if (shown.isEmpty()) View.VISIBLE else View.GONE
+                    adapter.notifyDataSetChanged()
+                }
+            })
+        }
+        dialog.show()
+    }
+
+    private fun showAboutDialog() {
+        val v = layoutInflater.inflate(R.layout.dialog_about, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        v.findViewById<TextView>(R.id.aboutVersion).text = getString(R.string.about_version, BuildConfig.VERSION_NAME)
+        v.findViewById<View>(R.id.btnAboutMore).setOnClickListener { openUrl(ABOUT_URL) }
+        v.findViewById<View>(R.id.btnAboutClose).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun showInputDevicesDialog() {
+        val v = layoutInflater.inflate(R.layout.dialog_input_devices, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val container = v.findViewById<LinearLayout>(R.id.inputDevicesContainer)
+        val empty = v.findViewById<View>(R.id.inputDevicesEmptyView)
+        val badge = v.findViewById<TextView>(R.id.inputDeviceBadge)
+        val devs = connectedPeripherals()
+        badge.text = if (devs.isEmpty()) getString(R.string.input_device_disconnected)
+        else getString(R.string.input_device_connected_count, devs.size)
+        empty.visibility = if (devs.isEmpty()) View.VISIBLE else View.GONE
+        devs.forEach { d ->
+            val tv = TextView(this).apply {
+                text = getString(R.string.input_device_list_item, d.name, d.id)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+                setPadding(dp(8), dp(8), dp(8), dp(8))
+            }
+            container.addView(tv)
+        }
+        v.findViewById<View>(R.id.btnCloseInputDevices).setOnClickListener { dialog.dismiss() }
+        dialog.show()
+    }
+
+    private fun showExportMappingsDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_export_mappings, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val list = v.findViewById<LinearLayout>(R.id.exportMappingList)
+        v.findViewById<TextView>(R.id.exportMappingTitle).setText(R.string.select_mappings_to_export)
+        val count = AppPreferences.getSlotCount(this, pkg)
+        val selected = mutableSetOf<Int>()
+        for (slot in 1..count) {
+            selected.add(slot)
+            val row = layoutInflater.inflate(R.layout.item_export_mapping, list, false)
+            val name = row.findViewById<TextView>(R.id.exportMappingName)
+            val check = row.findViewById<TextView>(R.id.exportMappingCheck)
+            name.text = AppPreferences.getSlotName(this, pkg, slot)
+            check.text = "✓"
+            row.setOnClickListener {
+                if (selected.contains(slot)) {
+                    selected.remove(slot)
+                    check.text = ""
+                } else {
+                    selected.add(slot)
+                    check.text = "✓"
+                }
+            }
+            list.addView(row)
+        }
+        v.findViewById<View>(R.id.exportMappingCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.exportMappingConfirm).setOnClickListener {
+            if (selected.isEmpty()) {
+                Toast.makeText(this, R.string.select_at_least_one_mapping, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            pendingExportPkg = pkg
+            pendingExportSlots = selected.sorted()
+            dialog.dismiss()
+            exportMappingLauncher.launch("${pkg}_mappings.json")
+        }
+        dialog.show()
+    }
+
+    private fun showImportSelectionDialog(pkg: String, mappings: JSONArray) {
+        if (mappings.length() == 0) {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+            return
+        }
+        val v = layoutInflater.inflate(R.layout.dialog_export_mappings, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val list = v.findViewById<LinearLayout>(R.id.exportMappingList)
+        v.findViewById<TextView>(R.id.exportMappingTitle).setText(R.string.select_mappings_to_import)
+        val selected = mutableSetOf<Int>()
+        for (i in 0 until mappings.length()) {
+            val obj = mappings.optJSONObject(i) ?: continue
+            selected.add(i)
+            val row = layoutInflater.inflate(R.layout.item_export_mapping, list, false)
+            row.findViewById<TextView>(R.id.exportMappingName).text = obj.optString("slot_name", "mapping ${i + 1}")
+            val check = row.findViewById<TextView>(R.id.exportMappingCheck)
+            check.text = "✓"
+            row.setOnClickListener {
+                if (selected.contains(i)) {
+                    selected.remove(i); check.text = ""
+                } else {
+                    selected.add(i); check.text = "✓"
+                }
+            }
+            list.addView(row)
+        }
+        v.findViewById<View>(R.id.exportMappingCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.exportMappingConfirm).setOnClickListener {
+            var count = AppPreferences.getSlotCount(this, pkg)
+            selected.sorted().forEach { idx ->
+                val obj = mappings.optJSONObject(idx) ?: return@forEach
+                if (count < AppPreferences.MAX_MAPPING_SLOTS) {
+                    count++
+                    AppPreferences.importSlotFromJson(this, pkg, obj, count)
+                    AppPreferences.setSlotCount(this, pkg, count)
+                }
+            }
+            configRecycler.adapter?.notifyDataSetChanged()
+            Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun showResolutionPickerDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_resolution_picker, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val group = v.findViewById<RadioGroup>(R.id.resolutionOptions)
+        val current = AppPreferences.getResolutionPreset(this, pkg)
+        val presets = mutableListOf<ResolutionPreset?>().apply {
+            add(null) // Default
+            add(ResolutionPreset(1280, 720, 320))
+            add(ResolutionPreset(1600, 900, 320))
+            add(ResolutionPreset(1920, 1080, 420))
+            addAll(AppPreferences.loadCustomResolutions(this@MainActivity))
+        }
+        presets.forEachIndexed { idx, p ->
+            val rb = RadioButton(this).apply {
+                id = View.generateViewId()
+                text = if (p == null) getString(R.string.default_option)
+                else getString(R.string.resolution_option_format, p.width, p.height, p.density)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+                tag = idx
+                isChecked = (p == current)
+            }
+            group.addView(rb)
+        }
+        v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnAdd).setOnClickListener {
+            dialog.dismiss()
+            showAddResolutionDialog(pkg)
+        }
+        v.findViewById<View>(R.id.btnDelete).setOnClickListener {
+            val rb = group.findViewById<RadioButton>(group.checkedRadioButtonId)
+            val idx = rb?.tag as? Int ?: return@setOnClickListener
+            if (idx >= 4) {
+                val custom = AppPreferences.loadCustomResolutions(this)
+                val customIdx = idx - 4
+                if (customIdx in custom.indices) {
+                    custom.removeAt(customIdx)
+                    AppPreferences.saveCustomResolutions(this, custom)
+                    Toast.makeText(this, R.string.resolution_deleted, Toast.LENGTH_SHORT).show()
+                    dialog.dismiss()
+                    showResolutionPickerDialog(pkg)
+                }
+            }
+        }
+        v.findViewById<View>(R.id.btnSave).setOnClickListener {
+            val rb = group.findViewById<RadioButton>(group.checkedRadioButtonId)
+            val idx = rb?.tag as? Int ?: 0
+            val chosen = presets.getOrNull(idx)
+            AppPreferences.setResolutionPreset(this, pkg, chosen)
+            if (chosen == null) {
+                Toast.makeText(this, R.string.resolution_set_default, Toast.LENGTH_SHORT).show()
+            } else {
+                Toast.makeText(
+                    this,
+                    getString(R.string.resolution_saved, chosen.width, chosen.height, chosen.density),
+                    Toast.LENGTH_SHORT
+                ).show()
+            }
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun showAddResolutionDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_resolution, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+
+        val resPresetGroup = v.findViewById<GridLayout>(R.id.resolutionPresetGroup)
+        val customResFields = v.findViewById<View>(R.id.customResolutionFields)
+        val customDensityRow = v.findViewById<View>(R.id.customDensityRow)
+        val etW = v.findViewById<EditText>(R.id.etWidth)
+        val etH = v.findViewById<EditText>(R.id.etHeight)
+        val etD = v.findViewById<EditText>(R.id.etDensity)
+
+        val ratioButtons = listOf(
+            v.findViewById<AppCompatRadioButton>(R.id.rbRatio4x3) to (4 to 3),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRatio16x9) to (16 to 9),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRatio20x9) to (20 to 9),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRatio22x9) to (22 to 9),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRatioCustom) to null
+        )
+
+        val resWidths = intArrayOf(960, 1280, 1600, 1920, 2560, 3840)
+        val resButtons = listOf(
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes960),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes1280),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes1600),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes1920),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes2560),
+            v.findViewById<AppCompatRadioButton>(R.id.rbRes3840)
+        )
+
+        var selectedW = 1920
+        var selectedH = 1080
+        var useCustomRatio = false
+
+        fun updateResLabels(num: Int, den: Int) {
+            resButtons.forEachIndexed { idx, rb ->
+                val w = resWidths[idx]
+                val h = ((w * den / num) / 2) * 2
+                rb.text = getString(R.string.resolution_size_format, w, h)
+                rb.tag = w to h
+                if (rb.isChecked) {
+                    selectedW = w
+                    selectedH = h
+                }
+            }
+        }
+
+        resButtons.forEach { rb ->
+            rb.setOnClickListener {
+                resButtons.forEach { other -> other.isChecked = (other === rb) }
+                val pair = rb.tag as? Pair<*, *>
+                if (pair != null) {
+                    selectedW = pair.first as Int
+                    selectedH = pair.second as Int
+                }
+            }
+        }
+        resButtons[3].isChecked = true
+
+        ratioButtons.forEach { (rb, ratio) ->
+            rb.setOnClickListener {
+                ratioButtons.forEach { (other, _) -> other.isChecked = (other === rb) }
+                if (ratio == null) {
+                    useCustomRatio = true
+                    resPresetGroup.visibility = View.GONE
+                    customResFields.visibility = View.VISIBLE
+                } else {
+                    useCustomRatio = false
+                    resPresetGroup.visibility = View.VISIBLE
+                    customResFields.visibility = View.GONE
+                    updateResLabels(ratio.first, ratio.second)
+                }
+            }
+        }
+        ratioButtons[1].first.isChecked = true
+        updateResLabels(16, 9)
+
+        val rbD240 = v.findViewById<AppCompatRadioButton>(R.id.rbDensity240)
+        val rbD320 = v.findViewById<AppCompatRadioButton>(R.id.rbDensity320)
+        val rbD480 = v.findViewById<AppCompatRadioButton>(R.id.rbDensity480)
+        val rbDCustom = v.findViewById<AppCompatRadioButton>(R.id.rbDensityCustom)
+        val densityButtons = listOf(rbD240, rbD320, rbD480, rbDCustom)
+        densityButtons.forEach { rb ->
+            rb.setOnClickListener {
+                densityButtons.forEach { other -> other.isChecked = (other === rb) }
+                customDensityRow.visibility = if (rb === rbDCustom) View.VISIBLE else View.GONE
+            }
+        }
+        rbD320.isChecked = true
+
+        v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnOk).setOnClickListener {
+            val w = if (useCustomRatio) etW.text.toString().toIntOrNull() ?: 0 else selectedW
+            val h = if (useCustomRatio) etH.text.toString().toIntOrNull() ?: 0 else selectedH
+            val d = when {
+                rbD240.isChecked -> 240
+                rbD320.isChecked -> 320
+                rbD480.isChecked -> 480
+                else -> etD.text.toString().toIntOrNull() ?: 0
+            }
+            if (w < 320 || h < 240 || d < 100) {
+                Toast.makeText(this, R.string.resolution_invalid, Toast.LENGTH_SHORT).show()
+                return@setOnClickListener
+            }
+            val custom = AppPreferences.loadCustomResolutions(this)
+            custom.add(ResolutionPreset(w, h, d))
+            AppPreferences.saveCustomResolutions(this, custom)
+            AppPreferences.setResolutionPreset(this, pkg, ResolutionPreset(w, h, d))
+            Toast.makeText(this, getString(R.string.resolution_added, w, h, d), Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+            showResolutionPickerDialog(pkg)
+        }
+        dialog.show()
+    }
+
+    private fun showTextureSettingsDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_texture_settings, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val cur = AppPreferences.getTextureSettings(this, pkg)
+        val swEnabled = v.findViewById<SwitchCompat>(R.id.switchDownscaleEnabled)
+        val seekScale = v.findViewById<SeekBar>(R.id.seekResolutionScale)
+        val tvScale = v.findViewById<TextView>(R.id.tvResolutionScaleValue)
+        val seekLod = v.findViewById<SeekBar>(R.id.seekTextureLod)
+        val tvLod = v.findViewById<TextView>(R.id.tvTextureLodValue)
+        val swSharp = v.findViewById<SwitchCompat>(R.id.switchSharpPixels)
+        val swHard = v.findViewById<SwitchCompat>(R.id.switchHardDistanceSteps)
+
+        val lodNames = listOf(
+            getString(R.string.texture_lod_off),
+            getString(R.string.texture_detail_original),
+            getString(R.string.texture_detail_medium),
+            getString(R.string.texture_detail_low),
+            getString(R.string.texture_detail_light),
+            getString(R.string.texture_detail_extremely_low)
+        )
+
+        swEnabled.isChecked = cur.enabled
+        seekScale.max = 70
+        seekScale.progress = (cur.resolutionScalePercent - 30).coerceIn(0, 70)
+        tvScale.text = getString(R.string.resolution_scale_value, cur.resolutionScalePercent)
+        seekScale.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            tvScale.text = getString(R.string.resolution_scale_value, 30 + p)
+        })
+
+        seekLod.max = 5
+        seekLod.progress = cur.lodLevel.coerceIn(0, 5)
+        tvLod.text = lodNames[seekLod.progress]
+        seekLod.setOnSeekBarChangeListener(simpleSeekListener { p ->
+            tvLod.text = lodNames[p.coerceIn(0, 5)]
+        })
+
+        swSharp.isChecked = cur.sharpPixels
+        swHard.isChecked = cur.hardDistanceSteps
+
+        v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnSave).setOnClickListener {
+            val s = TextureSettings(
+                enabled = swEnabled.isChecked,
+                resolutionScalePercent = 30 + seekScale.progress,
+                lodLevel = seekLod.progress,
+                sharpPixels = swSharp.isChecked,
+                hardDistanceSteps = swHard.isChecked
+            )
+            AppPreferences.setTextureSettings(this, pkg, s)
+            Toast.makeText(this, R.string.texture_settings_saved, Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun showColorSettingsDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_color_settings, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        val cur = AppPreferences.getColorSettings(this, pkg)
+        val sw = v.findViewById<SwitchCompat>(R.id.switchColorEnabled)
+        val seekSat = v.findViewById<SeekBar>(R.id.seekColorSaturation)
+        val tvSat = v.findViewById<TextView>(R.id.tvColorSaturationValue)
+        val seekHue = v.findViewById<SeekBar>(R.id.seekColorHue)
+        val tvHue = v.findViewById<TextView>(R.id.tvColorHueValue)
+        val seekCon = v.findViewById<SeekBar>(R.id.seekColorContrast)
+        val tvCon = v.findViewById<TextView>(R.id.tvColorContrastValue)
+
+        sw.isChecked = cur.enabled
+        seekSat.max = 200
+        seekSat.progress = cur.saturation
+        tvSat.text = getString(R.string.color_percent_value, cur.saturation)
+        seekSat.setOnSeekBarChangeListener(simpleSeekListener { tvSat.text = getString(R.string.color_percent_value, it) })
+
+        seekHue.max = 360
+        seekHue.progress = cur.hue
+        tvHue.text = getString(R.string.color_hue_value, cur.hue)
+        seekHue.setOnSeekBarChangeListener(simpleSeekListener { tvHue.text = getString(R.string.color_hue_value, it) })
+
+        seekCon.max = 150
+        seekCon.progress = (cur.contrast - 50).coerceIn(0, 150)
+        tvCon.text = getString(R.string.color_percent_value, cur.contrast)
+        seekCon.setOnSeekBarChangeListener(simpleSeekListener { tvCon.text = getString(R.string.color_percent_value, 50 + it) })
+
+        v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnSave).setOnClickListener {
+            val s = ColorSettings(
+                enabled = sw.isChecked,
+                saturation = seekSat.progress,
+                hue = seekHue.progress,
+                contrast = 50 + seekCon.progress
+            )
+            AppPreferences.setColorSettings(this, pkg, s)
+            lifecycleScope.launch(Dispatchers.IO) {
+                DisplayColorManager.apply(this@MainActivity, s)
+            }
+            Toast.makeText(this, R.string.color_settings_saved, Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
+    private fun updatePeripheralUI() {
+        if (!::inputDeviceStatus.isInitialized || !::inputManager.isInitialized) return
+        val devs = connectedPeripherals()
+        if (devs.isEmpty()) {
+            inputDeviceStatus.setText(R.string.input_device_disconnected)
+            inputDeviceStatus.setTextColor(ContextCompat.getColor(this, R.color.vdm_text_dim))
+        } else {
+            inputDeviceStatus.text = getString(R.string.input_device_connected_count, devs.size)
+            inputDeviceStatus.setTextColor(ContextCompat.getColor(this, R.color.vdm_ok))
+        }
+    }
+
+    private fun connectedPeripherals(): List<InputDevice> =
+        inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }.filter { isMouseOrKeyboard(it) }
+
+    private fun isMouseOrKeyboard(dev: InputDevice): Boolean {
+        val src = dev.sources
+        val isMouse = (src and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+        val isKbd = (src and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD && !dev.isVirtual
+        return (isMouse || isKbd) && !dev.name.contains("gpio", ignoreCase = true)
+    }
+
+    private fun loadAppIcon(pkg: String): Drawable? =
+        runCatching { packageManager.getApplicationIcon(pkg) }.getOrNull()
+
+    private fun openUrl(url: String) {
+        runCatching {
+            startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+        }.onFailure {
+            Toast.makeText(this, R.string.open_website_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private fun simpleSeekListener(onChanged: (Int) -> Unit) = object : SeekBar.OnSeekBarChangeListener {
+        override fun onProgressChanged(seekBar: SeekBar?, progress: Int, fromUser: Boolean) = onChanged(progress)
+        override fun onStartTrackingTouch(seekBar: SeekBar?) = Unit
+        override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
+    }
+
+    private inner class GameCardAdapter(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_game_card, parent, false)
+            return object : RecyclerView.ViewHolder(view) {}
+        }
+
+        override fun getItemCount(): Int = games.size
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val entry = games[position]
+            val v = holder.itemView
+            val icon = loadAppIcon(entry.packageName)
+            v.findViewById<ImageView>(R.id.appIcon).setImageDrawable(icon)
+            v.findViewById<ImageView>(R.id.appBackground).setImageDrawable(icon)
+            v.findViewById<OutlinedTextView>(R.id.appName).text = entry.label
+
+            val removeBtn = v.findViewById<View>(R.id.removeButton)
+            val menuBtn = v.findViewById<Button>(R.id.menuButton)
+            val secondaryBtn = v.findViewById<Button>(R.id.secondaryActionButton)
+            val launchBtn = v.findViewById<Button>(R.id.launchButton)
+
+            when (mode) {
+                0 -> { // Game tab
+                    removeBtn.visibility = View.VISIBLE
+                    menuBtn.visibility = View.GONE
+                    secondaryBtn.visibility = View.GONE
+                    launchBtn.setText(R.string.launch)
+                    removeBtn.setOnClickListener {
+                        games.removeAll { it.packageName == entry.packageName }
+                        AppPreferences.saveGames(this@MainActivity, games)
+                        loadGamesAndRefresh()
+                    }
+                    launchBtn.setOnClickListener { launchGame(entry) }
+                }
+                1 -> { // Config tab
+                    removeBtn.visibility = View.GONE
+                    menuBtn.visibility = View.VISIBLE
+                    val active = AppPreferences.getActiveSlot(this@MainActivity, entry.packageName)
+                    val count = AppPreferences.getSlotCount(this@MainActivity, entry.packageName)
+                    menuBtn.text = "${AppPreferences.getSlotName(this@MainActivity, entry.packageName, active)} ($count)"
+                    menuBtn.setOnClickListener { showSlotManagerDialog(entry.packageName) }
+
+                    secondaryBtn.visibility = View.VISIBLE
+                    secondaryBtn.setText(R.string.import_setting)
+                    launchBtn.setText(R.string.export_setting)
+                    secondaryBtn.setOnClickListener {
+                        pendingImportPkg = entry.packageName
+                        importMappingLauncher.launch(arrayOf("application/json", "*/*"))
+                    }
+                    launchBtn.setOnClickListener { showExportMappingsDialog(entry.packageName) }
+                }
+                else -> { // Graphics tab
+                    removeBtn.visibility = View.GONE
+                    menuBtn.visibility = View.VISIBLE
+                    menuBtn.setText(R.string.texture_downscale)
+                    secondaryBtn.visibility = View.VISIBLE
+                    secondaryBtn.setText(R.string.color_settings_button)
+                    launchBtn.setText(R.string.select_resolution)
+                    menuBtn.setOnClickListener { showTextureSettingsDialog(entry.packageName) }
+                    secondaryBtn.setOnClickListener { showColorSettingsDialog(entry.packageName) }
+                    launchBtn.setOnClickListener { showResolutionPickerDialog(entry.packageName) }
+                }
+            }
+        }
+    }
+}

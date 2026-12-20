@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/exportMappingRow" android:background="@drawable/bg_popup_row" android:focusable="true" android:clickable="true" android:layout_width="match_parent" android:layout_height="44.0dp" android:paddingStart="8.0dp" android:paddingEnd="8.0dp"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <TextView android:textSize="14.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@id/exportMappingCheck" android:background="@drawable/bg_export_mapping_check" android:layout_width="22.0dp" android:layout_height="22.0dp" android:text="✓" android:includeFontPadding="false" />
+    <TextView android:textSize="14.0sp" android:textColor="@color/vdm_text" android:ellipsize="end" android:id="@id/exportMappingName" android:layout_width="0.0dp" android:layout_height="wrap_content" android:singleLine="true" android:layout_weight="1.0" android:layout_marginStart="12.0dp" android:letterSpacing="0.02" />
+</LinearLayout>

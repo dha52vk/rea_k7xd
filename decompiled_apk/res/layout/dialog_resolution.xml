@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:maxHeight="620.0dp" android:fillViewport="true" android:overScrollMode="ifContentScrolls"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="16.0dp" android:paddingEnd="16.0dp">
+        <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/resTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/add_custom_resolution" android:letterSpacing="0.04" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dp" android:text="@string/aspect_ratio" />
+        <GridLayout android:id="@id/aspectRatioGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:columnCount="5">
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRatio4x3" android:layout_width="0.0dp" android:text="4:3" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRatio16x9" android:layout_width="0.0dp" android:text="16:9" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRatio20x9" android:layout_width="0.0dp" android:text="20:9" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRatio22x9" android:layout_width="0.0dp" android:text="22:9" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRatioCustom" android:layout_width="0.0dp" android:text="@string/custom_option" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+        </GridLayout>
+        <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="12.0dp" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp" android:text="@string/display_resolution" />
+        <GridLayout android:id="@id/resolutionPresetGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:columnCount="3">
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes960" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes1280" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes1600" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes1920" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes2560" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbRes3840" android:layout_width="0.0dp" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+        </GridLayout>
+        <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:id="@id/customResolutionFields" android:visibility="gone" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp">
+            <androidx.appcompat.widget.AppCompatEditText android:id="@id/etWidth" android:layout_width="0.0dp" android:hint="@string/width_hint" android:layout_weight="1.0" style="@style/ResolutionNumberField" />
+            <TextView android:textSize="14.0sp" android:textColor="@color/vdm_text_dim" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="X" android:paddingStart="8.0dp" android:paddingEnd="8.0dp" />
+            <androidx.appcompat.widget.AppCompatEditText android:id="@id/etHeight" android:layout_width="0.0dp" android:hint="@string/height_hint" android:layout_weight="1.0" style="@style/ResolutionNumberField" />
+        </LinearLayout>
+        <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="12.0dp" />
+        <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp" android:text="@string/pixel_density" />
+        <GridLayout android:id="@id/densityPresetGroup" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:columnCount="3">
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbDensity240" android:layout_width="0.0dp" android:text="@string/density_240_plain" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbDensity320" android:layout_width="0.0dp" android:text="@string/density_320_plain" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbDensity480" android:layout_width="0.0dp" android:text="@string/density_480_plain" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <androidx.appcompat.widget.AppCompatRadioButton android:id="@id/rbDensityCustom" android:layout_width="0.0dp" android:text="@string/custom_density" android:layout_columnWeight="1.0" style="@style/ResolutionOption" />
+            <LinearLayout android:gravity="center_vertical" android:layout_gravity="fill_horizontal|center" android:orientation="horizontal" android:id="@id/customDensityRow" android:visibility="gone" android:layout_width="0.0dp" android:layout_height="wrap_content" android:layout_columnSpan="2" android:layout_columnWeight="2.0">
+                <androidx.appcompat.widget.AppCompatEditText android:id="@id/etDensity" android:layout_width="110.0dp" android:hint="@string/density_hint" style="@style/ResolutionNumberField" />
+                <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="DPI" android:layout_marginStart="8.0dp" />
+            </LinearLayout>
+        </GridLayout>
+        <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="12.0dp" />
+        <LinearLayout android:orientation="horizontal" android:id="@id/resActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
+            <androidx.appcompat.widget.AppCompatButton android:id="@id/btnCancel" android:layout_width="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
+            <androidx.appcompat.widget.AppCompatButton android:id="@id/btnOk" android:layout_width="wrap_content" android:text="@string/save" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
+        </LinearLayout>
+    </LinearLayout>
+</ScrollView>

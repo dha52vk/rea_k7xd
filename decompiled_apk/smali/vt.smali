@@ -1,0 +1,36 @@
+.class public abstract Lvt;
+.super Ljava/lang/Object;
+.source "r8-map-id-2b15498b39df52cec2e0d1c7358d6999f2317053944cf95566f849995d0e8fe1"
+
+
+# instance fields
+.field public final a:Lwt;
+
+.field public final b:I
+
+
+# direct methods
+.method public constructor <init>()V
+    .locals 1
+
+    .line 1
+    invoke-direct {p0}, Ljava/lang/Object;-><init>()V
+
+    .line 4
+    new-instance v0, Lwt;
+
+    .line 6
+    invoke-direct {v0}, Landroid/database/Observable;-><init>()V
+
+    .line 9
+    iput-object v0, p0, Lvt;->a:Lwt;
+
+    .line 11
+    const/4 v0, 0x1
+
+    .line 12
+    iput v0, p0, Lvt;->b:I
+
+    .line 14
+    return-void
+.end method

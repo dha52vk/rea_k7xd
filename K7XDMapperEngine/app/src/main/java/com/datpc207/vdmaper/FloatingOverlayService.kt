@@ -1,0 +1,2099 @@
+package com.datpc207.vdmaper
+
+import android.annotation.SuppressLint
+import android.app.AlertDialog
+import android.app.Notification
+import android.app.NotificationChannel
+import android.app.NotificationManager
+import android.app.Service
+import android.content.BroadcastReceiver
+import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
+import android.content.pm.ServiceInfo
+import android.content.res.Configuration
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.Canvas
+import android.graphics.Color
+import android.graphics.Paint
+import android.graphics.Path
+import android.graphics.PixelFormat
+import android.graphics.drawable.GradientDrawable
+import android.hardware.display.DisplayManager
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.util.DisplayMetrics
+import android.util.Log
+import android.view.Gravity
+import android.view.KeyEvent
+import android.view.MotionEvent
+import android.view.View
+import android.view.WindowManager
+import android.widget.Button
+import android.widget.CheckBox
+import android.widget.EditText
+import android.widget.FrameLayout
+import android.widget.GridLayout
+import android.widget.HorizontalScrollView
+import android.widget.ImageView
+import android.widget.LinearLayout
+import android.widget.RadioButton
+import android.widget.RadioGroup
+import android.widget.ScrollView
+import android.widget.SeekBar
+import android.widget.Switch
+import android.widget.TextView
+import android.widget.Toast
+import androidx.core.app.NotificationCompat
+import com.datpc207.vdmaper.engine.EvdevKeyMapper
+import com.datpc207.vdmaper.engine.MacroEngine
+import com.datpc207.vdmaper.graphics.DisplayColorManager
+import com.datpc207.vdmaper.graphics.FpsMonitor
+import com.datpc207.vdmaper.model.AppPreferences
+import com.datpc207.vdmaper.service.ShizukuServiceManager
+import com.datpc207.vdmaper.ui.overlay.OverlayKeyView
+import java.io.File
+import java.util.concurrent.Executors
+import java.util.concurrent.atomic.AtomicBoolean
+import kotlin.math.abs
+
+class FloatingOverlayService : Service() {
+
+    companion object {
+        const val EXTRA_TARGET_PACKAGE = "target_package"
+        const val EXTRA_GAME_PACKAGE = "game_package"
+        private const val CHANNEL_ID = "vdmaper_overlay"
+        private const val NOTIF_ID = 101
+        private const val TAG = "FloatingOverlayService"
+        private const val FG_POLL_INTERVAL_MS = 650L
+    }
+
+    private lateinit var windowManager: WindowManager
+    private lateinit var displayManager: DisplayManager
+    private val mainHandler = Handler(Looper.getMainLooper())
+    private val bgExecutor = Executors.newSingleThreadExecutor()
+    private val fpsExecutor = Executors.newSingleThreadExecutor()
+    private val fpsMonitor = FpsMonitor()
+    private val fgCheckInFlight = AtomicBoolean(false)
+
+    private var targetPackage: String = ""
+    private var activeSlot: Int = 1
+    private var screenWidth: Int = 1080
+    private var screenHeight: Int = 2400
+
+    private var inGame = false
+    private var screenInteractive = true
+    private var colorApplied = false
+
+    private var bubbleView: View? = null
+    private var bubbleParams: WindowManager.LayoutParams? = null
+    private var menuView: View? = null
+    private var hintsOverlay: FrameLayout? = null
+    private var editorOverlay: FrameLayout? = null
+    private var cursorView: ImageView? = null
+    private var cursorParams: WindowManager.LayoutParams? = null
+    private var crosshairView: View? = null
+    private var pointerLocationView: PointerLocationOverlayView? = null
+    private var fpsBadge: TextView? = null
+    private var toastView: TextView? = null
+    private var activeDialog: AlertDialog? = null
+
+    private var editMode = false
+    private var hintsVisible = true
+    private var overlayHidden = false
+    private var fpsMonitoring = false
+    private var pointerLocationEnabled = false
+    private var selectedWidgetTag: String? = null
+
+    private val positions = mutableListOf<KeyPositionManager.KeyPosition>()
+    private val autoTaps = mutableListOf<KeyPositionManager.AutoTapEntry>()
+    private val macros = mutableListOf<KeyPositionManager.MacroEntry>()
+    private val radials = mutableListOf<KeyPositionManager.RadialEntry>()
+    private val releaseTaps = mutableListOf<KeyPositionManager.ReleaseTapEntry>()
+
+    private val displayListener = object : DisplayManager.DisplayListener {
+        override fun onDisplayAdded(displayId: Int) = Unit
+        override fun onDisplayRemoved(displayId: Int) = Unit
+        override fun onDisplayChanged(displayId: Int) {
+            mainHandler.post { checkScreenSizeChanged() }
+        }
+    }
+
+    private val screenReceiver = object : BroadcastReceiver() {
+        override fun onReceive(context: Context?, intent: Intent?) {
+            when (intent?.action) {
+                Intent.ACTION_SCREEN_OFF -> {
+                    screenInteractive = false
+                    setInGame(false)
+                }
+                Intent.ACTION_SCREEN_ON, Intent.ACTION_USER_PRESENT -> {
+                    screenInteractive = true
+                    mainHandler.removeCallbacks(foregroundCheckRunnable)
+                    mainHandler.post(foregroundCheckRunnable)
+                }
+            }
+        }
+    }
+
+    private val foregroundCheckRunnable = object : Runnable {
+        override fun run() {
+            if (targetPackage.isEmpty()) {
+                mainHandler.postDelayed(this, FG_POLL_INTERVAL_MS)
+                return
+            }
+            if (!screenInteractive) {
+                setInGame(false)
+                mainHandler.postDelayed(this, FG_POLL_INTERVAL_MS)
+                return
+            }
+            val svc = ShizukuServiceManager.service
+            if (svc != null && fgCheckInFlight.compareAndSet(false, true)) {
+                bgExecutor.execute {
+                    val fgPkg = runCatching { svc.getForegroundPackage() }.getOrDefault("")
+                    fgCheckInFlight.set(false)
+                    mainHandler.post {
+                        if (!screenInteractive) {
+                            setInGame(false)
+                        } else if (fgPkg.isNotEmpty()) {
+                            setInGame(fgPkg == targetPackage)
+                        }
+                    }
+                }
+            }
+            mainHandler.postDelayed(this, FG_POLL_INTERVAL_MS)
+        }
+    }
+
+    private val pollRunnable = object : Runnable {
+        override fun run() {
+            if (inGame) {
+                val svc = ShizukuServiceManager.service
+                if (svc != null && svc.isActive) {
+                    runCatching {
+                        val vmPacked = svc.takeVirtualMouseStatePacked()
+                        val fpsMode = (vmPacked and 1L) != 0L
+                        val y = ((vmPacked ushr 1) and 0x7fffffffL).toInt()
+                        val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
+                        updateCursorPosition(x, y, !fpsMode && !overlayHidden && !editMode)
+                        if (pointerLocationEnabled && !editMode) {
+                            pointerLocationView?.updatePointer(x.toFloat(), y.toFloat(), fpsMode)
+                        }
+
+                        val ctrlPacked = svc.takeControlEventsPacked()
+                        if ((ctrlPacked and 1L) != 0L) {
+                            overlayHidden = !overlayHidden
+                            applyOverlayVisibility()
+                        }
+                        if ((ctrlPacked and 4L) != 0L) {
+                            val target = (ctrlPacked ushr 32).toInt()
+                            switchSlot(if (target > 0) target else nextSlot())
+                        }
+                    }
+                }
+            }
+            mainHandler.postDelayed(this, 16L)
+        }
+    }
+
+    private val fpsRunnable = object : Runnable {
+        override fun run() {
+            if (!fpsMonitoring || !inGame) return
+            fpsExecutor.execute {
+                val fps = fpsMonitor.sampleFps(targetPackage)
+                mainHandler.post {
+                    fpsBadge?.text = "$fps FPS"
+                }
+            }
+            mainHandler.postDelayed(this, 1000L)
+        }
+    }
+
+    private val shizukuConnListener: (Boolean) -> Unit = { connected ->
+        if (connected) {
+            mainHandler.post {
+                if (targetPackage.isNotEmpty()) {
+                    mainHandler.removeCallbacks(foregroundCheckRunnable)
+                    mainHandler.post(foregroundCheckRunnable)
+                    if (inGame) {
+                        startEngine()
+                    }
+                }
+            }
+        }
+    }
+
+    private fun dialogContext(): Context =
+        android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onCreate() {
+        super.onCreate()
+        windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
+        displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        updateDisplayMetrics()
+        startForegroundNotification()
+        displayManager.registerDisplayListener(displayListener, mainHandler)
+        val filter = IntentFilter().apply {
+            addAction(Intent.ACTION_SCREEN_OFF)
+            addAction(Intent.ACTION_SCREEN_ON)
+            addAction(Intent.ACTION_USER_PRESENT)
+        }
+        if (Build.VERSION.SDK_INT >= 33) {
+            registerReceiver(screenReceiver, filter, Context.RECEIVER_NOT_EXPORTED)
+        } else {
+            registerReceiver(screenReceiver, filter)
+        }
+        ShizukuServiceManager.addConnectionListener(shizukuConnListener)
+        ShizukuServiceManager.bind(this)
+    }
+
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        checkScreenSizeChanged()
+    }
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        val pkg = intent?.getStringExtra(EXTRA_GAME_PACKAGE)
+            ?: intent?.getStringExtra(EXTRA_TARGET_PACKAGE)
+        val pkgChanged = !pkg.isNullOrEmpty() && pkg != targetPackage
+        if (!pkg.isNullOrEmpty()) targetPackage = pkg
+        if (pkgChanged && inGame) {
+            setInGame(false)
+        }
+        updateDisplayMetrics()
+        activeSlot = AppPreferences.getActiveSlot(this, targetPackage)
+        loadSlotData()
+
+        // Ensure overlays stay hidden until foreground monitor confirms target game is active
+        mainHandler.removeCallbacks(foregroundCheckRunnable)
+        mainHandler.post(foregroundCheckRunnable)
+        mainHandler.removeCallbacks(pollRunnable)
+        mainHandler.post(pollRunnable)
+        return START_STICKY
+    }
+
+    override fun onDestroy() {
+        ShizukuServiceManager.removeConnectionListener(shizukuConnListener)
+        runCatching { displayManager.unregisterDisplayListener(displayListener) }
+        runCatching { unregisterReceiver(screenReceiver) }
+        mainHandler.removeCallbacksAndMessages(null)
+        dismissActiveDialog()
+        if (editMode) {
+            saveSlotData()
+            editMode = false
+        }
+        fpsMonitoring = false
+        removeAllOverlayViews()
+        restoreDisplayColorIfNeeded()
+        runCatching { ShizukuServiceManager.service?.stopService() }
+        bgExecutor.shutdownNow()
+        fpsExecutor.shutdownNow()
+        super.onDestroy()
+    }
+
+    private fun startForegroundNotification() {
+        val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val ch = NotificationChannel(CHANNEL_ID, "K7XD Engine", NotificationManager.IMPORTANCE_LOW)
+        nm.createNotificationChannel(ch)
+        val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
+            .setSmallIcon(R.mipmap.ic_launcher)
+            .setContentTitle("K7XD Mapper Engine")
+            .setContentText("K7XD ENGINE IS RUNNING")
+            .setOngoing(true)
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIF_ID, notif, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIF_ID, notif)
+        }
+    }
+
+    private fun updateDisplayMetrics() {
+        if (Build.VERSION.SDK_INT >= 30) {
+            val bounds = windowManager.currentWindowMetrics.bounds
+            screenWidth = bounds.width().coerceAtLeast(1)
+            screenHeight = bounds.height().coerceAtLeast(1)
+        } else {
+            val metrics = DisplayMetrics()
+            @Suppress("DEPRECATION")
+            windowManager.defaultDisplay.getRealMetrics(metrics)
+            screenWidth = metrics.widthPixels.coerceAtLeast(1)
+            screenHeight = metrics.heightPixels.coerceAtLeast(1)
+        }
+    }
+
+    private fun checkScreenSizeChanged() {
+        val prevW = screenWidth
+        val prevH = screenHeight
+        updateDisplayMetrics()
+        if (screenWidth != prevW || screenHeight != prevH) {
+            Log.d(TAG, "Screen resized: ${prevW}x${prevH} -> ${screenWidth}x${screenHeight}")
+            onScreenSizeChanged()
+        }
+    }
+
+    private fun onScreenSizeChanged() {
+        val bp = bubbleParams
+        val bv = bubbleView
+        if (bp != null && bv != null) {
+            val sz = bp.width.coerceAtLeast(dp(44))
+            bp.x = bp.x.coerceIn(0, (screenWidth - sz).coerceAtLeast(0))
+            bp.y = bp.y.coerceIn(0, (screenHeight - sz).coerceAtLeast(0))
+            runCatching { windowManager.updateViewLayout(bv, bp) }
+        }
+        runCatching { ShizukuServiceManager.service?.updateScreenSize(screenWidth, screenHeight) }
+        pushProfileToEngine()
+        if (inGame) {
+            if (editMode) {
+                rebuildEditorViews()
+            } else {
+                updateHintsOverlay()
+            }
+            setupCrosshairOverlay()
+            setupPointerLocationOverlay()
+        }
+    }
+
+    private fun setInGame(nowInGame: Boolean) {
+        if (inGame == nowInGame) return
+        inGame = nowInGame
+        Log.d(TAG, "setInGame($nowInGame) target=$targetPackage size=${screenWidth}x${screenHeight}")
+        if (nowInGame) {
+            updateDisplayMetrics()
+            loadSlotData()
+            val col = AppPreferences.getColorSettings(this, targetPackage)
+            if (col.enabled) {
+                colorApplied = true
+                bgExecutor.execute {
+                    runCatching { DisplayColorManager.apply(this, col) }
+                }
+            }
+            setupFloatingBubble()
+            setupCursorOverlay()
+            setupCrosshairOverlay()
+            setupFpsOverlay()
+            setupPointerLocationOverlay()
+            updateHintsOverlay()
+            applyOverlayVisibility()
+            startEngine()
+            runCatching {
+                ShizukuServiceManager.service?.setInputDisabled(false)
+                ShizukuServiceManager.service?.setMapperPaused(false)
+            }
+        } else {
+            if (editMode) {
+                toggleEditMode(false, save = true)
+            }
+            dismissActiveDialog()
+            removeAllOverlayViews()
+            fpsMonitoring = false
+            mainHandler.removeCallbacks(fpsRunnable)
+            runCatching { ShizukuServiceManager.service?.stopService() }
+            restoreDisplayColorIfNeeded()
+        }
+    }
+
+    private fun restoreDisplayColorIfNeeded() {
+        if (!colorApplied) return
+        colorApplied = false
+        bgExecutor.execute {
+            runCatching { DisplayColorManager.reset(this) }
+        }
+    }
+
+    private fun removeAllOverlayViews() {
+        removeViewSafe(bubbleView); bubbleView = null; bubbleParams = null
+        removeViewSafe(menuView); menuView = null
+        removeViewSafe(hintsOverlay); hintsOverlay = null
+        removeViewSafe(editorOverlay); editorOverlay = null
+        removeViewSafe(cursorView); cursorView = null; cursorParams = null
+        removeViewSafe(crosshairView); crosshairView = null
+        removeViewSafe(pointerLocationView); pointerLocationView = null
+        removeViewSafe(fpsBadge); fpsBadge = null
+        removeViewSafe(toastView); toastView = null
+    }
+
+    private fun dismissActiveDialog() {
+        runCatching { activeDialog?.dismiss() }
+        activeDialog = null
+    }
+
+    private fun showManagedDialog(dlg: AlertDialog) {
+        dismissActiveDialog()
+        dlg.window?.setType(WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY)
+        dlg.setOnDismissListener {
+            if (activeDialog === dlg) activeDialog = null
+        }
+        activeDialog = dlg
+        dlg.show()
+    }
+
+    private fun loadSlotData() {
+        positions.clear()
+        positions.addAll(AppPreferences.loadPositions(this, targetPackage, activeSlot))
+        autoTaps.clear()
+        autoTaps.addAll(AppPreferences.loadAutoTaps(this, targetPackage, activeSlot))
+        macros.clear()
+        macros.addAll(AppPreferences.loadMacros(this, targetPackage, activeSlot))
+        radials.clear()
+        radials.addAll(AppPreferences.loadRadials(this, targetPackage, activeSlot))
+        releaseTaps.clear()
+        releaseTaps.addAll(AppPreferences.loadReleaseTaps(this, targetPackage, activeSlot))
+    }
+
+    private fun saveSlotData() {
+        AppPreferences.savePositions(this, targetPackage, activeSlot, positions)
+        AppPreferences.saveAutoTaps(this, targetPackage, activeSlot, autoTaps)
+        AppPreferences.saveMacros(this, targetPackage, activeSlot, macros)
+        AppPreferences.saveRadials(this, targetPackage, activeSlot, radials)
+        AppPreferences.saveReleaseTaps(this, targetPackage, activeSlot, releaseTaps)
+        val svc = ShizukuServiceManager.service
+        if (svc != null && svc.isActive) {
+            pushProfileToEngine()
+        } else if (inGame) {
+            startEngine()
+        }
+    }
+
+    private fun startEngine() {
+        val svc = ShizukuServiceManager.service ?: return
+        runCatching {
+            val profile = AppPreferences.buildProfile(this, targetPackage, activeSlot, screenWidth, screenHeight)
+            svc.setRandomClickSettings(AppPreferences.getRandomMode(this, targetPackage), 12)
+            val joyRand = AppPreferences.getRandomJoystickLevel(this, targetPackage)
+            svc.setRandomJoystickSettings(joyRand > 0, joyRand)
+            svc.setShiftWasdMode(AppPreferences.getShiftWasdMode(this, targetPackage))
+            svc.setCursorAreaMode(if (AppPreferences.getCursorAreaLimit(this, targetPackage)) 1 else 0)
+            svc.setMouseSensitivity(AppPreferences.getCursorSensitivity(this, targetPackage))
+            svc.setPollingRate(profile.fpsCamera.mousePollingRate)
+            svc.startService(profile.toJsonString(), screenWidth, screenHeight)
+        }.onFailure {
+            Log.w(TAG, "startEngine failed: ${it.message}")
+        }
+    }
+
+    private fun pushProfileToEngine() {
+        val svc = ShizukuServiceManager.service ?: return
+        runCatching {
+            val profile = AppPreferences.buildProfile(this, targetPackage, activeSlot, screenWidth, screenHeight)
+            svc.updateProfile(profile.toJsonString())
+        }
+    }
+
+    private fun nextSlot(): Int {
+        val count = AppPreferences.getSlotCount(this, targetPackage)
+        return if (activeSlot >= count) 1 else activeSlot + 1
+    }
+
+    private fun switchSlot(slot: Int) {
+        val count = AppPreferences.getSlotCount(this, targetPackage)
+        activeSlot = slot.coerceIn(1, count)
+        AppPreferences.setActiveSlot(this, targetPackage, activeSlot)
+        runCatching { ShizukuServiceManager.service?.prepareMappingSwitch() }
+        loadSlotData()
+        pushProfileToEngine()
+        runCatching { ShizukuServiceManager.service?.resetAimAfterMappingSwitch() }
+        if (editMode) {
+            selectedWidgetTag = null
+            rebuildEditorViews()
+        } else {
+            updateHintsOverlay()
+        }
+        showOverlayToast(getString(R.string.mapping_switched, AppPreferences.getSlotName(this, targetPackage, activeSlot)))
+    }
+
+    // --- Floating Bubble & Quick Menu ---
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun setupFloatingBubble() {
+        removeViewSafe(bubbleView)
+        if (!inGame) {
+            bubbleView = null
+            bubbleParams = null
+            return
+        }
+        val size = dp(44)
+        val params = baseOverlayParams(size, size, notFocusable = true).apply {
+            gravity = Gravity.TOP or Gravity.START
+            x = dp(16)
+            y = (screenHeight / 3).coerceIn(0, (screenHeight - size).coerceAtLeast(0))
+            title = "VDM-Logo"
+        }
+        val bubble = TextView(this).apply {
+            text = "K7"
+            textSize = 13f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(0xEE191D1B.toInt())
+                setStroke(dp(2), 0xFF1565C0.toInt())
+            }
+        }
+        var initX = 0; var initY = 0; var downX = 0f; var downY = 0f; var moved = false
+        bubble.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    initX = params.x; initY = params.y
+                    downX = ev.rawX; downY = ev.rawY
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (ev.rawX - downX).toInt()
+                    val dy = (ev.rawY - downY).toInt()
+                    if (abs(dx) > dp(6) || abs(dy) > dp(6)) moved = true
+                    params.x = (initX + dx).coerceIn(0, (screenWidth - size).coerceAtLeast(0))
+                    params.y = (initY + dy).coerceIn(0, (screenHeight - size).coerceAtLeast(0))
+                    runCatching { windowManager.updateViewLayout(bubble, params) }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved) toggleMenu()
+                    true
+                }
+                else -> false
+            }
+        }
+        bubbleParams = params
+        bubbleView = bubble
+        addViewSafe(bubble, params)
+    }
+
+    private fun toggleMenu() {
+        if (menuView != null) {
+            removeViewSafe(menuView)
+            menuView = null
+            return
+        }
+        if (!inGame) return
+        val panel = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = GradientDrawable().apply {
+                setColor(0xEE191D1B.toInt())
+                cornerRadius = dp(14).toFloat()
+                setStroke(dp(1), 0xFF2A302C.toInt())
+            }
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+        }
+        panel.addView(TextView(this).apply {
+            text = getString(R.string.menu_title)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            gravity = Gravity.CENTER
+            setPadding(0, 0, 0, dp(8))
+        })
+
+        fun addMenuBtn(textRes: Int, bgColor: Int = 0xFF2A312D.toInt(), onClick: () -> Unit) {
+            panel.addView(Button(this).apply {
+                setText(textRes)
+                setTextColor(Color.WHITE)
+                textSize = 12f
+                isAllCaps = false
+                background = GradientDrawable().apply {
+                    setColor(bgColor)
+                    cornerRadius = dp(8).toFloat()
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(176), dp(36)).apply {
+                    bottomMargin = dp(6)
+                }
+                setOnClickListener { onClick() }
+            })
+        }
+
+        addMenuBtn(R.string.btn_edit, 0xFF1565C0.toInt()) { toggleMenu(); toggleEditMode(true) }
+        addMenuBtn(R.string.btn_setting) { toggleMenu(); showEngineSettingsDialog() }
+        addMenuBtn(R.string.btn_crosshair) { toggleMenu(); showCrosshairDialog() }
+        addMenuBtn(R.string.menu_switch_mapping) { toggleMenu(); switchSlot(nextSlot()) }
+        addMenuBtn(R.string.menu_hide_overlay) {
+            toggleMenu()
+            hintsVisible = !hintsVisible
+            updateHintsOverlay()
+        }
+        addMenuBtn(R.string.exit_app, 0xFFC62828.toInt()) { stopSelf() }
+
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            notFocusable = true
+        ).apply {
+            gravity = Gravity.CENTER
+            title = "VDM-Menu"
+        }
+        menuView = panel
+        addViewSafe(panel, params)
+    }
+
+    // --- Hints Overlay (separate window from Editor) ---
+
+    private fun updateHintsOverlay() {
+        removeViewSafe(hintsOverlay)
+        hintsOverlay = null
+        if (!inGame || editMode || overlayHidden || !hintsVisible) return
+
+        val root = FrameLayout(this)
+        val opacity = (AppPreferences.getOverlayOpacity(this, targetPackage) / 100f).coerceIn(0.15f, 1.0f)
+        val scale = (AppPreferences.getOverlaySize(this, targetPackage) / 25f).coerceIn(0.5f, 2.5f)
+        root.alpha = opacity
+
+        positions.forEach { pos ->
+            val baseSz = if (pos.size > 0) pos.size else dp(44)
+            val sz = (baseSz * scale).toInt().coerceIn(dp(20), 600)
+            val kv = OverlayKeyView(this).apply {
+                keyId = pos.key
+                hintMode = true
+                showDelete = false
+                resizable = false
+                keyLabel = when (pos.key) {
+                    "KEY_WASD_JOYSTICK" -> "WASD"
+                    "KEY_FPS_LOOK" -> "Look"
+                    "KEY_HIDE_OVERLAY" -> "Hide"
+                    "KEY_SWITCH_MAPPING" -> "Swap"
+                    else -> EvdevKeyMapper.toShortLabel(pos.key)
+                }
+                if (pos.key == "KEY_WASD_JOYSTICK") {
+                    wasdLabels = currentWasdLabels()
+                }
+            }
+            val lp = FrameLayout.LayoutParams(sz, sz).apply {
+                leftMargin = (AppPreferences.coordToRatioX(pos.x) * screenWidth - sz / 2f).toInt()
+                topMargin = (AppPreferences.coordToRatioY(pos.y) * screenHeight - sz / 2f).toInt()
+            }
+            root.addView(kv, lp)
+        }
+
+        hintsOverlay = root
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply {
+            title = "VDM-Hints"
+        }
+        addViewSafe(root, params)
+    }
+
+    // --- Visual Keymap Editor ---
+
+    private fun toggleEditMode(enable: Boolean, save: Boolean = true) {
+        if (editMode == enable) return
+        editMode = enable
+        selectedWidgetTag = null
+        runCatching { ShizukuServiceManager.service?.setMapperPaused(enable) }
+
+        if (!enable) {
+            dismissActiveDialog()
+            removeViewSafe(editorOverlay)
+            editorOverlay = null
+            if (save) {
+                saveSlotData()
+            } else {
+                loadSlotData()
+            }
+            if (inGame) {
+                bubbleView?.visibility = if (overlayHidden) View.GONE else View.VISIBLE
+                updateHintsOverlay()
+            }
+            return
+        }
+
+        // Entering Edit Mode
+        updateDisplayMetrics()
+        removeViewSafe(menuView); menuView = null
+        removeViewSafe(hintsOverlay); hintsOverlay = null
+        removeViewSafe(editorOverlay); editorOverlay = null
+        bubbleView?.visibility = View.GONE
+        cursorView?.visibility = View.GONE
+
+        val root = FrameLayout(this).apply {
+            setBackgroundColor(0x55000000)
+            clipChildren = false
+        }
+        editorOverlay = root
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = false
+        ).apply {
+            title = "VDM-Editor"
+        }
+        addViewSafe(root, params)
+        rebuildEditorViews()
+    }
+
+    private fun currentWasdLabels(): Array<String> {
+        val kp = AppPreferences.keyPositionsPrefs(this)
+        val u = EvdevKeyMapper.toShortLabel(kp.getString(KeyPositionManager.joyKeyUp(targetPackage, activeSlot), "KEY_W") ?: "KEY_W")
+        val d = EvdevKeyMapper.toShortLabel(kp.getString(KeyPositionManager.joyKeyDown(targetPackage, activeSlot), "KEY_S") ?: "KEY_S")
+        val l = EvdevKeyMapper.toShortLabel(kp.getString(KeyPositionManager.joyKeyLeft(targetPackage, activeSlot), "KEY_A") ?: "KEY_A")
+        val r = EvdevKeyMapper.toShortLabel(kp.getString(KeyPositionManager.joyKeyRight(targetPackage, activeSlot), "KEY_D") ?: "KEY_D")
+        return arrayOf(u, d, l, r)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun rebuildEditorViews() {
+        val root = editorOverlay ?: return
+        root.removeAllViews()
+
+        // Swipe connector lines layer
+        val lineLayer = SwipeLineOverlayView(this, positions, screenWidth, screenHeight)
+        root.addView(lineLayer, FrameLayout.LayoutParams(
+            FrameLayout.LayoutParams.MATCH_PARENT,
+            FrameLayout.LayoutParams.MATCH_PARENT
+        ))
+
+        // Tapping empty background deselects active key
+        root.setOnClickListener {
+            if (selectedWidgetTag != null) {
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+        }
+
+        // Render mapped positions
+        positions.toList().forEachIndexed { idx, pos ->
+            val tag = "pos_$idx"
+            val isSelected = (selectedWidgetTag == tag)
+            val label = when (pos.key) {
+                "KEY_WASD_JOYSTICK" -> "WASD"
+                "KEY_FPS_LOOK" -> "Look"
+                "KEY_HIDE_OVERLAY" -> "Hide\n[${EvdevKeyMapper.toShortLabel(AppPreferences.keyPositionsPrefs(this).getString(KeyPositionManager.hideOverlayKey(targetPackage, activeSlot), "").orEmpty())}]"
+                "KEY_SWITCH_MAPPING" -> "Swap\n[${EvdevKeyMapper.toShortLabel(AppPreferences.getSwitchKey(this, targetPackage))}]"
+                else -> {
+                    val modeTag = when (pos.actionType) {
+                        1 -> "\n(Hold)"
+                        2 -> "\n(Swipe)"
+                        else -> ""
+                    }
+                    "${EvdevKeyMapper.toShortLabel(pos.key)}$modeTag"
+                }
+            }
+            val defaultSz = if (pos.key == "KEY_WASD_JOYSTICK") dp(130) else dp(52)
+            val sizePx = (if (pos.size > 0) pos.size else defaultSz).coerceIn(dp(28), 1000)
+            val kv = OverlayKeyView(this).apply {
+                keyId = pos.key
+                keyLabel = label
+                showDelete = isSelected
+                isSelectedKey = isSelected
+                resizable = isSelected
+                if (pos.key == "KEY_WASD_JOYSTICK") {
+                    wasdLabels = currentWasdLabels()
+                }
+            }
+            val lp = FrameLayout.LayoutParams(sizePx, sizePx).apply {
+                leftMargin = (AppPreferences.coordToRatioX(pos.x) * screenWidth - sizePx / 2f).toInt()
+                    .coerceIn(0, (screenWidth - sizePx).coerceAtLeast(0))
+                topMargin = (AppPreferences.coordToRatioY(pos.y) * screenHeight - sizePx / 2f).toInt()
+                    .coerceIn(0, (screenHeight - sizePx).coerceAtLeast(0))
+            }
+            attachDraggableKey(
+                kv, lp,
+                onMove = { cx, cy ->
+                    pos.x = AppPreferences.ratioToPercent(cx / screenWidth)
+                    pos.y = AppPreferences.ratioToPercent(cy / screenHeight)
+                    lineLayer.invalidate()
+                },
+                onResize = { newSize -> pos.size = newSize },
+                onDelete = {
+                    positions.removeAt(idx)
+                    selectedWidgetTag = null
+                    rebuildEditorViews()
+                },
+                onTap = {
+                    selectedWidgetTag = tag
+                    rebuildEditorViews()
+                    when (pos.key) {
+                        "KEY_FPS_LOOK" -> showFpsConfigDialog(pos)
+                        "KEY_WASD_JOYSTICK" -> showJoystickConfigDialog(pos)
+                        "KEY_HIDE_OVERLAY" -> showKeyCaptureDialog("Hide overlay key") { newKey ->
+                            AppPreferences.keyPositionsPrefs(this).edit()
+                                .putString(KeyPositionManager.hideOverlayKey(targetPackage, activeSlot), newKey)
+                                .apply()
+                            rebuildEditorViews()
+                        }
+                        "KEY_SWITCH_MAPPING" -> showKeyCaptureDialog("Switch mapping key") { newKey ->
+                            AppPreferences.setSwitchKey(this, targetPackage, newKey)
+                            rebuildEditorViews()
+                        }
+                        else -> showMappedKeyDialog(pos, idx)
+                    }
+                }
+            )
+            root.addView(kv, lp)
+
+            // Secondary draggable node for SWIPE mode
+            if (pos.actionType == 2) {
+                if (pos.swipeEndX < 0f || pos.swipeEndY < 0f) {
+                    val rx = AppPreferences.coordToRatioX(pos.x)
+                    val ry = AppPreferences.coordToRatioY(pos.y)
+                    pos.swipeEndX = AppPreferences.ratioToPercent((rx + 0.14f).coerceAtMost(0.95f))
+                    pos.swipeEndY = AppPreferences.ratioToPercent(ry)
+                }
+                val endSz = dp(38)
+                val endNode = OverlayKeyView(this).apply {
+                    keyLabel = "END"
+                    showDelete = false
+                    resizable = false
+                }
+                val endLp = FrameLayout.LayoutParams(endSz, endSz).apply {
+                    leftMargin = (AppPreferences.coordToRatioX(pos.swipeEndX) * screenWidth - endSz / 2f).toInt()
+                        .coerceIn(0, (screenWidth - endSz).coerceAtLeast(0))
+                    topMargin = (AppPreferences.coordToRatioY(pos.swipeEndY) * screenHeight - endSz / 2f).toInt()
+                        .coerceIn(0, (screenHeight - endSz).coerceAtLeast(0))
+                }
+                attachDraggableKey(
+                    endNode, endLp,
+                    onMove = { cx, cy ->
+                        pos.swipeEndX = AppPreferences.ratioToPercent(cx / screenWidth)
+                        pos.swipeEndY = AppPreferences.ratioToPercent(cy / screenHeight)
+                        lineLayer.invalidate()
+                    },
+                    onResize = {},
+                    onDelete = {},
+                    onTap = {}
+                )
+                root.addView(endNode, endLp)
+            }
+        }
+
+        autoTaps.toList().forEachIndexed { idx, at ->
+            val tag = "at_$idx"
+            addSpecialWidget(
+                root, tag, "Auto tap\n[${EvdevKeyMapper.toShortLabel(at.key)}]", at.x, at.y,
+                onMove = { cx, cy ->
+                    at.x = AppPreferences.ratioToPercent(cx / screenWidth)
+                    at.y = AppPreferences.ratioToPercent(cy / screenHeight)
+                },
+                onDelete = { autoTaps.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() },
+                onTap = { selectedWidgetTag = tag; rebuildEditorViews(); showAutoTapDialog(at, idx) }
+            )
+        }
+        macros.toList().forEachIndexed { idx, m ->
+            val tag = "macro_$idx"
+            addSpecialWidget(
+                root, tag, "Macro\n[${EvdevKeyMapper.toShortLabel(m.key)}]", m.x, m.y,
+                onMove = { cx, cy ->
+                    m.x = AppPreferences.ratioToPercent(cx / screenWidth)
+                    m.y = AppPreferences.ratioToPercent(cy / screenHeight)
+                },
+                onDelete = { macros.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() },
+                onTap = { selectedWidgetTag = tag; rebuildEditorViews(); showMacroEditorDialog(m, idx) }
+            )
+        }
+        radials.toList().forEachIndexed { idx, r ->
+            val tag = "radial_$idx"
+            addSpecialWidget(
+                root, tag, "Radial\n[${EvdevKeyMapper.toShortLabel(r.key)}]", r.x, r.y,
+                onMove = { cx, cy ->
+                    r.x = AppPreferences.ratioToPercent(cx / screenWidth)
+                    r.y = AppPreferences.ratioToPercent(cy / screenHeight)
+                },
+                onDelete = { radials.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() },
+                onTap = {
+                    selectedWidgetTag = tag
+                    rebuildEditorViews()
+                    showDelayEntryDialog("Radial", r.key, r.delay,
+                        onSave = { k, d -> r.key = k; r.delay = d; rebuildEditorViews() },
+                        onDelete = { radials.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() }
+                    )
+                }
+            )
+        }
+        releaseTaps.toList().forEachIndexed { idx, rt ->
+            val tag = "rt_$idx"
+            addSpecialWidget(
+                root, tag, "Release tap\n[${EvdevKeyMapper.toShortLabel(rt.key)}]", rt.x, rt.y,
+                onMove = { cx, cy ->
+                    rt.x = AppPreferences.ratioToPercent(cx / screenWidth)
+                    rt.y = AppPreferences.ratioToPercent(cy / screenHeight)
+                },
+                onDelete = { releaseTaps.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() },
+                onTap = {
+                    selectedWidgetTag = tag
+                    rebuildEditorViews()
+                    showDelayEntryDialog("Release tap", rt.key, rt.ms,
+                        onSave = { k, d -> rt.key = k; rt.ms = d; rebuildEditorViews() },
+                        onDelete = { releaseTaps.removeAt(idx); selectedWidgetTag = null; rebuildEditorViews() }
+                    )
+                }
+            )
+        }
+
+        // Top toolbar added LAST with high elevation so mapped keys never cover it
+        val toolbarScroll = HorizontalScrollView(this).apply {
+            background = GradientDrawable().apply {
+                setColor(0xEE191D1B.toInt())
+                cornerRadius = dp(10).toFloat()
+                setStroke(dp(1), 0xFF2A302C.toInt())
+            }
+            elevation = dp(10).toFloat()
+            isHorizontalScrollBarEnabled = false
+        }
+        val toolbar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(dp(8), dp(6), dp(8), dp(6))
+        }
+        fun addTool(labelRes: Int, bg: Int = 0xFF2A312D.toInt(), onClick: () -> Unit) {
+            toolbar.addView(Button(this).apply {
+                setText(labelRes)
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply { setColor(bg); cornerRadius = dp(6).toFloat() }
+                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(34)).apply {
+                    marginEnd = dp(6)
+                }
+                setPadding(dp(10), 0, dp(10), 0)
+                setOnClickListener { onClick() }
+            })
+        }
+        addTool(R.string.menu_tap) {
+            positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", 50f, 50f, dp(52)))
+            selectedWidgetTag = "pos_${positions.lastIndex}"
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_wasd) {
+            val existingIdx = positions.indexOfFirst { it.key == "KEY_WASD_JOYSTICK" }
+            if (existingIdx < 0) {
+                positions.add(KeyPositionManager.KeyPosition("KEY_WASD_JOYSTICK", 20f, 72f, dp(130)))
+                selectedWidgetTag = "pos_${positions.lastIndex}"
+            } else {
+                selectedWidgetTag = "pos_$existingIdx"
+            }
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_fps_view) {
+            val existingIdx = positions.indexOfFirst { it.key == "KEY_FPS_LOOK" }
+            if (existingIdx < 0) {
+                positions.add(KeyPositionManager.KeyPosition("KEY_FPS_LOOK", 72f, 50f, dp(56)))
+                selectedWidgetTag = "pos_${positions.lastIndex}"
+            } else {
+                selectedWidgetTag = "pos_$existingIdx"
+            }
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_auto_tap) {
+            autoTaps.add(KeyPositionManager.AutoTapEntry("KEY_E", 10, 60f, 60f, false))
+            selectedWidgetTag = "at_${autoTaps.lastIndex}"
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_macro) {
+            macros.add(KeyPositionManager.MacroEntry("KEY_Q", "tap 500 500 50", 45f, 40f))
+            selectedWidgetTag = "macro_${macros.lastIndex}"
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_radial) {
+            radials.add(KeyPositionManager.RadialEntry("KEY_R", 100, 80f, 70f))
+            selectedWidgetTag = "radial_${radials.lastIndex}"
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_release_tap) {
+            releaseTaps.add(KeyPositionManager.ReleaseTapEntry("KEY_F", 100, 55f, 65f))
+            selectedWidgetTag = "rt_${releaseTaps.lastIndex}"
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_switch_mapping) {
+            val existingIdx = positions.indexOfFirst { it.key == "KEY_SWITCH_MAPPING" }
+            if (existingIdx < 0) {
+                positions.add(KeyPositionManager.KeyPosition("KEY_SWITCH_MAPPING", 15f, 25f, dp(52)))
+                selectedWidgetTag = "pos_${positions.lastIndex}"
+            } else {
+                selectedWidgetTag = "pos_$existingIdx"
+            }
+            rebuildEditorViews()
+        }
+        addTool(R.string.menu_hide_overlay) {
+            val existingIdx = positions.indexOfFirst { it.key == "KEY_HIDE_OVERLAY" }
+            if (existingIdx < 0) {
+                positions.add(KeyPositionManager.KeyPosition("KEY_HIDE_OVERLAY", 25f, 25f, dp(52)))
+                selectedWidgetTag = "pos_${positions.lastIndex}"
+            } else {
+                selectedWidgetTag = "pos_$existingIdx"
+            }
+            rebuildEditorViews()
+        }
+        addTool(R.string.cancel, 0xFF424242.toInt()) { toggleEditMode(false, save = false) }
+        addTool(R.string.save, 0xFF1565C0.toInt()) { toggleEditMode(false, save = true) }
+
+        toolbarScroll.addView(toolbar)
+        root.addView(
+            toolbarScroll,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(10)
+                leftMargin = dp(12)
+                rightMargin = dp(12)
+            }
+        )
+    }
+
+    private fun addSpecialWidget(
+        root: FrameLayout,
+        tag: String,
+        label: String,
+        coordX: Float,
+        coordY: Float,
+        onMove: (Float, Float) -> Unit,
+        onDelete: () -> Unit,
+        onTap: () -> Unit
+    ) {
+        val sz = dp(60)
+        val isSelected = (selectedWidgetTag == tag)
+        val kv = OverlayKeyView(this).apply {
+            keyLabel = label
+            showDelete = isSelected
+            isSelectedKey = isSelected
+            resizable = false
+        }
+        val lp = FrameLayout.LayoutParams(sz, sz).apply {
+            leftMargin = (AppPreferences.coordToRatioX(coordX) * screenWidth - sz / 2f).toInt()
+                .coerceIn(0, (screenWidth - sz).coerceAtLeast(0))
+            topMargin = (AppPreferences.coordToRatioY(coordY) * screenHeight - sz / 2f).toInt()
+                .coerceIn(0, (screenHeight - sz).coerceAtLeast(0))
+        }
+        attachDraggableKey(kv, lp, onMove = onMove, onResize = {}, onDelete = onDelete, onTap = onTap)
+        root.addView(kv, lp)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun attachDraggableKey(
+        view: OverlayKeyView,
+        lp: FrameLayout.LayoutParams,
+        onMove: (Float, Float) -> Unit,
+        onResize: (Int) -> Unit,
+        onDelete: () -> Unit,
+        onTap: () -> Unit
+    ) {
+        var downX = 0f; var downY = 0f; var startL = 0; var startT = 0; var startW = 0
+        var resizing = false; var moved = false
+        view.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    if (view.isInDeleteBadge(ev.x, ev.y)) {
+                        onDelete()
+                        return@setOnTouchListener true
+                    }
+                    resizing = view.isInResizeCorner(ev.x, ev.y)
+                    downX = ev.rawX; downY = ev.rawY
+                    startL = lp.leftMargin; startT = lp.topMargin; startW = lp.width
+                    moved = false
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val dx = (ev.rawX - downX).toInt()
+                    val dy = (ev.rawY - downY).toInt()
+                    if (abs(dx) > dp(5) || abs(dy) > dp(5)) moved = true
+                    if (resizing) {
+                        val nw = (startW + maxOf(dx, dy)).coerceIn(dp(32), 600)
+                        lp.width = nw; lp.height = nw
+                        view.layoutParams = lp
+                        onResize(nw)
+                    } else {
+                        lp.leftMargin = (startL + dx).coerceIn(0, (screenWidth - lp.width).coerceAtLeast(0))
+                        lp.topMargin = (startT + dy).coerceIn(0, (screenHeight - lp.height).coerceAtLeast(0))
+                        view.layoutParams = lp
+                        onMove(lp.leftMargin + lp.width / 2f, lp.topMargin + lp.height / 2f)
+                    }
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    if (!moved && !resizing) onTap()
+                    true
+                }
+                else -> false
+            }
+        }
+    }
+
+    // --- Dialogs ---
+
+    private fun showMappedKeyDialog(pos: KeyPositionManager.KeyPosition, idx: Int) {
+        val ctx = dialogContext()
+        var chosenKey = pos.key
+        var chosenSize = (if (pos.size > 0) pos.size else dp(52)).coerceIn(dp(28), 300)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val btnKey = Button(ctx).apply {
+            text = "Key: ${EvdevKeyMapper.toShortLabel(chosenKey)}"
+            setOnClickListener {
+                showKeyCaptureDialog("Bind key") { k ->
+                    chosenKey = k
+                    text = "Key: ${EvdevKeyMapper.toShortLabel(k)}"
+                }
+            }
+        }
+        val modeGroup = RadioGroup(ctx).apply {
+            orientation = RadioGroup.HORIZONTAL
+            addView(RadioButton(ctx).apply { id = 100; text = "TAP" })
+            addView(RadioButton(ctx).apply { id = 101; text = "HOLD" })
+            addView(RadioButton(ctx).apply { id = 102; text = "SWIPE" })
+            check(100 + pos.actionType.coerceIn(0, 2))
+        }
+        val sizeLabel = TextView(ctx).apply {
+            text = getString(R.string.size_format, chosenSize)
+            setTextColor(Color.WHITE)
+            setPadding(0, dp(8), 0, dp(2))
+        }
+        val seekSize = SeekBar(ctx).apply {
+            max = (300 - dp(28)).coerceAtLeast(1)
+            progress = (chosenSize - dp(28)).coerceIn(0, max)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    chosenSize = dp(28) + p
+                    sizeLabel.text = getString(R.string.size_format, chosenSize)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+        layout.addView(btnKey)
+        layout.addView(modeGroup)
+        layout.addView(sizeLabel)
+        layout.addView(seekSize)
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle("Key: ${EvdevKeyMapper.toShortLabel(pos.key)}")
+            .setView(layout)
+            .setPositiveButton(R.string.save) { _, _ ->
+                pos.key = chosenKey
+                pos.size = chosenSize
+                pos.actionType = (modeGroup.checkedRadioButtonId - 100).coerceIn(0, 2)
+                if (pos.actionType == 2 && (pos.swipeEndX < 0f || pos.swipeEndY < 0f)) {
+                    val rx = AppPreferences.coordToRatioX(pos.x)
+                    val ry = AppPreferences.coordToRatioY(pos.y)
+                    pos.swipeEndX = AppPreferences.ratioToPercent((rx + 0.14f).coerceAtMost(0.95f))
+                    pos.swipeEndY = AppPreferences.ratioToPercent(ry)
+                }
+                rebuildEditorViews()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                if (idx in positions.indices) positions.removeAt(idx)
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showKeyCaptureDialog(title: String, onCaptured: (String) -> Unit) {
+        val ctx = dialogContext()
+        val svc = ShizukuServiceManager.service
+        runCatching { svc?.beginRawKeyCapture() }
+
+        val scroll = ScrollView(ctx)
+        val container = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+        }
+        val tv = TextView(ctx).apply {
+            text = getString(R.string.press_any_key)
+            setTextColor(Color.WHITE)
+            setPadding(0, 0, 0, dp(10))
+        }
+        container.addView(tv)
+
+        val grid = GridLayout(ctx).apply {
+            columnCount = 4
+            alignmentMode = GridLayout.ALIGN_BOUNDS
+        }
+        container.addView(grid)
+        scroll.addView(container)
+
+        var completed = false
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setView(scroll)
+            .setNegativeButton(R.string.cancel) { _, _ ->
+                completed = true
+                runCatching { svc?.cancelRawKeyCapture() }
+            }
+            .create()
+
+        fun finishWith(key: String) {
+            if (completed) return
+            completed = true
+            runCatching { svc?.cancelRawKeyCapture() }
+            dlg.dismiss()
+            onCaptured(key)
+        }
+
+        EvdevKeyMapper.EDITOR_PICKER_KEYS.forEach { (label, keyName) ->
+            grid.addView(Button(ctx).apply {
+                text = label
+                textSize = 11f
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                background = GradientDrawable().apply {
+                    setColor(0xFF2A312D.toInt())
+                    cornerRadius = dp(6).toFloat()
+                    setStroke(dp(1), 0xFF45504A.toInt())
+                }
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = dp(64)
+                    height = dp(36)
+                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                }
+                setPadding(0, 0, 0, 0)
+                setOnClickListener { finishWith(keyName) }
+            })
+        }
+
+        dlg.setOnKeyListener { _, keyCode, event ->
+            if (event.action == KeyEvent.ACTION_DOWN) {
+                val mapped = EvdevKeyMapper.androidKeyCodeToKeyName(keyCode)
+                if (mapped != null) {
+                    finishWith(mapped)
+                    return@setOnKeyListener true
+                }
+            }
+            false
+        }
+
+        val pollCapture = object : Runnable {
+            override fun run() {
+                if (completed || !dlg.isShowing) return
+                val captured = runCatching { svc?.takeCapturedRawKey() }.getOrNull()
+                if (!captured.isNullOrEmpty()) {
+                    finishWith(captured)
+                } else {
+                    mainHandler.postDelayed(this, 80L)
+                }
+            }
+        }
+        showManagedDialog(dlg)
+        mainHandler.postDelayed(pollCapture, 80L)
+    }
+
+    private fun showFpsConfigDialog(pos: KeyPositionManager.KeyPosition) {
+        val ctx = dialogContext()
+        val kp = AppPreferences.keyPositionsPrefs(this)
+        var triggerKey = kp.getString(KeyPositionManager.fpsTriggerKey(targetPackage, activeSlot), "KEY_RIGHT_MOUSE") ?: "KEY_RIGHT_MOUSE"
+        var chosenSize = (if (pos.size > 0) pos.size else dp(56)).coerceIn(dp(32), 240)
+        val scroll = ScrollView(ctx)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val btnTrigger = Button(ctx).apply {
+            text = "Trigger: ${EvdevKeyMapper.toShortLabel(triggerKey)}"
+            setOnClickListener {
+                showKeyCaptureDialog("FPS Trigger key") { k ->
+                    triggerKey = k
+                    text = "Trigger: ${EvdevKeyMapper.toShortLabel(k)}"
+                }
+            }
+        }
+        val sizeLabel = TextView(ctx).apply {
+            text = getString(R.string.size_format, chosenSize)
+            setTextColor(Color.WHITE)
+        }
+        val seekSize = SeekBar(ctx).apply {
+            max = (240 - dp(32)).coerceAtLeast(1)
+            progress = (chosenSize - dp(32)).coerceIn(0, max)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    chosenSize = dp(32) + p
+                    sizeLabel.text = getString(R.string.size_format, chosenSize)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+        val etX = EditText(ctx).apply {
+            hint = "Sens X"
+            setText(kp.getFloat(KeyPositionManager.fpsSensXKey(targetPackage, activeSlot), 1.0f).toString())
+        }
+        val etY = EditText(ctx).apply {
+            hint = "Sens Y"
+            setText(kp.getFloat(KeyPositionManager.fpsSensYKey(targetPackage, activeSlot), 1.0f).toString())
+        }
+        val cbInvX = CheckBox(ctx).apply {
+            text = "Invert X"
+            isChecked = kp.getBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_x", activeSlot), false)
+        }
+        val cbInvY = CheckBox(ctx).apply {
+            text = "Invert Y"
+            isChecked = kp.getBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_y", activeSlot), false)
+        }
+        val cbResOffX = CheckBox(ctx).apply {
+            text = "${getString(R.string.fix_x_sensivity)} OFF"
+            isChecked = kp.getBoolean(KeyPositionManager.fpsResistanceOffKey(targetPackage, activeSlot), false)
+        }
+        val etResX = EditText(ctx).apply {
+            hint = getString(R.string.fix_x_sensivity)
+            setText(kp.getFloat(KeyPositionManager.fpsResistanceKey(targetPackage, activeSlot), 0.5f).toString())
+        }
+        val cbResOffY = CheckBox(ctx).apply {
+            text = "${getString(R.string.fix_y_sensivity)} OFF"
+            isChecked = kp.getBoolean(KeyPositionManager.fpsResistanceOffYKey(targetPackage, activeSlot), true)
+        }
+        val etResY = EditText(ctx).apply {
+            hint = getString(R.string.fix_y_sensivity)
+            setText(kp.getFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), 50.0f).toString())
+        }
+        val pollGroup = RadioGroup(ctx).apply {
+            orientation = RadioGroup.VERTICAL
+            val curPoll = kp.getInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), 250)
+            AppPreferences.POLLING_RATE_VALUES.forEachIndexed { idx, _ ->
+                addView(RadioButton(ctx).apply {
+                    id = 300 + idx
+                    text = AppPreferences.POLLING_RATE_LABELS[idx]
+                })
+            }
+            val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
+            check(300 + selIdx)
+        }
+        val edgeGroup = RadioGroup(ctx).apply {
+            addView(RadioButton(ctx).apply { id = 200; setText(R.string.edge_off) })
+            addView(RadioButton(ctx).apply { id = 201; setText(R.string.edge_full_screen) })
+            addView(RadioButton(ctx).apply { id = 202; setText(R.string.edge_right_screen) })
+            check(200 + kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), 0).coerceIn(0, 2))
+        }
+
+        layout.addView(btnTrigger)
+        layout.addView(sizeLabel); layout.addView(seekSize)
+        layout.addView(TextView(ctx).apply { text = "Sensitivity X / Y"; setTextColor(Color.WHITE) })
+        layout.addView(etX); layout.addView(etY)
+        layout.addView(cbInvX); layout.addView(cbInvY)
+        layout.addView(TextView(ctx).apply { setText(R.string.resistance_description); setTextColor(Color.LTGRAY); textSize = 11f })
+        layout.addView(cbResOffX); layout.addView(etResX)
+        layout.addView(cbResOffY); layout.addView(etResY)
+        layout.addView(TextView(ctx).apply { setText(R.string.mouse_polling_rate); setTextColor(Color.WHITE) })
+        layout.addView(pollGroup)
+        layout.addView(TextView(ctx).apply { text = "Edge Reset"; setTextColor(Color.WHITE) })
+        layout.addView(edgeGroup)
+        scroll.addView(layout)
+
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.menu_fps_view)
+            .setView(scroll)
+            .setPositiveButton(R.string.save) { _, _ ->
+                pos.size = chosenSize
+                val pollIdx = (pollGroup.checkedRadioButtonId - 300).coerceIn(0, AppPreferences.POLLING_RATE_VALUES.lastIndex)
+                val pollHz = AppPreferences.POLLING_RATE_VALUES[pollIdx]
+                kp.edit()
+                    .putString(KeyPositionManager.fpsTriggerKey(targetPackage, activeSlot), triggerKey)
+                    .putFloat(KeyPositionManager.fpsSensXKey(targetPackage, activeSlot), etX.text.toString().toFloatOrNull() ?: 1.0f)
+                    .putFloat(KeyPositionManager.fpsSensYKey(targetPackage, activeSlot), etY.text.toString().toFloatOrNull() ?: 1.0f)
+                    .putBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_x", activeSlot), cbInvX.isChecked)
+                    .putBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_y", activeSlot), cbInvY.isChecked)
+                    .putBoolean(KeyPositionManager.fpsResistanceOffKey(targetPackage, activeSlot), cbResOffX.isChecked)
+                    .putFloat(KeyPositionManager.fpsResistanceKey(targetPackage, activeSlot), etResX.text.toString().toFloatOrNull() ?: 0.5f)
+                    .putBoolean(KeyPositionManager.fpsResistanceOffYKey(targetPackage, activeSlot), cbResOffY.isChecked)
+                    .putFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), etResY.text.toString().toFloatOrNull() ?: 50.0f)
+                    .putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz)
+                    .putInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), (edgeGroup.checkedRadioButtonId - 200).coerceIn(0, 2))
+                    .apply()
+                runCatching { ShizukuServiceManager.service?.setPollingRate(pollHz) }
+                pushProfileToEngine()
+                rebuildEditorViews()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                positions.remove(pos)
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showJoystickConfigDialog(pos: KeyPositionManager.KeyPosition) {
+        val ctx = dialogContext()
+        val kp = AppPreferences.keyPositionsPrefs(this)
+        var kUp = kp.getString(KeyPositionManager.joyKeyUp(targetPackage, activeSlot), "KEY_W") ?: "KEY_W"
+        var kDown = kp.getString(KeyPositionManager.joyKeyDown(targetPackage, activeSlot), "KEY_S") ?: "KEY_S"
+        var kLeft = kp.getString(KeyPositionManager.joyKeyLeft(targetPackage, activeSlot), "KEY_A") ?: "KEY_A"
+        var kRight = kp.getString(KeyPositionManager.joyKeyRight(targetPackage, activeSlot), "KEY_D") ?: "KEY_D"
+        var chosenSize = (if (pos.size > 0) pos.size else dp(130)).coerceIn(dp(60), 500)
+
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        fun addKeyBtn(dirRes: Int, initial: String, onSet: (String) -> Unit) {
+            layout.addView(Button(ctx).apply {
+                text = getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(initial))
+                setOnClickListener {
+                    showKeyCaptureDialog(getString(dirRes)) { k ->
+                        onSet(k)
+                        text = getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(k))
+                    }
+                }
+            })
+        }
+        addKeyBtn(R.string.wasd_dir_up, kUp) { kUp = it }
+        addKeyBtn(R.string.wasd_dir_down, kDown) { kDown = it }
+        addKeyBtn(R.string.wasd_dir_left, kLeft) { kLeft = it }
+        addKeyBtn(R.string.wasd_dir_right, kRight) { kRight = it }
+
+        val sizeLabel = TextView(ctx).apply {
+            text = getString(R.string.size_format, chosenSize)
+            setTextColor(Color.WHITE)
+        }
+        val seekSize = SeekBar(ctx).apply {
+            max = (500 - dp(60)).coerceAtLeast(1)
+            progress = (chosenSize - dp(60)).coerceIn(0, max)
+            setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                    chosenSize = dp(60) + p
+                    sizeLabel.text = getString(R.string.size_format, chosenSize)
+                }
+                override fun onStartTrackingTouch(sb: SeekBar?) = Unit
+                override fun onStopTrackingTouch(sb: SeekBar?) = Unit
+            })
+        }
+
+        val etDelay = EditText(ctx).apply {
+            hint = getString(R.string.joystick_smoothness)
+            setText(kp.getInt(KeyPositionManager.joyDelayKey(targetPackage, activeSlot), 10).toString())
+        }
+        val cbOpp = CheckBox(ctx).apply {
+            setText(R.string.joystick_opposite_cancel)
+            isChecked = kp.getBoolean(KeyPositionManager.joyOppositeCancellationKey(targetPackage, activeSlot), false)
+        }
+        layout.addView(sizeLabel); layout.addView(seekSize)
+        layout.addView(TextView(ctx).apply { setText(R.string.joystick_smoothness); setTextColor(Color.WHITE) })
+        layout.addView(etDelay); layout.addView(cbOpp)
+
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.menu_wasd)
+            .setView(layout)
+            .setPositiveButton(R.string.save) { _, _ ->
+                pos.size = chosenSize
+                kp.edit()
+                    .putString(KeyPositionManager.joyKeyUp(targetPackage, activeSlot), kUp)
+                    .putString(KeyPositionManager.joyKeyDown(targetPackage, activeSlot), kDown)
+                    .putString(KeyPositionManager.joyKeyLeft(targetPackage, activeSlot), kLeft)
+                    .putString(KeyPositionManager.joyKeyRight(targetPackage, activeSlot), kRight)
+                    .putInt(KeyPositionManager.joyDelayKey(targetPackage, activeSlot), (etDelay.text.toString().toIntOrNull() ?: 10).coerceIn(0, 100))
+                    .putBoolean(KeyPositionManager.joyOppositeCancellationKey(targetPackage, activeSlot), cbOpp.isChecked)
+                    .apply()
+                pushProfileToEngine()
+                rebuildEditorViews()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                positions.remove(pos)
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showAutoTapDialog(entry: KeyPositionManager.AutoTapEntry, idx: Int) {
+        val ctx = dialogContext()
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val etRate = EditText(ctx).apply { hint = "Rate (clicks/s)"; setText(entry.rate.toString()) }
+        val cbCursor = CheckBox(ctx).apply { setText(R.string.click_position_mode); isChecked = entry.clickAtCursor }
+        val btnKey = Button(ctx).apply {
+            text = "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}"
+            setOnClickListener {
+                showKeyCaptureDialog("Auto tap key") { k -> entry.key = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+            }
+        }
+        layout.addView(btnKey); layout.addView(etRate); layout.addView(cbCursor)
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.menu_auto_tap)
+            .setView(layout)
+            .setPositiveButton(R.string.save) { _, _ ->
+                entry.rate = (etRate.text.toString().toIntOrNull() ?: 10).coerceIn(1, 100)
+                entry.clickAtCursor = cbCursor.isChecked
+                rebuildEditorViews()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                if (idx in autoTaps.indices) autoTaps.removeAt(idx)
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showMacroEditorDialog(entry: KeyPositionManager.MacroEntry, idx: Int) {
+        val ctx = dialogContext()
+        val scroll = ScrollView(ctx)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val btnKey = Button(ctx).apply {
+            text = "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}"
+            setOnClickListener {
+                showKeyCaptureDialog("Macro key") { k -> entry.key = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+            }
+        }
+        val posText = TextView(ctx).apply {
+            text = getString(
+                R.string.macro_pos_format,
+                (AppPreferences.coordToRatioX(entry.x) * screenWidth).toInt(),
+                (AppPreferences.coordToRatioY(entry.y) * screenHeight).toInt()
+            )
+            setTextColor(Color.LTGRAY)
+            textSize = 11f
+        }
+        val etScript = EditText(ctx).apply {
+            setText(entry.text)
+            hint = getString(R.string.macro_hint)
+            minLines = 6
+            gravity = Gravity.TOP or Gravity.START
+        }
+        val sugScroll = HorizontalScrollView(ctx)
+        val sugRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
+        MacroEngine.SUGGESTION_COMMANDS.forEach { cmd ->
+            sugRow.addView(Button(ctx).apply {
+                text = cmd
+                textSize = 11f
+                isAllCaps = false
+                setOnClickListener {
+                    val cur = etScript.text.toString()
+                    etScript.setText(if (cur.isEmpty()) "$cmd " else "$cur\n$cmd ")
+                    etScript.setSelection(etScript.text.length)
+                }
+            })
+        }
+        sugScroll.addView(sugRow)
+        layout.addView(btnKey); layout.addView(posText); layout.addView(sugScroll); layout.addView(etScript)
+        scroll.addView(layout)
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.macro_editor)
+            .setView(scroll)
+            .setPositiveButton(R.string.save) { _, _ ->
+                entry.text = etScript.text.toString()
+                rebuildEditorViews()
+            }
+            .setNeutralButton(R.string.remove) { _, _ ->
+                if (idx in macros.indices) macros.removeAt(idx)
+                selectedWidgetTag = null
+                rebuildEditorViews()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showDelayEntryDialog(
+        title: String,
+        currentKey: String,
+        currentMs: Int,
+        onSave: (String, Int) -> Unit,
+        onDelete: () -> Unit
+    ) {
+        val ctx = dialogContext()
+        var chosenKey = currentKey
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val btnKey = Button(ctx).apply {
+            text = "Key: ${EvdevKeyMapper.toShortLabel(chosenKey)}"
+            setOnClickListener {
+                showKeyCaptureDialog("$title key") { k -> chosenKey = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+            }
+        }
+        val etMs = EditText(ctx).apply { hint = "Delay (ms)"; setText(currentMs.toString()) }
+        layout.addView(btnKey); layout.addView(etMs)
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(title)
+            .setView(layout)
+            .setPositiveButton(R.string.save) { _, _ ->
+                onSave(chosenKey, (etMs.text.toString().toIntOrNull() ?: currentMs).coerceIn(0, 5000))
+            }
+            .setNeutralButton(R.string.remove) { _, _ -> onDelete() }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showEngineSettingsDialog() {
+        val ctx = dialogContext()
+        val kp = AppPreferences.keyPositionsPrefs(this)
+        val scroll = ScrollView(ctx)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val swRandom = Switch(ctx).apply {
+            setText(R.string.random_mode)
+            isChecked = AppPreferences.getRandomMode(this@FloatingOverlayService, targetPackage)
+        }
+        val seekJoyRand = SeekBar(ctx).apply {
+            max = 50
+            progress = AppPreferences.getRandomJoystickLevel(this@FloatingOverlayService, targetPackage)
+        }
+        val swShift = Switch(ctx).apply {
+            setText(R.string.shift_wasd_mode)
+            isChecked = AppPreferences.getShiftWasdMode(this@FloatingOverlayService, targetPackage)
+        }
+        val swFps = Switch(ctx).apply {
+            setText(R.string.show_fps)
+            isChecked = AppPreferences.getShowFps(this@FloatingOverlayService, targetPackage)
+        }
+        val swPtr = Switch(ctx).apply {
+            setText(R.string.pointer_location)
+            isChecked = AppPreferences.getPointerLocation(this@FloatingOverlayService, targetPackage)
+        }
+        val swArea = Switch(ctx).apply {
+            setText(R.string.cursor_area_limit)
+            isChecked = AppPreferences.getCursorAreaLimit(this@FloatingOverlayService, targetPackage)
+        }
+        val seekOpacity = SeekBar(ctx).apply {
+            max = 100
+            progress = AppPreferences.getOverlayOpacity(this@FloatingOverlayService, targetPackage)
+        }
+        val seekSize = SeekBar(ctx).apply {
+            max = 90
+            progress = (AppPreferences.getOverlaySize(this@FloatingOverlayService, targetPackage) - 10).coerceIn(0, 90)
+        }
+        val seekSens = SeekBar(ctx).apply {
+            max = 99
+            progress = AppPreferences.getCursorSensitivity(this@FloatingOverlayService, targetPackage) - 1
+        }
+        val pollGroup = RadioGroup(ctx).apply {
+            val curPoll = kp.getInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), 250)
+            AppPreferences.POLLING_RATE_VALUES.forEachIndexed { idx, _ ->
+                addView(RadioButton(ctx).apply {
+                    id = 300 + idx
+                    text = AppPreferences.POLLING_RATE_LABELS[idx]
+                })
+            }
+            val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
+            check(300 + selIdx)
+        }
+
+        layout.addView(swRandom)
+        layout.addView(TextView(ctx).apply { setText(R.string.joystick_random_level); setTextColor(Color.WHITE) })
+        layout.addView(seekJoyRand)
+        layout.addView(swShift); layout.addView(swFps); layout.addView(swPtr); layout.addView(swArea)
+        layout.addView(TextView(ctx).apply { setText(R.string.overlay_opacity); setTextColor(Color.WHITE) })
+        layout.addView(seekOpacity)
+        layout.addView(TextView(ctx).apply { setText(R.string.overlay_size); setTextColor(Color.WHITE) })
+        layout.addView(seekSize)
+        layout.addView(TextView(ctx).apply { setText(R.string.mouse_sensitivity); setTextColor(Color.WHITE) })
+        layout.addView(seekSens)
+        layout.addView(TextView(ctx).apply { setText(R.string.mouse_polling_rate); setTextColor(Color.WHITE) })
+        layout.addView(pollGroup)
+        scroll.addView(layout)
+
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.btn_setting)
+            .setView(scroll)
+            .setPositiveButton(R.string.save) { _, _ ->
+                val pollIdx = (pollGroup.checkedRadioButtonId - 300).coerceIn(0, AppPreferences.POLLING_RATE_VALUES.lastIndex)
+                val pollHz = AppPreferences.POLLING_RATE_VALUES[pollIdx]
+                AppPreferences.setRandomMode(this, targetPackage, swRandom.isChecked)
+                AppPreferences.setRandomJoystickLevel(this, targetPackage, seekJoyRand.progress)
+                AppPreferences.setShiftWasdMode(this, targetPackage, swShift.isChecked)
+                AppPreferences.setShowFps(this, targetPackage, swFps.isChecked)
+                AppPreferences.setPointerLocation(this, targetPackage, swPtr.isChecked)
+                AppPreferences.setCursorAreaLimit(this, targetPackage, swArea.isChecked)
+                AppPreferences.setOverlayOpacity(this, targetPackage, seekOpacity.progress)
+                AppPreferences.setOverlaySize(this, targetPackage, 10 + seekSize.progress)
+                AppPreferences.setCursorSensitivity(this, targetPackage, 1 + seekSens.progress)
+                kp.edit().putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz).apply()
+
+                runCatching {
+                    val svc = ShizukuServiceManager.service
+                    svc?.setRandomClickSettings(swRandom.isChecked, 12)
+                    svc?.setRandomJoystickSettings(seekJoyRand.progress > 0, seekJoyRand.progress)
+                    svc?.setShiftWasdMode(swShift.isChecked)
+                    svc?.setCursorAreaMode(if (swArea.isChecked) 1 else 0)
+                    svc?.setMouseSensitivity(1 + seekSens.progress)
+                    svc?.setPollingRate(pollHz)
+                }
+                setupFpsOverlay()
+                setupPointerLocationOverlay()
+                updateHintsOverlay()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    private fun showCrosshairDialog() {
+        val ctx = dialogContext()
+        val cur = AppPreferences.loadCrosshair(this, targetPackage)
+        var chosenColor = cur.color
+        val scroll = ScrollView(ctx)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val cbDot = CheckBox(ctx).apply { setText(R.string.crosshair_dot); isChecked = cur.dotEnabled }
+        val cbLine = CheckBox(ctx).apply { setText(R.string.crosshair_line); isChecked = cur.lineEnabled }
+        val cbOut = CheckBox(ctx).apply { setText(R.string.crosshair_outline); isChecked = cur.outlineEnabled }
+        val cbCustom = CheckBox(ctx).apply { setText(R.string.crosshair_custom_position); isChecked = cur.customPosition }
+        val seekThick = SeekBar(ctx).apply { max = 29; progress = (cur.thickness - 1).coerceIn(0, 29) }
+        val seekSize = SeekBar(ctx).apply { max = 99; progress = (cur.lineSize - 1).coerceIn(0, 99) }
+        val seekOff = SeekBar(ctx).apply { max = 100; progress = cur.lineOffset.coerceIn(0, 100) }
+        val seekOuter = SeekBar(ctx).apply { max = 199; progress = (cur.outerSize - 1).coerceIn(0, 199) }
+        val etPosX = EditText(ctx).apply { hint = "Pos X (0.0 - 1.0)"; setText(cur.posX.toString()) }
+        val etPosY = EditText(ctx).apply { hint = "Pos Y (0.0 - 1.0)"; setText(cur.posY.toString()) }
+
+        val palette = intArrayOf(Color.WHITE, Color.GREEN, Color.RED, Color.CYAN, Color.YELLOW, Color.MAGENTA)
+        val colorRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            setPadding(0, dp(6), 0, dp(6))
+        }
+        palette.forEach { c ->
+            colorRow.addView(View(ctx).apply {
+                background = GradientDrawable().apply {
+                    shape = GradientDrawable.OVAL
+                    setColor(c)
+                    setStroke(dp(2), if (c == chosenColor) 0xFF1565C0.toInt() else Color.DKGRAY)
+                }
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginEnd = dp(8) }
+                setOnClickListener { chosenColor = c }
+            })
+        }
+
+        layout.addView(cbDot); layout.addView(cbLine); layout.addView(cbOut)
+        layout.addView(colorRow)
+        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_thickness); setTextColor(Color.WHITE) })
+        layout.addView(seekThick)
+        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_line_size); setTextColor(Color.WHITE) })
+        layout.addView(seekSize)
+        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_line_offset); setTextColor(Color.WHITE) })
+        layout.addView(seekOff)
+        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_outline_size); setTextColor(Color.WHITE) })
+        layout.addView(seekOuter)
+        layout.addView(cbCustom)
+        layout.addView(etPosX); layout.addView(etPosY)
+        scroll.addView(layout)
+
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.btn_crosshair)
+            .setView(scroll)
+            .setPositiveButton(R.string.save) { _, _ ->
+                AppPreferences.saveCrosshair(
+                    this, targetPackage,
+                    cur.copy(
+                        dotEnabled = cbDot.isChecked,
+                        lineEnabled = cbLine.isChecked,
+                        outlineEnabled = cbOut.isChecked,
+                        color = chosenColor,
+                        thickness = 1 + seekThick.progress,
+                        lineSize = 1 + seekSize.progress,
+                        lineOffset = seekOff.progress,
+                        outerSize = 1 + seekOuter.progress,
+                        customPosition = cbCustom.isChecked,
+                        posX = (etPosX.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f),
+                        posY = (etPosY.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f)
+                    )
+                )
+                setupCrosshairOverlay()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
+
+    // --- Auxiliary Overlays ---
+
+    private fun setupCursorOverlay() {
+        removeViewSafe(cursorView)
+        if (!inGame) {
+            cursorView = null
+            cursorParams = null
+            return
+        }
+        val sz = AppPreferences.getCursorSizePx(this)
+        val customPath = AppPreferences.getSelectedCursorPath(this)
+        val skinIdx = AppPreferences.getSelectedCursorSkin(this)
+        val iv = ImageView(this).apply {
+            visibility = View.GONE
+            val customBmp = customPath?.takeIf { File(it).exists() }?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
+            if (customBmp != null) {
+                setImageBitmap(customBmp)
+            } else if (skinIdx == 0) {
+                setImageResource(R.drawable.mouse_cursor)
+            } else {
+                setImageBitmap(renderBuiltInCursor(skinIdx, sz))
+            }
+        }
+        val params = baseOverlayParams(sz, sz, notFocusable = true, notTouchable = true).apply {
+            gravity = Gravity.TOP or Gravity.START
+            title = "VDM-Cursor"
+        }
+        cursorView = iv
+        cursorParams = params
+        addViewSafe(iv, params)
+    }
+
+    private fun renderBuiltInCursor(skinIdx: Int, sizePx: Int): Bitmap {
+        val sz = sizePx.coerceAtLeast(24)
+        val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
+        val c = Canvas(bmp)
+        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
+        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1565C0.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f }
+        val mid = sz / 2f
+        when (skinIdx) {
+            1 -> {
+                c.drawLine(mid, 2f, mid, sz - 2f, stroke)
+                c.drawLine(2f, mid, sz - 2f, mid, stroke)
+                c.drawCircle(mid, mid, sz * 0.14f, fill)
+            }
+            2 -> {
+                val p = Path().apply {
+                    moveTo(mid, 2f); lineTo(sz - 2f, mid); lineTo(mid, sz - 2f); lineTo(2f, mid); close()
+                }
+                c.drawPath(p, fill); c.drawPath(p, stroke)
+            }
+            else -> {
+                val p = Path().apply {
+                    moveTo(2f, 2f); lineTo(sz * 0.85f, sz * 0.45f); lineTo(sz * 0.45f, sz * 0.55f); lineTo(sz * 0.35f, sz * 0.9f); close()
+                }
+                fill.color = 0xFF00E5FF.toInt()
+                c.drawPath(p, fill); c.drawPath(p, stroke)
+            }
+        }
+        return bmp
+    }
+
+    private fun updateCursorPosition(x: Int, y: Int, visible: Boolean) {
+        val iv = cursorView ?: return
+        val params = cursorParams ?: return
+        iv.visibility = if (visible) View.VISIBLE else View.GONE
+        if (visible && (params.x != x || params.y != y)) {
+            params.x = x
+            params.y = y
+            runCatching { windowManager.updateViewLayout(iv, params) }
+        }
+    }
+
+    private fun setupCrosshairOverlay() {
+        removeViewSafe(crosshairView)
+        if (!inGame) {
+            crosshairView = null
+            return
+        }
+        val cfg = AppPreferences.loadCrosshair(this, targetPackage)
+        if (!cfg.isAnyEnabled) {
+            crosshairView = null
+            return
+        }
+        val paint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val density = resources.displayMetrics.density
+        val v = object : View(this) {
+            override fun onDraw(canvas: Canvas) {
+                val cx = if (cfg.customPosition) width * cfg.posX else width / 2f
+                val cy = if (cfg.customPosition) height * cfg.posY else height / 2f
+                OverlayKeyView.drawCrosshair(canvas, cx, cy, cfg, density, paint)
+            }
+        }
+        crosshairView = v
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply { title = "VDM-Crosshair" }
+        addViewSafe(v, params)
+    }
+
+    private fun setupPointerLocationOverlay() {
+        removeViewSafe(pointerLocationView)
+        pointerLocationEnabled = AppPreferences.getPointerLocation(this, targetPackage)
+        if (!inGame || !pointerLocationEnabled) {
+            pointerLocationView = null
+            return
+        }
+        val v = PointerLocationOverlayView(this)
+        pointerLocationView = v
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply { title = "VDM-Pointer" }
+        addViewSafe(v, params)
+    }
+
+    private fun setupFpsOverlay() {
+        removeViewSafe(fpsBadge)
+        fpsMonitoring = AppPreferences.getShowFps(this, targetPackage)
+        mainHandler.removeCallbacks(fpsRunnable)
+        if (!inGame || !fpsMonitoring) {
+            fpsBadge = null
+            return
+        }
+        val tv = TextView(this).apply {
+            text = "0 FPS"
+            textSize = 12f
+            setTextColor(Color.WHITE)
+            setPadding(dp(8), dp(4), dp(8), dp(4))
+            background = GradientDrawable().apply {
+                setColor(0xAA000000.toInt())
+                cornerRadius = dp(6).toFloat()
+            }
+        }
+        fpsBadge = tv
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply {
+            gravity = Gravity.TOP or Gravity.END
+            x = dp(12)
+            y = dp(12)
+            title = "VDM-FPS"
+        }
+        addViewSafe(tv, params)
+        mainHandler.post(fpsRunnable)
+    }
+
+    private fun showOverlayToast(message: String) {
+        if (!inGame) return
+        removeViewSafe(toastView)
+        val tv = TextView(this).apply {
+            text = message
+            textSize = 14f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            includeFontPadding = false
+            setPadding(dp(20), dp(12), dp(20), dp(12))
+            background = GradientDrawable().apply {
+                setColor(0xE6323232.toInt())
+                cornerRadius = dp(24).toFloat()
+            }
+        }
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            WindowManager.LayoutParams.WRAP_CONTENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply {
+            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            y = dp(120)
+            title = "VDM-Toast"
+        }
+        toastView = tv
+        addViewSafe(tv, params)
+        mainHandler.postDelayed({
+            if (toastView === tv) {
+                removeViewSafe(tv)
+                toastView = null
+            }
+        }, 2000L)
+    }
+
+    private fun applyOverlayVisibility() {
+        val vis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
+        if (!editMode) bubbleView?.visibility = vis
+        crosshairView?.visibility = vis
+        pointerLocationView?.visibility = vis
+        fpsBadge?.visibility = vis
+        if (!inGame || overlayHidden) cursorView?.visibility = View.GONE
+        updateHintsOverlay()
+    }
+
+    private fun baseOverlayParams(
+        width: Int,
+        height: Int,
+        notFocusable: Boolean,
+        notTouchable: Boolean = false
+    ): WindowManager.LayoutParams {
+        var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
+        if (notFocusable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
+        if (notTouchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        return WindowManager.LayoutParams(
+            width,
+            height,
+            WindowManager.LayoutParams.TYPE_APPLICATION_OVERLAY,
+            flags,
+            PixelFormat.TRANSLUCENT
+        ).apply {
+            if (Build.VERSION.SDK_INT >= 30) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_ALWAYS
+            } else if (Build.VERSION.SDK_INT >= 28) {
+                layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
+            }
+            if (notTouchable && Build.VERSION.SDK_INT >= 31) {
+                alpha = 0.8f
+            }
+        }
+    }
+
+    private fun addViewSafe(view: View, params: WindowManager.LayoutParams) {
+        runCatching { windowManager.addView(view, params) }.onFailure {
+            Log.e(TAG, "addView failed: ${it.message}")
+            Toast.makeText(this, R.string.overlay_blocked, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private fun removeViewSafe(view: View?) {
+        if (view != null) runCatching { windowManager.removeView(view) }
+    }
+
+    private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private class SwipeLineOverlayView(
+        context: Context,
+        private val positions: List<KeyPositionManager.KeyPosition>,
+        private val w: Int,
+        private val h: Int
+    ) : View(context) {
+        private val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0xFF00BCD4.toInt()
+            strokeWidth = 3f * resources.displayMetrics.density
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            positions.forEach { p ->
+                if (p.actionType == 2 && p.swipeEndX >= 0f && p.swipeEndY >= 0f) {
+                    val sx = AppPreferences.coordToRatioX(p.x) * w
+                    val sy = AppPreferences.coordToRatioY(p.y) * h
+                    val ex = AppPreferences.coordToRatioX(p.swipeEndX) * w
+                    val ey = AppPreferences.coordToRatioY(p.swipeEndY) * h
+                    canvas.drawLine(sx, sy, ex, ey, paint)
+                }
+            }
+        }
+    }
+
+    private class PointerLocationOverlayView(context: Context) : View(context) {
+        private var px = 0f
+        private var py = 0f
+        private var fpsActive = false
+        private val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = 0x9900E5FF.toInt()
+            strokeWidth = 1.5f * resources.displayMetrics.density
+        }
+        private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = Color.WHITE
+            textSize = 11f * resources.displayMetrics.density
+            setShadowLayer(3f, 0f, 0f, Color.BLACK)
+        }
+
+        fun updatePointer(x: Float, y: Float, fpsMode: Boolean) {
+            px = x; py = y; fpsActive = fpsMode
+            invalidate()
+        }
+
+        override fun onDraw(canvas: Canvas) {
+            canvas.drawLine(px, 0f, px, height.toFloat(), linePaint)
+            canvas.drawLine(0f, py, width.toFloat(), py, linePaint)
+            val mode = if (fpsActive) "FPS" else "CURSOR"
+            canvas.drawText("X:${px.toInt()} Y:${py.toInt()} [$mode]", 16f, 40f * resources.displayMetrics.density, textPaint)
+        }
+    }
+}

@@ -1,0 +1,22 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14.0dp" android:paddingEnd="14.0dp"
+  xmlns:android="http://schemas.android.com/apk/res/android">
+    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
+        <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/game_color_settings" />
+        <androidx.appcompat.widget.SwitchCompat android:id="@id/switchColorEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4.0dp" />
+    </LinearLayout>
+    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/tvColorSaturationTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp" android:text="@string/color_saturation" />
+    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@id/tvColorSaturationValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <SeekBar android:id="@id/seekColorSaturation" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200" />
+    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/tvColorHueTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/color_hue" />
+    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@id/tvColorHueValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <SeekBar android:id="@id/seekColorHue" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360" />
+    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@id/tvColorContrastTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/color_contrast" />
+    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@id/tvColorContrastValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
+    <SeekBar android:id="@id/seekColorContrast" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
+    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="10.0dp" />
+    <LinearLayout android:orientation="horizontal" android:id="@id/colorActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
+        <androidx.appcompat.widget.AppCompatButton android:id="@id/btnCancel" android:layout_width="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@id/btnSave" android:layout_width="wrap_content" android:text="@string/save" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
+    </LinearLayout>
+</LinearLayout>
