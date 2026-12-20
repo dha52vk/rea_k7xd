@@ -901,7 +901,10 @@ class FloatingOverlayService : Service() {
 
         addGridBtn(getString(R.string.btn_setting), 0, 0) { toggleMenu(); showEngineSettingsDialog() }
         addGridBtn(getString(R.string.btn_crosshair), 0, 1) { toggleMenu(); showCrosshairDialog() }
-        addGridBtn(getString(R.string.menu_switch_mapping), 1, 0) { toggleMenu(); switchSlot(nextSlot()) }
+        addGridBtn(getString(R.string.menu_switch_mapping), 1, 0) {
+            toggleMenu()
+            showMappingListDialog()
+        }
         addGridBtn(
             if (hintsVisible) "Hints: On" else "Hints: Off",
             1, 1,
@@ -1463,6 +1466,77 @@ class FloatingOverlayService : Service() {
     }
 
     // --- Dialogs ---
+
+    private fun showMappingListDialog() {
+        val ctx = dialogContext()
+        val scroll = ScrollView(ctx)
+        val layout = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val count = AppPreferences.getSlotCount(this, targetPackage)
+        for (slot in 1..count) {
+            val slotName = AppPreferences.getSlotName(this, targetPackage, slot)
+            val isActive = (slot == activeSlot)
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { bottomMargin = dp(8) }
+            }
+            val selectBtn = makePillButton(
+                ctx,
+                if (isActive) "$slot. $slotName ✓" else "$slot. $slotName",
+                if (isActive) ACCENT_PRIMARY else BG_ELEVATED,
+                heightDp = 44
+            ) {
+                dismissActiveDialog()
+                switchSlot(slot)
+            }.apply {
+                gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
+            }
+            row.addView(selectBtn)
+            if (count > 1) {
+                val deleteBtn = makePillButton(
+                    ctx,
+                    "✕",
+                    ACCENT_DANGER,
+                    heightDp = 44
+                ) {
+                    AppPreferences.deleteSlot(this@FloatingOverlayService, targetPackage, slot)
+                    activeSlot = AppPreferences.getActiveSlot(this@FloatingOverlayService, targetPackage)
+                    loadSlotData()
+                    pushProfileToEngine()
+                    if (editMode) {
+                        selectedWidgetTag = null
+                        rebuildEditorViews()
+                    } else {
+                        updateHintsOverlay()
+                    }
+                    showOverlayToast("Deleted: $slotName")
+                    showMappingListDialog()
+                }.apply {
+                    contentDescription = getString(R.string.remove)
+                    setPadding(0, 0, 0, 0)
+                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                        leftMargin = dp(8)
+                    }
+                }
+                row.addView(deleteBtn)
+            }
+            layout.addView(row)
+        }
+        scroll.addView(layout)
+        val dlg = AlertDialog.Builder(ctx)
+            .setTitle(R.string.menu_switch_mapping)
+            .setView(scroll)
+            .setNegativeButton(R.string.cancel, null)
+            .create()
+        showManagedDialog(dlg)
+    }
 
     private fun showMappedKeyDialog(pos: KeyPositionManager.KeyPosition, idx: Int) {
         val ctx = dialogContext()
