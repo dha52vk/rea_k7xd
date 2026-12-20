@@ -151,6 +151,16 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         val restoredFpsAfter: Boolean
     )
 
+    private val regrabRunnable = Runnable {
+        if (!active) return@Runnable
+        releaseAllHeldInputs()
+        grabber.stop()
+        val grabbed = grabber.start()
+        grabber.setPollingRate(profile.fpsCamera.mousePollingRate)
+        grabber.setTypingMode(typingMode)
+        logDiag("hotReload regrabbed=$grabbed typingMode=$typingMode")
+    }
+
     private val imeCheckRunnable = object : Runnable {
         override fun run() {
             if (!active) return
@@ -203,9 +213,22 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         if (!profileJson.isNullOrBlank()) {
             runCatching { profile = KeyMapProfile.fromJsonString(profileJson) }
         }
+        mouseSensScale = profile.virtualMouse.sensitivity.coerceIn(0.1f, 10f)
+        if (active) {
+            mouseX = mouseX.coerceIn(0f, screenWidth.toFloat())
+            mouseY = mouseY.coerceIn(0f, screenHeight.toFloat())
+            handler.removeCallbacks(regrabRunnable)
+            releaseAllHeldInputs()
+            grabber.stop()
+            val grabbed = grabber.start()
+            grabber.setPollingRate(profile.fpsCamera.mousePollingRate)
+            grabber.setTypingMode(typingMode)
+            active = grabbed >= 0
+            logDiag("startService(reload) w=$screenWidth h=$screenHeight grabbed=$grabbed active=$active")
+            return active
+        }
         mouseX = (profile.virtualMouse.startX.takeIf { it > 0 } ?: (screenWidth / 2)).toFloat()
         mouseY = (profile.virtualMouse.startY.takeIf { it > 0 } ?: (screenHeight / 2)).toFloat()
-        mouseSensScale = profile.virtualMouse.sensitivity.coerceIn(0.1f, 10f)
         grabber.setPollingRate(profile.fpsCamera.mousePollingRate)
 
         val grabbed = grabber.start()
@@ -218,6 +241,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun stopService() {
         active = false
+        handler.removeCallbacks(regrabRunnable)
         handler.removeCallbacks(imeCheckRunnable)
         macroEngine.stopAll()
         autoTapFlags.values.forEach { it.set(false) }
@@ -671,6 +695,10 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun onDeviceStateEvent(active: Boolean) {
         logDiag("onDeviceStateEvent active=$active")
+        if (!active && this.active) {
+            handler.removeCallbacks(regrabRunnable)
+            handler.postDelayed(regrabRunnable, 350L)
+        }
     }
 
     override fun onKeepAlive() {

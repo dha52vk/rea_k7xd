@@ -21,6 +21,8 @@ import android.graphics.Path
 import android.graphics.PixelFormat
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
+import android.hardware.input.InputManager
+import android.view.InputDevice
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -76,6 +78,8 @@ class FloatingOverlayService : Service() {
 
     private lateinit var windowManager: WindowManager
     private lateinit var displayManager: DisplayManager
+    private lateinit var inputManager: InputManager
+    private val knownPeripherals = mutableMapOf<Int, String>()
     private val mainHandler = Handler(Looper.getMainLooper())
     private val bgExecutor = Executors.newSingleThreadExecutor()
     private val fpsExecutor = Executors.newSingleThreadExecutor()
@@ -151,6 +155,52 @@ class FloatingOverlayService : Service() {
     private val macros = mutableListOf<KeyPositionManager.MacroEntry>()
     private val radials = mutableListOf<KeyPositionManager.RadialEntry>()
     private val releaseTaps = mutableListOf<KeyPositionManager.ReleaseTapEntry>()
+
+    private val hotReloadRunnable = Runnable {
+        if (!inGame) return@Runnable
+        bgExecutor.execute {
+            if (inGame) startEngine()
+        }
+    }
+
+    private fun isMouseOrKeyboard(dev: InputDevice): Boolean {
+        val src = dev.sources
+        val isMouse = (src and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
+        val isKbd = (src and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD && !dev.isVirtual
+        return (isMouse || isKbd) && !dev.name.contains("gpio", ignoreCase = true)
+    }
+
+    private fun scheduleHotReload() {
+        if (!inGame) return
+        mainHandler.removeCallbacks(hotReloadRunnable)
+        mainHandler.postDelayed(hotReloadRunnable, 400L)
+    }
+
+    private val inputDeviceListener = object : InputManager.InputDeviceListener {
+        override fun onInputDeviceAdded(deviceId: Int) {
+            val dev = inputManager.getInputDevice(deviceId) ?: return
+            if (!isMouseOrKeyboard(dev)) return
+            knownPeripherals[deviceId] = dev.name
+            if (inGame) {
+                showOverlayToast(getString(R.string.input_device_toast_added, dev.name))
+                scheduleHotReload()
+            }
+        }
+
+        override fun onInputDeviceRemoved(deviceId: Int) {
+            val removedName = knownPeripherals.remove(deviceId) ?: return
+            if (inGame) {
+                showOverlayToast("Disconnected: $removedName")
+                scheduleHotReload()
+            }
+        }
+
+        override fun onInputDeviceChanged(deviceId: Int) {
+            if (inGame && knownPeripherals.containsKey(deviceId)) {
+                scheduleHotReload()
+            }
+        }
+    }
 
     private val displayListener = object : DisplayManager.DisplayListener {
         override fun onDisplayAdded(displayId: Int) = Unit
@@ -266,9 +316,15 @@ class FloatingOverlayService : Service() {
         super.onCreate()
         windowManager = getSystemService(Context.WINDOW_SERVICE) as WindowManager
         displayManager = getSystemService(Context.DISPLAY_SERVICE) as DisplayManager
+        inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
         updateDisplayMetrics()
         startForegroundNotification()
         displayManager.registerDisplayListener(displayListener, mainHandler)
+        inputManager.inputDeviceIds.forEach { id ->
+            val dev = inputManager.getInputDevice(id) ?: return@forEach
+            if (isMouseOrKeyboard(dev)) knownPeripherals[id] = dev.name
+        }
+        inputManager.registerInputDeviceListener(inputDeviceListener, mainHandler)
         val filter = IntentFilter().apply {
             addAction(Intent.ACTION_SCREEN_OFF)
             addAction(Intent.ACTION_SCREEN_ON)
@@ -323,6 +379,7 @@ class FloatingOverlayService : Service() {
     override fun onDestroy() {
         ShizukuServiceManager.removeConnectionListener(shizukuConnListener)
         runCatching { displayManager.unregisterDisplayListener(displayListener) }
+        runCatching { inputManager.unregisterInputDeviceListener(inputDeviceListener) }
         runCatching { unregisterReceiver(screenReceiver) }
         stopCursorChoreographer()
         mainHandler.removeCallbacksAndMessages(null)

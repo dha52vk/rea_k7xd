@@ -142,6 +142,17 @@ static void* reader_thread_func(void* /*arg*/) {
     };
 
     struct input_event events[64];
+    bool notifiedDisconnect = false;
+
+    auto markDisconnected = [&](int idx) {
+        fds[idx].fd = -1;
+        fds[idx].revents = 0;
+        LOGW("Input device disconnected: %s", g_devices[idx].path);
+        if (!notifiedDisconnect) {
+            notifiedDisconnect = true;
+            emitEvent(3, 0, 0, 0);
+        }
+    };
 
     while (!g_stop_requested) {
         int pollRet = poll(fds, static_cast<nfds_t>(total), 1);
@@ -150,10 +161,20 @@ static void* reader_thread_func(void* /*arg*/) {
         if (pollRet > 0) {
             // Mice (0 .. mice - 1)
             for (int i = 0; i < mice; ++i) {
+                if (fds[i].fd < 0) continue;
+                if ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                    markDisconnected(i);
+                    continue;
+                }
                 if ((fds[i].revents & POLLIN) == 0) continue;
+                bool disconnected = false;
                 while (!g_stop_requested) {
                     ssize_t bytesRead = read(fds[i].fd, events, sizeof(events));
-                    if (bytesRead <= 0) break;
+                    if (bytesRead < 0) {
+                        if (errno == ENODEV) disconnected = true;
+                        break;
+                    }
+                    if (bytesRead == 0) break;
                     int count = static_cast<int>(bytesRead / static_cast<ssize_t>(sizeof(struct input_event)));
                     for (int e = 0; e < count; ++e) {
                         const struct input_event& ev = events[e];
@@ -183,15 +204,29 @@ static void* reader_thread_func(void* /*arg*/) {
                         }
                     }
                 }
-                fds[i].revents = 0;
+                if (disconnected) {
+                    markDisconnected(i);
+                } else {
+                    fds[i].revents = 0;
+                }
             }
 
             // Keyboards (mice .. total - 1)
             for (int i = mice; i < total; ++i) {
+                if (fds[i].fd < 0) continue;
+                if ((fds[i].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                    markDisconnected(i);
+                    continue;
+                }
                 if ((fds[i].revents & POLLIN) == 0) continue;
+                bool disconnected = false;
                 while (!g_stop_requested) {
                     ssize_t bytesRead = read(fds[i].fd, events, sizeof(events));
-                    if (bytesRead <= 0) break;
+                    if (bytesRead < 0) {
+                        if (errno == ENODEV) disconnected = true;
+                        break;
+                    }
+                    if (bytesRead == 0) break;
                     int count = static_cast<int>(bytesRead / static_cast<ssize_t>(sizeof(struct input_event)));
                     for (int e = 0; e < count; ++e) {
                         const struct input_event& ev = events[e];
@@ -200,7 +235,11 @@ static void* reader_thread_func(void* /*arg*/) {
                         }
                     }
                 }
-                fds[i].revents = 0;
+                if (disconnected) {
+                    markDisconnected(i);
+                } else {
+                    fds[i].revents = 0;
+                }
             }
         }
 
