@@ -77,6 +77,7 @@ class FloatingOverlayService : Service() {
         private const val NOTIF_ID = 101
         private const val TAG = "FloatingOverlayService"
         private const val FG_POLL_INTERVAL_MS = 650L
+        private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
         // Compact overlay design tokens
         private const val BG_SURFACE = 0xF0121614.toInt()
@@ -129,6 +130,8 @@ class FloatingOverlayService : Service() {
     private var editMode = false
     private var hintsVisible = true
     private var overlayHidden = false
+    private var bubbleTucked = false
+    private val bubbleAutoTuckRunnable = Runnable { tuckFloatingBubble() }
     private var fpsMonitoring = false
     private var selectedWidgetTag: String? = null
     private var topWindowSeq = 0L
@@ -489,7 +492,10 @@ class FloatingOverlayService : Service() {
             val ry = AppPreferences.getBubblePosYRatio(this, targetPackage)
             bp.x = if (rx >= 0f) (rx * maxX).toInt().coerceIn(0, maxX) else bp.x.coerceIn(0, maxX)
             bp.y = if (ry >= 0f) (ry * maxY).toInt().coerceIn(0, maxY) else bp.y.coerceIn(0, maxY)
+            bubbleTucked = false
+            bv.alpha = 1f
             runCatching { windowManager.updateViewLayout(bv, bp) }
+            scheduleBubbleAutoTuck()
         }
         runCatching { ShizukuServiceManager.service?.updateScreenSize(screenWidth, screenHeight) }
         pushProfileToEngine()
@@ -572,6 +578,8 @@ class FloatingOverlayService : Service() {
         cursorWindowSeq = -1L
         cursorElevateScheduled = false
         mainHandler.removeCallbacks(elevateCursorRunnable)
+        mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
+        bubbleTucked = false
     }
 
     private fun dismissKeyCaptureDialog() {
@@ -736,6 +744,7 @@ class FloatingOverlayService : Service() {
         bubble.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
+                    untuckFloatingBubble(reschedule = false)
                     initX = params.x; initY = params.y
                     downX = ev.rawX; downY = ev.rawY
                     moved = false
@@ -758,6 +767,7 @@ class FloatingOverlayService : Service() {
                         val curMaxY = (screenHeight - size).coerceAtLeast(1)
                         AppPreferences.setBubblePosXRatio(this@FloatingOverlayService, targetPackage, params.x.toFloat() / curMaxX)
                         AppPreferences.setBubblePosYRatio(this@FloatingOverlayService, targetPackage, params.y.toFloat() / curMaxY)
+                        scheduleBubbleAutoTuck()
                     }
                     true
                 }
@@ -766,7 +776,43 @@ class FloatingOverlayService : Service() {
         }
         bubbleParams = params
         bubbleView = bubble
+        bubbleTucked = false
         addViewSafe(bubble, params)
+        scheduleBubbleAutoTuck()
+    }
+
+    private fun scheduleBubbleAutoTuck() {
+        mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
+        if (inGame && !overlayHidden && !editMode && menuView == null && bubbleView != null) {
+            mainHandler.postDelayed(bubbleAutoTuckRunnable, BUBBLE_AUTO_TUCK_MS)
+        }
+    }
+
+    private fun tuckFloatingBubble() {
+        if (!inGame || overlayHidden || editMode || menuView != null) return
+        val bv = bubbleView ?: return
+        val bp = bubbleParams ?: return
+        val size = bp.width.coerceAtLeast(dp(44))
+        val snapLeft = (bp.x + size / 2) < (screenWidth / 2)
+        bp.x = if (snapLeft) -(size / 2) else (screenWidth - size / 2)
+        bubbleTucked = true
+        bv.alpha = 0.55f
+        runCatching { windowManager.updateViewLayout(bv, bp) }
+    }
+
+    private fun untuckFloatingBubble(reschedule: Boolean = true) {
+        mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
+        val bv = bubbleView
+        val bp = bubbleParams
+        if (bubbleTucked && bv != null && bp != null) {
+            val size = bp.width.coerceAtLeast(dp(44))
+            val maxX = (screenWidth - size).coerceAtLeast(0)
+            bp.x = bp.x.coerceIn(0, maxX)
+            bubbleTucked = false
+            bv.alpha = 1f
+            runCatching { windowManager.updateViewLayout(bv, bp) }
+        }
+        if (reschedule) scheduleBubbleAutoTuck()
     }
 
     private fun makeCardBg(
@@ -817,9 +863,11 @@ class FloatingOverlayService : Service() {
         if (menuView != null) {
             removeViewSafe(menuView)
             menuView = null
+            scheduleBubbleAutoTuck()
             return
         }
         if (!inGame) return
+        untuckFloatingBubble(reschedule = false)
         val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
@@ -1022,6 +1070,7 @@ class FloatingOverlayService : Service() {
             }
             if (inGame) {
                 bubbleView?.visibility = if (overlayHidden) View.GONE else View.VISIBLE
+                scheduleBubbleAutoTuck()
                 updateHintsOverlay()
                 restoreKeyboardMapping()
                 runCatching {
@@ -2487,6 +2536,11 @@ class FloatingOverlayService : Service() {
     private fun applyOverlayVisibility() {
         val vis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
         if (!editMode) bubbleView?.visibility = vis
+        if (inGame && !overlayHidden && !editMode) {
+            scheduleBubbleAutoTuck()
+        } else {
+            mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
+        }
         crosshairView?.visibility = vis
         fpsBadge?.visibility = vis
         if (!inGame || overlayHidden) {
