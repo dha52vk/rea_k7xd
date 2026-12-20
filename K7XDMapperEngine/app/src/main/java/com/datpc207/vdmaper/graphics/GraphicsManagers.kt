@@ -309,6 +309,11 @@ class FpsMonitor {
     private var cachedPkg: String = ""
     private var prevMaxTsNs: Long = 0L
     private var prevElapsedMs: Long = 0L
+    private var prevGfxTotalFrames: Long = -1L
+    private var prevGfxElapsedMs: Long = 0L
+
+    private val gfxFramesRegex = Regex("Total frames rendered:\\s*(\\d+)")
+    private val layerMetaRegex = Regex("\\s+(?:parentId|relativeParentId|z)=.*$")
 
     private data class LayerCandidate(
         val name: String,
@@ -323,6 +328,22 @@ class FpsMonitor {
         cachedPkg = ""
         prevMaxTsNs = 0L
         prevElapsedMs = 0L
+        prevGfxTotalFrames = -1L
+        prevGfxElapsedMs = 0L
+    }
+
+    private fun extractSurfaceFlingerLayerName(rawLine: String): String {
+        val trimmed = rawLine.trim()
+        if (trimmed.isEmpty()) return ""
+        return if (trimmed.startsWith("RequestedLayerState{") && trimmed.endsWith("}")) {
+            trimmed
+                .removePrefix("RequestedLayerState{")
+                .removeSuffix("}")
+                .replace(layerMetaRegex, "")
+                .trim()
+        } else {
+            trimmed
+        }
     }
 
     private fun shellQuote(value: String): String = "'${value.replace("'", "'\"'\"'")}'"
@@ -366,7 +387,7 @@ class FpsMonitor {
         val timestamps = parseTimestamps(raw)
         if (timestamps.isEmpty()) {
             prevElapsedMs = sampleMs
-            return 0
+            return if (cleanPkg.isNotEmpty()) sampleFpsFromGfxInfo(cleanPkg) else 0
         }
 
         val maxTs = timestamps.last()
@@ -420,7 +441,7 @@ class FpsMonitor {
         val list = ShizukuServiceManager.executeShell("dumpsys SurfaceFlinger --list")
         if (list.isBlank()) return null
         val ranked = list.lineSequence()
-            .map { it.trim() }
+            .map { extractSurfaceFlingerLayerName(it) }
             .filter { it.isNotEmpty() && it.contains(pkg, ignoreCase = true) }
             .distinct()
             .sortedByDescending { scoreLayerName(it) }
@@ -465,6 +486,22 @@ class FpsMonitor {
         }
         val chosen = if (present.size >= 2 || ready.size < 2) present else ready
         return chosen.distinct().sorted()
+    }
+
+    private fun sampleFpsFromGfxInfo(pkg: String): Int {
+        val out = ShizukuServiceManager.executeShell("dumpsys gfxinfo ${shellQuote(pkg)}")
+        val match = gfxFramesRegex.find(out) ?: return 0
+        val totalFrames = match.groupValues[1].toLongOrNull() ?: return 0
+        val nowMs = SystemClock.elapsedRealtime()
+        val fps = if (prevGfxTotalFrames >= 0L && totalFrames >= prevGfxTotalFrames && prevGfxElapsedMs > 0L) {
+            val dtMs = (nowMs - prevGfxElapsedMs).coerceAtLeast(1L)
+            ((totalFrames - prevGfxTotalFrames) * 1000f / dtMs).roundToInt()
+        } else {
+            0
+        }
+        prevGfxTotalFrames = totalFrames
+        prevGfxElapsedMs = nowMs
+        return fps.coerceIn(0, 999)
     }
 }
 
