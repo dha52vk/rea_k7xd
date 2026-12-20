@@ -108,6 +108,14 @@ class FloatingOverlayService : Service() {
     private var fpsMonitoring = false
     private var pointerLocationEnabled = false
     private var selectedWidgetTag: String? = null
+    private var topWindowSeq = 0L
+    private var cursorWindowSeq = -1L
+    private var cursorElevateScheduled = false
+
+    private val elevateCursorRunnable = Runnable {
+        cursorElevateScheduled = false
+        ensureCursorOnTop()
+    }
 
     private val positions = mutableListOf<KeyPositionManager.KeyPosition>()
     private val autoTaps = mutableListOf<KeyPositionManager.AutoTapEntry>()
@@ -178,7 +186,8 @@ class FloatingOverlayService : Service() {
                         val fpsMode = (vmPacked and 1L) != 0L
                         val y = ((vmPacked ushr 1) and 0x7fffffffL).toInt()
                         val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
-                        updateCursorPosition(x, y, !fpsMode && !overlayHidden && !editMode)
+                        val cursorShouldShow = !overlayHidden && (!fpsMode || menuView != null || editMode)
+                        updateCursorPosition(x, y, cursorShouldShow)
                         if (pointerLocationEnabled && !editMode) {
                             pointerLocationView?.updatePointer(x.toFloat(), y.toFloat(), fpsMode)
                         }
@@ -374,11 +383,11 @@ class FloatingOverlayService : Service() {
                 }
             }
             setupFloatingBubble()
-            setupCursorOverlay()
             setupCrosshairOverlay()
             setupFpsOverlay()
             setupPointerLocationOverlay()
             updateHintsOverlay()
+            setupCursorOverlay()
             applyOverlayVisibility()
             startEngine()
             runCatching {
@@ -416,6 +425,10 @@ class FloatingOverlayService : Service() {
         removeViewSafe(pointerLocationView); pointerLocationView = null
         removeViewSafe(fpsBadge); fpsBadge = null
         removeViewSafe(toastView); toastView = null
+        topWindowSeq = 0L
+        cursorWindowSeq = -1L
+        cursorElevateScheduled = false
+        mainHandler.removeCallbacks(elevateCursorRunnable)
     }
 
     private fun dismissKeyCaptureDialog() {
@@ -717,7 +730,6 @@ class FloatingOverlayService : Service() {
         removeViewSafe(hintsOverlay); hintsOverlay = null
         removeViewSafe(editorOverlay); editorOverlay = null
         bubbleView?.visibility = View.GONE
-        cursorView?.visibility = View.GONE
 
         val root = FrameLayout(this).apply {
             setBackgroundColor(0x55000000)
@@ -2050,8 +2062,38 @@ class FloatingOverlayService : Service() {
         }
     }
 
+    private fun scheduleCursorElevate() {
+        if (cursorElevateScheduled || cursorView == null || cursorParams == null) return
+        if (cursorWindowSeq >= topWindowSeq) return
+        cursorElevateScheduled = true
+        mainHandler.post(elevateCursorRunnable)
+    }
+
+    private fun ensureCursorOnTop() {
+        val iv = cursorView ?: return
+        val params = cursorParams ?: return
+        if (!inGame || cursorWindowSeq >= topWindowSeq) return
+        if (iv.parent != null) {
+            runCatching { windowManager.removeView(iv) }
+        }
+        runCatching {
+            windowManager.addView(iv, params)
+            cursorWindowSeq = topWindowSeq
+        }.onFailure {
+            Log.e(TAG, "ensureCursorOnTop failed: ${it.message}")
+        }
+    }
+
     private fun addViewSafe(view: View, params: WindowManager.LayoutParams) {
-        runCatching { windowManager.addView(view, params) }.onFailure {
+        runCatching {
+            windowManager.addView(view, params)
+            if (view === cursorView) {
+                cursorWindowSeq = topWindowSeq
+            } else {
+                topWindowSeq++
+                scheduleCursorElevate()
+            }
+        }.onFailure {
             Log.e(TAG, "addView failed: ${it.message}")
             Toast.makeText(this, R.string.overlay_blocked, Toast.LENGTH_SHORT).show()
         }
