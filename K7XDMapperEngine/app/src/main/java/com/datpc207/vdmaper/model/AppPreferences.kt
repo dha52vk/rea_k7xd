@@ -149,6 +149,15 @@ object AppPreferences {
         keyPositionsPrefs(context).edit().putString(key, sanitized).apply()
     }
 
+    fun createSlot(context: Context, pkg: String, name: String? = null): Int? {
+        val count = getSlotCount(context, pkg)
+        if (count >= MAX_MAPPING_SLOTS) return null
+        val newSlot = count + 1
+        setSlotCount(context, pkg, newSlot)
+        setSlotName(context, pkg, newSlot, name ?: "mapping $newSlot")
+        return newSlot
+    }
+
     fun duplicateSlot(context: Context, pkg: String, sourceSlot: Int): Int? {
         val count = getSlotCount(context, pkg)
         if (count >= MAX_MAPPING_SLOTS) return null

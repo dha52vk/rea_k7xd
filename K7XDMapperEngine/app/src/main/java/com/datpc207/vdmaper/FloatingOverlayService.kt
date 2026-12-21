@@ -1655,6 +1655,26 @@ class FloatingOverlayService : Service() {
             }
             layout.addView(row)
         }
+        if (count < AppPreferences.MAX_MAPPING_SLOTS) {
+            val addBtn = makePillButton(
+                ctx,
+                "+ New mapping",
+                ACCENT_PRIMARY,
+                heightDp = 44
+            ) {
+                val newSlot = AppPreferences.createSlot(this@FloatingOverlayService, targetPackage)
+                if (newSlot != null) {
+                    switchSlot(newSlot)
+                    showMappingListDialog()
+                }
+            }.apply {
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(44)
+                ).apply { topMargin = dp(6) }
+            }
+            layout.addView(addBtn)
+        }
         scroll.addView(layout)
         val dlg = AlertDialog.Builder(ctx)
             .setTitle(R.string.menu_switch_mapping)
