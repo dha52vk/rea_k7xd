@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper
+package com.dha.axisforge
 
 import android.annotation.SuppressLint
 import android.app.AlertDialog
@@ -58,13 +58,13 @@ import android.widget.Switch
 import android.widget.TextView
 import android.widget.Toast
 import androidx.core.app.NotificationCompat
-import com.datpc207.vdmaper.engine.EvdevKeyMapper
-import com.datpc207.vdmaper.engine.MacroEngine
-import com.datpc207.vdmaper.graphics.DisplayColorManager
-import com.datpc207.vdmaper.graphics.FpsMonitor
-import com.datpc207.vdmaper.model.AppPreferences
-import com.datpc207.vdmaper.service.ShizukuServiceManager
-import com.datpc207.vdmaper.ui.overlay.OverlayKeyView
+import com.dha.axisforge.engine.EvdevKeyMapper
+import com.dha.axisforge.engine.MacroEngine
+import com.dha.axisforge.graphics.DisplayColorManager
+import com.dha.axisforge.graphics.FpsMonitor
+import com.dha.axisforge.model.AppPreferences
+import com.dha.axisforge.service.ShizukuServiceManager
+import com.dha.axisforge.ui.overlay.OverlayKeyView
 import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
@@ -76,10 +76,10 @@ class FloatingOverlayService : Service() {
     companion object {
         const val EXTRA_TARGET_PACKAGE = "target_package"
         const val EXTRA_GAME_PACKAGE = "game_package"
-        const val ACTION_SHOW_FLOATING_BUBBLE = "com.datpc207.vdmaper.ACTION_SHOW_FLOATING_BUBBLE"
-        private const val CHANNEL_ID = "vdmaper_overlay"
+        const val ACTION_SHOW_FLOATING_BUBBLE = "com.dha.axisforge.ACTION_SHOW_FLOATING_BUBBLE"
+        private const val CHANNEL_ID = "axisforge_overlay"
         private const val NOTIF_ID = 101
-        private const val TAG = "FloatingOverlayService"
+        private const val TAG = "AxisForgeOverlay"
         private const val FG_POLL_INTERVAL_MS = 650L
         private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
@@ -460,7 +460,7 @@ class FloatingOverlayService : Service() {
 
     private fun startForegroundNotification() {
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-        val ch = NotificationChannel(CHANNEL_ID, "K7XD Engine", NotificationManager.IMPORTANCE_LOW)
+        val ch = NotificationChannel(CHANNEL_ID, "AxisForge Engine", NotificationManager.IMPORTANCE_LOW)
         nm.createNotificationChannel(ch)
         val showIntent = Intent(this, FloatingOverlayService::class.java).apply {
             action = ACTION_SHOW_FLOATING_BUBBLE
@@ -473,8 +473,8 @@ class FloatingOverlayService : Service() {
         )
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
-            .setContentTitle("K7XD Mapper Engine")
-            .setContentText("K7XD ENGINE IS RUNNING")
+            .setContentTitle("AxisForge")
+            .setContentText("AxisForge Engine Active")
             .setContentIntent(showPendingIntent)
             .setOngoing(true)
             .build()
@@ -753,10 +753,10 @@ class FloatingOverlayService : Service() {
             gravity = Gravity.TOP or Gravity.START
             x = if (savedXRatio >= 0f) (savedXRatio * maxX).toInt().coerceIn(0, maxX) else dp(16).coerceIn(0, maxX)
             y = if (savedYRatio >= 0f) (savedYRatio * maxY).toInt().coerceIn(0, maxY) else (screenHeight / 3).coerceIn(0, maxY)
-            title = "VDM-Logo"
+            title = "AF-Logo"
         }
         val bubble = TextView(this).apply {
-            text = "K7"
+            text = "AF"
             textSize = 13f
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
@@ -926,7 +926,7 @@ class FloatingOverlayService : Service() {
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
 
-        // Header row: active slot + K7XD subtitle | Close button
+        // Header row: active slot + AxisForge subtitle | Close button
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -948,7 +948,7 @@ class FloatingOverlayService : Service() {
             ellipsize = TextUtils.TruncateAt.END
         })
         titleCol.addView(TextView(this).apply {
-            text = "K7XD"
+            text = "AxisForge"
             setTextColor(TEXT_MUTED)
             textSize = 11f
             typeface = android.graphics.Typeface.DEFAULT_BOLD
@@ -1036,7 +1036,7 @@ class FloatingOverlayService : Service() {
             notFocusable = true
         ).apply {
             gravity = Gravity.CENTER
-            title = "VDM-Menu"
+            title = "AF-Menu"
         }
         menuView = panel
         addViewSafe(panel, params)
@@ -1065,7 +1065,7 @@ class FloatingOverlayService : Service() {
             notFocusable = true,
             notTouchable = true
         ).apply {
-            title = "VDM-HUD"
+            title = "AF-HUD"
         }
         hudOverlay = root
         addViewSafe(root, params)
@@ -1179,7 +1179,7 @@ class FloatingOverlayService : Service() {
             notFocusable = true,
             notTouchable = false
         ).apply {
-            title = "VDM-Editor"
+            title = "AF-Editor"
         }
         addViewSafe(root, params)
         rebuildEditorViews()
@@ -2834,7 +2834,7 @@ class FloatingOverlayService : Service() {
             notTouchable = true
         ).apply {
             gravity = Gravity.TOP or Gravity.START
-            title = "VDM-Cursor"
+            title = "AF-Cursor"
         }
         cursorView = container
         cursorIcon = iv

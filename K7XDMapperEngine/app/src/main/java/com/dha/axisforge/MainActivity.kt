@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper
+package com.dha.axisforge
 
 import android.app.AlertDialog
 import android.content.Context
@@ -47,16 +47,16 @@ import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.RecyclerView
-import com.datpc207.vdmaper.graphics.AngleTextureManager
-import com.datpc207.vdmaper.graphics.DiagnosticsLogger
-import com.datpc207.vdmaper.graphics.DisplayColorManager
-import com.datpc207.vdmaper.graphics.ResolutionDpiManager
-import com.datpc207.vdmaper.model.AppPreferences
-import com.datpc207.vdmaper.model.ColorSettings
-import com.datpc207.vdmaper.model.GameEntry
-import com.datpc207.vdmaper.model.ResolutionPreset
-import com.datpc207.vdmaper.model.TextureSettings
-import com.datpc207.vdmaper.service.ShizukuServiceManager
+import com.dha.axisforge.graphics.AngleTextureManager
+import com.dha.axisforge.graphics.DiagnosticsLogger
+import com.dha.axisforge.graphics.DisplayColorManager
+import com.dha.axisforge.graphics.ResolutionDpiManager
+import com.dha.axisforge.model.AppPreferences
+import com.dha.axisforge.model.ColorSettings
+import com.dha.axisforge.model.GameEntry
+import com.dha.axisforge.model.ResolutionPreset
+import com.dha.axisforge.model.TextureSettings
+import com.dha.axisforge.service.ShizukuServiceManager
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
@@ -69,7 +69,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     companion object {
         private const val REQUEST_NOTIFICATIONS = 2001
-        private const val ABOUT_URL = "https://www.k7xdstudio.workers.dev/about"
         private const val SHIZUKU_PLAY_URL = "https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api"
     }
 
@@ -341,8 +340,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 tv.setOnClickListener { popup.dismiss(); action() }
                 panel.addView(tv)
             }
-            addItem(R.string.guides) { openUrl(ABOUT_URL) }
-            addItem(R.string.website) { openUrl(ABOUT_URL) }
             addItem(R.string.about) { showAboutDialog() }
             popup.showAsDropDown(anchor, -dp(120), dp(4))
         }
@@ -900,7 +897,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val v = layoutInflater.inflate(R.layout.dialog_about, null)
         val dialog = AlertDialog.Builder(this).setView(v).create()
         v.findViewById<TextView>(R.id.aboutVersion).text = getString(R.string.about_version, BuildConfig.VERSION_NAME)
-        v.findViewById<View>(R.id.btnAboutMore).setOnClickListener { openUrl(ABOUT_URL) }
         v.findViewById<View>(R.id.btnAboutClose).setOnClickListener { dialog.dismiss() }
         dialog.show()
     }

@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper.model
+package com.dha.axisforge.model
 
 import android.os.Parcel
 import android.os.Parcelable

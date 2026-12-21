@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper.service
+package com.dha.axisforge.service
 
 import android.content.ComponentName
 import android.content.Context
@@ -6,9 +6,9 @@ import android.content.ServiceConnection
 import android.content.pm.PackageManager
 import android.os.IBinder
 import android.util.Log
-import com.datpc207.vdmaper.BuildConfig
-import com.datpc207.vdmaper.IVDMapperService
-import com.datpc207.vdmaper.model.AppPreferences
+import com.dha.axisforge.BuildConfig
+import com.dha.axisforge.IVDMapperService
+import com.dha.axisforge.model.AppPreferences
 import rikka.shizuku.Shizuku
 import java.util.concurrent.CopyOnWriteArraySet
 

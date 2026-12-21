@@ -19,7 +19,6 @@
     </LinearLayout>
     <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="14.0dp" />
     <LinearLayout android:orientation="horizontal" android:id="@+id/aboutActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="14.0dp">
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAboutMore" android:layout_width="0.0dp" android:text="@string/more" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAboutClose" android:layout_width="wrap_content" android:text="@string/close" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
+        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnAboutClose" android:layout_width="match_parent" android:text="@string/close" style="@style/ResolutionPrimaryButton" />
     </LinearLayout>
 </LinearLayout>

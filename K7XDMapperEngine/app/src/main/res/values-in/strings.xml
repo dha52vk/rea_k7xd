@@ -3,8 +3,8 @@
     <string name="about">Tentang</string>
     <string name="about_description">Mesin pemetaan presisi yang dirancang untuk menghadirkan kontrol keyboard dan mouse yang responsif ke game Android.</string>
     <string name="about_developer">Dikembangkan oleh</string>
-    <string name="about_product_name">K7XD Mapper Engine</string>
-    <string name="about_studio_name">K7XD Studio</string>
+    <string name="about_product_name">AxisForge</string>
+    <string name="about_studio_name">DHA</string>
     <string name="about_tagline">Mesin pemetaan keyboard dan mouse</string>
     <string name="about_version">Versi %1$s</string>
     <string name="add_custom_resolution">Tambah</string>
@@ -84,7 +84,7 @@
     <string name="menu_release_tap">Ketuk lepas</string>
     <string name="menu_switch_mapping">Ganti pemetaan</string>
     <string name="menu_tap">Ketuk</string>
-    <string name="menu_title">K7XD ENGINE</string>
+    <string name="menu_title">AxisForge</string>
     <string name="menu_wasd">Joystick</string>
     <string name="mouse_polling_rate">Polling rate mouse</string>
     <string name="mouse_sensitivity">Sensitivitas mouse</string>

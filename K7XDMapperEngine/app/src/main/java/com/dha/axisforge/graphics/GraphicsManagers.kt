@@ -1,12 +1,12 @@
-package com.datpc207.vdmaper.graphics
+package com.dha.axisforge.graphics
 
 import android.content.Context
 import android.os.SystemClock
-import com.datpc207.vdmaper.model.AppPreferences
-import com.datpc207.vdmaper.model.ColorSettings
-import com.datpc207.vdmaper.model.ResolutionPreset
-import com.datpc207.vdmaper.model.TextureSettings
-import com.datpc207.vdmaper.service.ShizukuServiceManager
+import com.dha.axisforge.model.AppPreferences
+import com.dha.axisforge.model.ColorSettings
+import com.dha.axisforge.model.ResolutionPreset
+import com.dha.axisforge.model.TextureSettings
+import com.dha.axisforge.service.ShizukuServiceManager
 import java.io.File
 import java.util.Locale
 import kotlin.math.cos
@@ -535,7 +535,7 @@ object DiagnosticsLogger {
             ShizukuServiceManager.service?.supportDiagnosticsSnapshot ?: "(shizuku disconnected)"
         }.getOrDefault("(remote error)")
         return buildString {
-            appendLine("=== K7XD Mapper Engine Diagnostics ===")
+            appendLine("=== AxisForge Diagnostics ===")
             appendLine("Time: ${System.currentTimeMillis()}")
             appendLine()
             appendLine("--- App Log (support_debug.log) ---")

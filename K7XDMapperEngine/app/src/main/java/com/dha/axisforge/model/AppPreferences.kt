@@ -1,9 +1,9 @@
-package com.datpc207.vdmaper.model
+package com.dha.axisforge.model
 
 import android.content.Context
 import android.content.SharedPreferences
-import com.datpc207.vdmaper.KeyMapProfile
-import com.datpc207.vdmaper.KeyPositionManager
+import com.dha.axisforge.KeyMapProfile
+import com.dha.axisforge.KeyPositionManager
 import com.google.gson.Gson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -42,7 +42,7 @@ object AppPreferences {
     const val PREF_CROSSHAIR_SETTINGS = "crosshair_settings"
     const val PREF_RESOLUTION_SETTINGS = "resolution_settings"
     const val PREF_UI_SETTINGS = "ui_settings"
-    const val PREF_VDMAPER_SETTINGS = "vdmaper_settings"
+    const val PREF_VDMAPER_SETTINGS = "axisforge_settings"
     const val PREF_SUPPORT_DIAGNOSTICS = "support_diagnostics"
     const val PREF_ROM_COMPAT = "rom_compat"
 
@@ -233,7 +233,7 @@ object AppPreferences {
         }
     }
 
-    // --- Export / Import JSON (exact 1:1 K7XD format: app, settings, keyPositions, keyPositions2, ...) ---
+    // --- Export / Import JSON (standard format: app, settings, keyPositions, keyPositions2, ...) ---
     private val JSON_ARRAY_KEYS = setOf("positions", "auto_taps", "macros", "radials", "release_taps")
     private val JSON_STRING_KEYS = setOf(
         "slot_name", "fps_trigger", "hide_overlay_key", "mapper_toggle_key",
@@ -339,7 +339,7 @@ object AppPreferences {
                 }
                 putAnyJson(slotObj, base, v)
             }
-            // Ensure all standard keys exist matching the exact K7XD schema
+            // Ensure all standard keys exist in the exported schema
             if (!slotObj.has("slot_name")) slotObj.put("slot_name", getSlotName(context, pkg, slot))
             if (!slotObj.has("positions")) slotObj.put("positions", kp.getString(KeyPositionManager.positionsKey(pkg, slot), "[]"))
             if (!slotObj.has("auto_taps")) slotObj.put("auto_taps", kp.getString(KeyPositionManager.autoTapsKey(pkg, slot), "[]"))

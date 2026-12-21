@@ -1,15 +1,15 @@
-package com.datpc207.vdmaper
+package com.dha.axisforge
 
 import android.os.Parcel
 import android.os.Parcelable
-import com.datpc207.vdmaper.model.AutoTapConfig
-import com.datpc207.vdmaper.model.FpsCameraConfig
-import com.datpc207.vdmaper.model.JoystickConfig
-import com.datpc207.vdmaper.model.MacroConfig
-import com.datpc207.vdmaper.model.MappedKey
-import com.datpc207.vdmaper.model.RadialConfig
-import com.datpc207.vdmaper.model.ReleaseTapConfig
-import com.datpc207.vdmaper.model.VirtualMouseConfig
+import com.dha.axisforge.model.AutoTapConfig
+import com.dha.axisforge.model.FpsCameraConfig
+import com.dha.axisforge.model.JoystickConfig
+import com.dha.axisforge.model.MacroConfig
+import com.dha.axisforge.model.MappedKey
+import com.dha.axisforge.model.RadialConfig
+import com.dha.axisforge.model.ReleaseTapConfig
+import com.dha.axisforge.model.VirtualMouseConfig
 import org.json.JSONArray
 import org.json.JSONObject
 

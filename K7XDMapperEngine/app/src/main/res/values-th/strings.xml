@@ -3,8 +3,8 @@
     <string name="about">เกี่ยวกับ</string>
     <string name="about_description">เอ็นจินแมปปิ้งที่แม่นยำ ออกแบบมาเพื่อนำการควบคุมคีย์บอร์ดและเมาส์ที่ตอบสนองไวมาสู่เกม Android</string>
     <string name="about_developer">พัฒนาโดย</string>
-    <string name="about_product_name">K7XD Mapper Engine</string>
-    <string name="about_studio_name">K7XD Studio</string>
+    <string name="about_product_name">AxisForge</string>
+    <string name="about_studio_name">DHA</string>
     <string name="about_tagline">เอ็นจินแมปปิ้งคีย์บอร์ดและเมาส์</string>
     <string name="about_version">เวอร์ชัน %1$s</string>
     <string name="add_custom_resolution">เพิ่ม</string>
@@ -44,7 +44,7 @@
     <string name="license_valid">มีใบอนุญาต</string>
     <string name="macro_editor">ตัวแก้ไขมาโคร</string>
     <string name="mapping_switched">แมปปิ้ง: %1$s</string>
-    <string name="menu_title">K7XD ENGINE</string>
+    <string name="menu_title">AxisForge</string>
     <string name="mouse_polling_rate">Polling rate เมาส์</string>
     <string name="mouse_sensitivity">ความไวเมาส์</string>
     <string name="ok">ตกลง</string>

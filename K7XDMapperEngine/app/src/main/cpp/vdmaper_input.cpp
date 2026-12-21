@@ -17,7 +17,7 @@
 #include <time.h>
 #include <unistd.h>
 
-#define LOG_TAG "VDMapperNative"
+#define LOG_TAG "AxisForgeNative"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
 #define LOGW(...) __android_log_print(ANDROID_LOG_WARN, LOG_TAG, __VA_ARGS__)
 #define LOGE(...) __android_log_print(ANDROID_LOG_ERROR, LOG_TAG, __VA_ARGS__)
@@ -579,14 +579,14 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
         return JNI_ERR;
     }
 
-    jclass grabberCls = env->FindClass("com/datpc207/vdmaper/NativeInputGrabber");
+    jclass grabberCls = env->FindClass("com/dha/axisforge/NativeInputGrabber");
     if (grabberCls != nullptr) {
         env->RegisterNatives(grabberCls, g_grabber_methods,
                              static_cast<jint>(sizeof(g_grabber_methods) / sizeof(g_grabber_methods[0])));
         env->DeleteLocalRef(grabberCls);
     }
 
-    jclass gateCls = env->FindClass("com/datpc207/vdmaper/NativeGate");
+    jclass gateCls = env->FindClass("com/dha/axisforge/NativeGate");
     if (gateCls != nullptr) {
         env->RegisterNatives(gateCls, g_gate_methods,
                              static_cast<jint>(sizeof(g_gate_methods) / sizeof(g_gate_methods[0])));

@@ -3,8 +3,8 @@
     <string name="about">Acerca de</string>
     <string name="about_description">Un motor de mapeo preciso diseñado para llevar controles responsivos de teclado y ratón a juegos Android.</string>
     <string name="about_developer">Desarrollado por</string>
-    <string name="about_product_name">K7XD Mapper Engine</string>
-    <string name="about_studio_name">K7XD Studio</string>
+    <string name="about_product_name">AxisForge</string>
+    <string name="about_studio_name">DHA</string>
     <string name="about_tagline">Motor de mapeo de teclado y ratón</string>
     <string name="about_version">Versión %1$s</string>
     <string name="add_custom_resolution">Añadir</string>
@@ -44,7 +44,7 @@
     <string name="license_valid">Licenciado</string>
     <string name="macro_editor">Editor de Macros</string>
     <string name="mapping_switched">Mapeo: %1$s</string>
-    <string name="menu_title">K7XD ENGINE</string>
+    <string name="menu_title">AxisForge</string>
     <string name="mouse_polling_rate">Tasa de sondeo del ratón</string>
     <string name="mouse_sensitivity">Sensibilidad del ratón</string>
     <string name="ok">OK</string>

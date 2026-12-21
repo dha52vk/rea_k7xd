@@ -36,21 +36,21 @@
         </LinearLayout>
     </LinearLayout>
     <LinearLayout android:id="@+id/mainBody" android:baselineAligned="false" style="@style/MainBodyLayout">
-        <com.datpc207.vdmaper.NavigationTabsLayout android:id="@+id/mainTabs" style="@style/MainTabsLayout">
-            <com.datpc207.vdmaper.ExpandSidebarButton android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="start|center" android:id="@+id/tabExpand" android:background="@drawable/bg_tab_unselected" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:visibility="gone" android:minWidth="0.0dp" android:minHeight="0.0dp" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="12.0dp" android:paddingEnd="8.0dp" android:stateListAnimator="@null" style="@style/MainExpandButtonLayout" />
+        <com.dha.axisforge.NavigationTabsLayout android:id="@+id/mainTabs" style="@style/MainTabsLayout">
+            <com.dha.axisforge.ExpandSidebarButton android:textSize="18.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="start|center" android:id="@+id/tabExpand" android:background="@drawable/bg_tab_unselected" android:paddingTop="0.0dp" android:paddingBottom="0.0dp" android:visibility="gone" android:minWidth="0.0dp" android:minHeight="0.0dp" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="12.0dp" android:paddingEnd="8.0dp" android:stateListAnimator="@null" style="@style/MainExpandButtonLayout" />
             <FrameLayout style="@style/MainTabSlotLayout">
-                <com.datpc207.vdmaper.NavigationTabView android:id="@+id/tabGame" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+                <com.dha.axisforge.NavigationTabView android:id="@+id/tabGame" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
             </FrameLayout>
             <FrameLayout style="@style/MainTabSlotLayout">
-                <com.datpc207.vdmaper.NavigationTabView android:id="@+id/tabConfig" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+                <com.dha.axisforge.NavigationTabView android:id="@+id/tabConfig" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
             </FrameLayout>
             <FrameLayout style="@style/MainTabSlotLayout">
-                <com.datpc207.vdmaper.NavigationTabView android:id="@+id/tabResolution" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+                <com.dha.axisforge.NavigationTabView android:id="@+id/tabResolution" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
             </FrameLayout>
             <FrameLayout style="@style/MainTabSlotLayout">
-                <com.datpc207.vdmaper.NavigationTabView android:id="@+id/tabSettings" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
+                <com.dha.axisforge.NavigationTabView android:id="@+id/tabSettings" android:background="@drawable/bg_tab_unselected" android:minWidth="0.0dp" android:minHeight="0.0dp" android:stateListAnimator="@null" style="@style/MainTabButtonLayout" />
             </FrameLayout>
-        </com.datpc207.vdmaper.NavigationTabsLayout>
+        </com.dha.axisforge.NavigationTabsLayout>
         <FrameLayout android:id="@+id/mainTabContentHost" android:clipChildren="true" style="@style/MainTabContentHostLayout">
             <LinearLayout android:orientation="vertical" android:id="@+id/gameTabContent" style="@style/MainGameContentLayout">
                 <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="30.0dp" android:layout_marginTop="16.0dp">
@@ -60,7 +60,7 @@
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
                     <androidx.recyclerview.widget.RecyclerView android:id="@+id/gameRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
                     <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@+id/emptyHint" android:visibility="gone" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
-                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@+id/gameScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                    <com.dha.axisforge.GameListScrollbar android:layout_gravity="end" android:id="@+id/gameScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
                 </FrameLayout>
             </LinearLayout>
             <LinearLayout android:orientation="vertical" android:id="@+id/configTabContent" android:visibility="gone" style="@style/MainSettingsContentLayout">
@@ -68,7 +68,7 @@
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
                     <androidx.recyclerview.widget.RecyclerView android:id="@+id/configRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
                     <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@+id/configEmptyHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
-                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@+id/configScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                    <com.dha.axisforge.GameListScrollbar android:layout_gravity="end" android:id="@+id/configScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
                 </FrameLayout>
             </LinearLayout>
             <LinearLayout android:orientation="vertical" android:id="@+id/resolutionTabContent" android:visibility="gone" style="@style/MainSettingsContentLayout">
@@ -78,7 +78,7 @@
                 <FrameLayout android:layout_width="match_parent" android:layout_height="0.0dp" android:layout_marginTop="14.0dp" android:layout_weight="1.0">
                     <androidx.recyclerview.widget.RecyclerView android:id="@+id/resolutionRecycler" android:scrollbars="none" android:clipToPadding="false" android:layout_width="match_parent" android:layout_height="match_parent" android:overScrollMode="never" android:paddingEnd="26.0dp" />
                     <TextView android:textSize="13.0sp" android:textColor="@color/vdm_text_dim" android:gravity="center" android:layout_gravity="center" android:id="@+id/resolutionEmptyHint" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/empty_game_list" />
-                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@+id/resolutionScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                    <com.dha.axisforge.GameListScrollbar android:layout_gravity="end" android:id="@+id/resolutionScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
                 </FrameLayout>
             </LinearLayout>
             <LinearLayout android:orientation="vertical" android:id="@+id/settingsTabContainer" android:visibility="gone" style="@style/MainSettingsContentLayout">
@@ -90,7 +90,7 @@
                             <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@+id/btnExitApp" android:background="@drawable/bg_pill_ghost" android:layout_width="match_parent" android:layout_height="48.0dp" android:layout_marginTop="12.0dp" android:layout_marginBottom="16.0dp" android:minHeight="0.0dp" android:text="@string/exit_app" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:stateListAnimator="@null" />
                         </LinearLayout>
                     </ScrollView>
-                    <com.datpc207.vdmaper.GameListScrollbar android:layout_gravity="end" android:id="@+id/settingsScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
+                    <com.dha.axisforge.GameListScrollbar android:layout_gravity="end" android:id="@+id/settingsScrollbar" android:background="@drawable/bg_game_scrollbar_track" android:layout_width="20.0dp" android:layout_height="match_parent" />
                 </FrameLayout>
             </LinearLayout>
         </FrameLayout>

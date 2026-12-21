@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper
+package com.dha.axisforge
 
 import android.content.Context
 import android.util.Log
@@ -7,7 +7,7 @@ object NativeGate {
     private const val TAG = "NativeGate"
 
     val isLoaded: Boolean = try {
-        System.loadLibrary("vdmaper_input")
+        System.loadLibrary("axisforge_input")
         true
     } catch (t: Throwable) {
         Log.e(TAG, "load failed: ${t.message}")

@@ -14,5 +14,5 @@ dependencyResolutionManagement {
     }
 }
 
-rootProject.name = "K7XDMapperEngine"
+rootProject.name = "AxisForge"
 include(":app")

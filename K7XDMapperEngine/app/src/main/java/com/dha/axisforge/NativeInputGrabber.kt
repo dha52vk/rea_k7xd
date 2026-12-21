@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper
+package com.dha.axisforge
 
 import android.util.Log
 
@@ -16,7 +16,7 @@ class NativeInputGrabber(
         private const val TAG = "NativeInputGrabber"
 
         val isLibraryLoaded: Boolean = try {
-            System.loadLibrary("vdmaper_input")
+            System.loadLibrary("axisforge_input")
             true
         } catch (t: Throwable) {
             Log.e(TAG, "load failed: ${t.message}")

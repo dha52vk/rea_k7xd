@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper.ui.overlay
+package com.dha.axisforge.ui.overlay
 
 import android.content.Context
 import android.graphics.Canvas
@@ -7,7 +7,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.widget.FrameLayout
-import com.datpc207.vdmaper.model.CrosshairConfig
+import com.dha.axisforge.model.CrosshairConfig
 import kotlin.math.max
 
 /**

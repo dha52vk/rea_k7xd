@@ -1,4 +1,4 @@
-package com.datpc207.vdmaper.service
+package com.dha.axisforge.service
 
 import android.app.ActivityManager
 import android.content.Context
@@ -6,13 +6,13 @@ import android.os.Handler
 import android.os.HandlerThread
 import android.os.SystemClock
 import android.util.Log
-import com.datpc207.vdmaper.IVDMapperService
-import com.datpc207.vdmaper.KeyMapProfile
-import com.datpc207.vdmaper.NativeInputGrabber
-import com.datpc207.vdmaper.engine.EvdevKeyMapper
-import com.datpc207.vdmaper.engine.MacroEngine
-import com.datpc207.vdmaper.model.KeyActionType
-import com.datpc207.vdmaper.model.MappedKey
+import com.dha.axisforge.IVDMapperService
+import com.dha.axisforge.KeyMapProfile
+import com.dha.axisforge.NativeInputGrabber
+import com.dha.axisforge.engine.EvdevKeyMapper
+import com.dha.axisforge.engine.MacroEngine
+import com.dha.axisforge.model.KeyActionType
+import com.dha.axisforge.model.MappedKey
 import java.io.BufferedReader
 import java.io.InputStreamReader
 import java.util.concurrent.ConcurrentHashMap
@@ -27,7 +27,7 @@ import kotlin.random.Random
 import kotlin.system.exitProcess
 
 /**
- * Privileged Shizuku UserService implementation matching com.datpc207.vdmaper.a 1:1.
+ * Privileged Shizuku UserService implementation matching com.dha.axisforge.a 1:1.
  * Runs in the Shizuku shell/root process, grabs raw /dev/input/event* devices via
  * libvdmaper_input.so, and translates evdev events into multi-touch MotionEvents.
  */

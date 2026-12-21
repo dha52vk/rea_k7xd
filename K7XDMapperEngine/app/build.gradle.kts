@@ -4,17 +4,17 @@ plugins {
 }
 
 android {
-    namespace = "com.datpc207.vdmaper"
+    namespace = "com.dha.axisforge"
     compileSdk = 36
     buildToolsVersion = "36.1.0"
     ndkVersion = "27.0.12077973"
 
     defaultConfig {
-        applicationId = "com.datpc207.vdmaper"
+        applicationId = "com.dha.axisforge"
         minSdk = 32
         targetSdk = 36
-        versionCode = 45
-        versionName = "1.2.43"
+        versionCode = 1
+        versionName = "1.0.0"
 
         ndk {
             abiFilters += "arm64-v8a"
