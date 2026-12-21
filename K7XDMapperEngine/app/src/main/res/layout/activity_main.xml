@@ -95,7 +95,7 @@
         android:layout_marginTop="12dp"
         android:orientation="horizontal">
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnOverlay"
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -117,7 +117,7 @@
             android:textColor="@color/vdm_on_accent"
             android:textSize="10sp" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnNotification"
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -140,7 +140,7 @@
             android:textColor="@color/vdm_on_accent"
             android:textSize="10sp" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnBattery"
             android:layout_width="0dp"
             android:layout_height="match_parent"
@@ -163,7 +163,7 @@
             android:textColor="@color/vdm_on_accent"
             android:textSize="10sp" />
 
-        <Button
+        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnShizuku"
             android:layout_width="0dp"
             android:layout_height="match_parent"

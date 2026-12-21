@@ -697,6 +697,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     private fun stylePermissionButton(btn: Button, granted: Boolean) {
+        btn.backgroundTintList = null
         btn.setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_danger)
         btn.setTextColor(ContextCompat.getColor(this, R.color.vdm_on_accent))
     }
