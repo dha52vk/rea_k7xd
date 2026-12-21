@@ -1816,6 +1816,48 @@ class FloatingOverlayService : Service() {
                 layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
             }
             row.addView(selectBtn)
+            val renameBtn = makePillButton(
+                ctx,
+                "✎",
+                BG_SECONDARY,
+                heightDp = 44
+            ) {
+                val input = makeStyledInput(ctx, slotName, "Mapping name").apply {
+                    maxLines = 1
+                    isSingleLine = true
+                }
+                val container = LinearLayout(ctx).apply {
+                    orientation = LinearLayout.VERTICAL
+                    setPadding(dp(16), dp(12), dp(16), dp(4))
+                    addView(input)
+                }
+                val renameDlg = AlertDialog.Builder(ctx)
+                    .setTitle("Rename mapping")
+                    .setView(container)
+                    .setPositiveButton(R.string.save) { _, _ ->
+                        val newName = input.text.toString().trim()
+                        if (newName.isNotEmpty()) {
+                            AppPreferences.setSlotName(this@FloatingOverlayService, targetPackage, slot, newName)
+                            if (slot == activeSlot) {
+                                pushProfileToEngine()
+                            }
+                            showOverlayToast("Renamed: $newName")
+                        }
+                        showMappingListDialog()
+                    }
+                    .setNegativeButton(R.string.cancel) { _, _ ->
+                        showMappingListDialog()
+                    }
+                    .create()
+                showManagedDialog(renameDlg)
+            }.apply {
+                contentDescription = "Rename"
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
+                    leftMargin = dp(8)
+                }
+            }
+            row.addView(renameBtn)
             if (count > 1) {
                 val deleteBtn = makePillButton(
                     ctx,
