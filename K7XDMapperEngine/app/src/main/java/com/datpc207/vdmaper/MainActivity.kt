@@ -1241,6 +1241,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         swSharp.isChecked = cur.sharpPixels
         swHard.isChecked = cur.hardDistanceSteps
 
+        fun updateEnabledState(enabled: Boolean) {
+            val a = if (enabled) 1f else 0.45f
+            seekScale.isEnabled = enabled; seekScale.alpha = a
+            seekLod.isEnabled = enabled; seekLod.alpha = a
+            swSharp.isEnabled = enabled; swSharp.alpha = a
+            swHard.isEnabled = enabled; swHard.alpha = a
+            tvScale.alpha = a
+            tvLod.alpha = a
+        }
+        updateEnabledState(cur.enabled)
+        swEnabled.setOnCheckedChangeListener { _, isChecked -> updateEnabledState(isChecked) }
+
         v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
             val s = TextureSettings(
@@ -1295,6 +1307,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         seekCon.progress = (cur.contrast - 50).coerceIn(0, 100)
         tvCon.text = getString(R.string.color_percent_value, cur.contrast.coerceIn(50, 150))
         seekCon.setOnSeekBarChangeListener(simpleSeekListener { tvCon.text = getString(R.string.color_percent_value, 50 + it) })
+
+        fun updateEnabledState(enabled: Boolean) {
+            val a = if (enabled) 1f else 0.45f
+            seekSat.isEnabled = enabled; seekSat.alpha = a
+            seekHue.isEnabled = enabled; seekHue.alpha = a
+            seekCon.isEnabled = enabled; seekCon.alpha = a
+            tvSat.alpha = a
+            tvHue.alpha = a
+            tvCon.alpha = a
+        }
+        updateEnabledState(cur.enabled)
+        sw.setOnCheckedChangeListener { _, isChecked -> updateEnabledState(isChecked) }
 
         v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
         v.findViewById<View>(R.id.btnSave).setOnClickListener {
