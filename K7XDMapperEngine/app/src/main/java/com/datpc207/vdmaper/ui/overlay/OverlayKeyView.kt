@@ -142,7 +142,7 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
         if (!showDelete) return false
         val cx = width - 11f * density
         val cy = 11f * density
-        val r = 14f * density
+        val r = 16f * density
         val dx = x - cx
         val dy = y - cy
         return (dx * dx + dy * dy) <= r * r

@@ -1480,14 +1480,16 @@ class FloatingOverlayService : Service() {
         onTap: () -> Unit
     ) {
         var downX = 0f; var downY = 0f; var startL = 0; var startT = 0; var startW = 0
-        var resizing = false; var moved = false
+        var resizing = false; var moved = false; var deleted = false
         view.setOnTouchListener { _, ev ->
             when (ev.actionMasked) {
                 MotionEvent.ACTION_DOWN -> {
                     if (view.isInDeleteBadge(ev.x, ev.y)) {
+                        deleted = true
                         onDelete()
                         return@setOnTouchListener true
                     }
+                    deleted = false
                     resizing = view.isInResizeCorner(ev.x, ev.y)
                     downX = ev.rawX; downY = ev.rawY
                     startL = lp.leftMargin; startT = lp.topMargin; startW = lp.width
@@ -1495,6 +1497,7 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_MOVE -> {
+                    if (deleted) return@setOnTouchListener true
                     val dx = (ev.rawX - downX).toInt()
                     val dy = (ev.rawY - downY).toInt()
                     if (abs(dx) > dp(5) || abs(dy) > dp(5)) moved = true
@@ -1512,7 +1515,15 @@ class FloatingOverlayService : Service() {
                     true
                 }
                 MotionEvent.ACTION_UP -> {
+                    if (deleted) {
+                        deleted = false
+                        return@setOnTouchListener true
+                    }
                     if (!moved && !resizing) onTap()
+                    true
+                }
+                MotionEvent.ACTION_CANCEL -> {
+                    deleted = false
                     true
                 }
                 else -> false
