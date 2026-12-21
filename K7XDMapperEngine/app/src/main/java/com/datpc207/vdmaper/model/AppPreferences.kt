@@ -700,6 +700,16 @@ object AppPreferences {
         enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("bubble_hidden", pkg), hidden).apply()
     }
 
+    fun isHintsVisible(context: Context, pkg: String): Boolean {
+        val prefs = enginePrefs(context)
+        val key = KeyPositionManager.settingKey("hints_visible", pkg)
+        return if (prefs.contains(key)) prefs.getBoolean(key, false) else getOverlayOpacity(context, pkg) > 0
+    }
+
+    fun setHintsVisible(context: Context, pkg: String, visible: Boolean) {
+        enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("hints_visible", pkg), visible).apply()
+    }
+
     fun getPointerLocation(context: Context, pkg: String): Boolean =
         enginePrefs(context).getBoolean(KeyPositionManager.settingKey("pointer_location", pkg), false)
 

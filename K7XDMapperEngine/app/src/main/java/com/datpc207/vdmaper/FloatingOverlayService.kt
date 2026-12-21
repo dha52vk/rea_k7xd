@@ -396,7 +396,8 @@ class FloatingOverlayService : Service() {
         updateDisplayMetrics()
         activeSlot = AppPreferences.getActiveSlot(this, targetPackage)
         overlayHidden = AppPreferences.isFloatingBubbleHidden(this, targetPackage)
-        hintsVisible = AppPreferences.getOverlayOpacity(this, targetPackage) > 0
+        hintsVisible = AppPreferences.isHintsVisible(this, targetPackage) &&
+            AppPreferences.getOverlayOpacity(this, targetPackage) > 0
         loadSlotData()
 
         // Ensure overlays stay hidden until foreground monitor confirms target game is active
@@ -539,7 +540,8 @@ class FloatingOverlayService : Service() {
             setupFloatingBubble()
             setupCrosshairOverlay()
             setupFpsOverlay()
-            hintsVisible = AppPreferences.getOverlayOpacity(this, targetPackage) > 0
+            hintsVisible = AppPreferences.isHintsVisible(this, targetPackage) &&
+                AppPreferences.getOverlayOpacity(this, targetPackage) > 0
             updateHintsOverlay()
             setupCursorOverlay()
             overlayHidden = AppPreferences.isFloatingBubbleHidden(this, targetPackage)
@@ -993,6 +995,7 @@ class FloatingOverlayService : Service() {
         ) {
             toggleMenu()
             hintsVisible = !hintsVisible
+            AppPreferences.setHintsVisible(this@FloatingOverlayService, targetPackage, hintsVisible)
             if (hintsVisible && AppPreferences.getOverlayOpacity(this@FloatingOverlayService, targetPackage) <= 0) {
                 AppPreferences.setOverlayOpacity(this@FloatingOverlayService, targetPackage, 50)
             }
@@ -2566,6 +2569,7 @@ class FloatingOverlayService : Service() {
                 }
                 setupFpsOverlay()
                 hintsVisible = seekOpacity.progress > 0
+                AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
                 updateHintsOverlay()
             }
             .setNegativeButton(R.string.cancel, null)
