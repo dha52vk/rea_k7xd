@@ -3153,10 +3153,6 @@ class FloatingOverlayService : Service() {
             } else {
                 setImageBitmap(renderBuiltInCursor(skinIdx, sz))
             }
-            if (lastCursorX >= 0f && lastCursorY >= 0f) {
-                translationX = lastCursorX
-                translationY = lastCursorY
-            }
         }
         val container = FrameLayout(this).apply {
             isClickable = false
@@ -3165,12 +3161,15 @@ class FloatingOverlayService : Service() {
             addView(iv, FrameLayout.LayoutParams(sz, sz, Gravity.TOP or Gravity.START))
         }
         val params = baseOverlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
+            sz,
+            sz,
             notFocusable = true,
             notTouchable = true
         ).apply {
             gravity = Gravity.TOP or Gravity.START
+            x = if (lastCursorX >= 0f) (lastCursorX.toInt() + 1).coerceAtLeast(0) else 0
+            y = if (lastCursorY >= 0f) (lastCursorY.toInt() + 1).coerceAtLeast(0) else 0
+            alpha = 1.0f
             title = "AF-Cursor"
         }
         cursorView = container
@@ -3220,13 +3219,14 @@ class FloatingOverlayService : Service() {
         if (visible) {
             val fx = x.toFloat()
             val fy = y.toFloat()
-            if (lastCursorX != fx) {
+            if (lastCursorX != fx || lastCursorY != fy) {
                 lastCursorX = fx
-                iv.translationX = fx
-            }
-            if (lastCursorY != fy) {
                 lastCursorY = fy
-                iv.translationY = fy
+                cursorParams?.let { cp ->
+                    cp.x = (x + 1).coerceAtLeast(0)
+                    cp.y = (y + 1).coerceAtLeast(0)
+                    cursorView?.let { cv -> runCatching { windowManager.updateViewLayout(cv, cp) } }
+                }
             }
         }
     }
