@@ -69,7 +69,7 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
     private val strokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF4A90D9.toInt()
         style = Paint.Style.STROKE
-        strokeWidth = 2.5f * density
+        strokeWidth = 1.25f * density
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
@@ -108,7 +108,7 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
     private val selectedStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = 0xFF00E5FF.toInt()
         style = Paint.Style.STROKE
-        strokeWidth = 3f * density
+        strokeWidth = 1.75f * density
     }
     private val crosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
@@ -170,7 +170,7 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
             ovalRect.set(inset, inset, w - inset, h - inset)
             canvas.drawOval(ovalRect, strokePaint)
         } else {
-            val inset = 2f * density
+            val inset = 1.25f * density
             ovalRect.set(inset, inset, w - inset, h - inset)
             canvas.drawOval(ovalRect, fillPaint)
             canvas.drawOval(ovalRect, strokePaint)
