@@ -50,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSmoothScroller
 import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.dha.axisforge.graphics.AngleTextureManager
@@ -384,6 +385,23 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         findViewById<View>(R.id.btnAbout).setOnClickListener { showAboutDialog() }
     }
 
+    private class CenterSmoothScroller(context: Context) : LinearSmoothScroller(context) {
+        override fun calculateDtToFit(
+            viewStart: Int,
+            viewEnd: Int,
+            boxStart: Int,
+            boxEnd: Int,
+            snapPreference: Int
+        ): Int = (boxStart + (boxEnd - boxStart) / 2) - (viewStart + (viewEnd - viewStart) / 2)
+    }
+
+    private fun smoothScrollCarouselTo(position: Int) {
+        val rv = gameCarouselRecycler ?: return
+        val lm = rv.layoutManager as? LinearLayoutManager ?: return
+        val scroller = CenterSmoothScroller(this).apply { targetPosition = position }
+        lm.startSmoothScroll(scroller)
+    }
+
     private fun setupLandscapeCarousel() {
         val rv = gameCarouselRecycler ?: return
         val lm = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
@@ -392,11 +410,25 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         snap.attachToRecyclerView(rv)
         carouselSnapHelper = snap
 
-        rv.post {
-            val cardW = dp(164)
-            val sidePad = ((rv.width - cardW) / 2).coerceAtLeast(0)
-            rv.setPadding(sidePad, 0, sidePad, 0)
-            updateCarouselCardVisuals()
+        rv.addOnLayoutChangeListener { _, left, top, right, bottom, _, _, _, _ ->
+            val w = right - left
+            val h = bottom - top
+            if (w <= 0 || h <= 0) return@addOnLayoutChangeListener
+            val sidePad = ((w - dp(164)) / 2).coerceAtLeast(0)
+            val vertPad = ((h - dp(144)) / 2).coerceAtLeast(0)
+            if (rv.paddingLeft != sidePad || rv.paddingRight != sidePad ||
+                rv.paddingTop != vertPad || rv.paddingBottom != vertPad
+            ) {
+                rv.setPadding(sidePad, vertPad, sidePad, vertPad)
+                rv.post {
+                    if (games.isNotEmpty()) {
+                        lm.scrollToPositionWithOffset(selectedGameIndex.coerceIn(0, games.lastIndex), 0)
+                    }
+                    updateCarouselCardVisuals()
+                }
+            } else {
+                updateCarouselCardVisuals()
+            }
         }
 
         rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
@@ -407,6 +439,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 if (pos != RecyclerView.NO_POSITION && pos in games.indices && pos != selectedGameIndex) {
                     selectedGameIndex = pos
                     updateSelectedGameLabel()
+                }
+            }
+
+            override fun onScrollStateChanged(recyclerView: RecyclerView, newState: Int) {
+                if (newState == RecyclerView.SCROLL_STATE_IDLE) {
+                    updateCarouselCardVisuals()
+                    val snapView = snap.findSnapView(lm) ?: return
+                    val pos = lm.getPosition(snapView)
+                    if (pos != RecyclerView.NO_POSITION && pos in games.indices) {
+                        selectedGameIndex = pos
+                        updateSelectedGameLabel()
+                    }
                 }
             }
         })
@@ -433,7 +477,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         if (target == selectedGameIndex) return
         selectedGameIndex = target
         updateSelectedGameLabel()
-        gameCarouselRecycler?.smoothScrollToPosition(target)
+        smoothScrollCarouselTo(target)
     }
 
     private fun updateSelectedGameLabel() {
@@ -801,7 +845,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             gameCarouselRecycler?.adapter = CarouselGameAdapter()
             gameCarouselRecycler?.post {
                 if (games.isNotEmpty()) {
-                    gameCarouselRecycler?.scrollToPosition(selectedGameIndex)
+                    (gameCarouselRecycler?.layoutManager as? LinearLayoutManager)
+                        ?.scrollToPositionWithOffset(selectedGameIndex, 0)
                     updateCarouselCardVisuals()
                 }
                 updateSelectedGameLabel()
@@ -1660,7 +1705,7 @@ gameRecycler?.adapter?.notifyDataSetChanged()
                 } else {
                     selectedGameIndex = position
                     updateSelectedGameLabel()
-                    gameCarouselRecycler?.smoothScrollToPosition(position)
+                    smoothScrollCarouselTo(position)
                 }
             }
         }
