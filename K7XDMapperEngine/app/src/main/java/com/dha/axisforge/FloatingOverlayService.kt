@@ -166,7 +166,7 @@ class FloatingOverlayService : Service() {
                         val fpsMode = (vmPacked and 1L) != 0L
                         val y = ((vmPacked ushr 1) and 0x7fffffffL).toInt()
                         val x = ((vmPacked ushr 32) and 0x7fffffffL).toInt()
-                        val cursorShouldShow = !overlayHidden && (!fpsMode || menuView != null || editMode)
+                        val cursorShouldShow = !fpsMode || menuView != null || editMode
                         updateCursorPosition(x, y, cursorShouldShow)
                     }
                 }
@@ -1079,7 +1079,7 @@ class FloatingOverlayService : Service() {
     private fun updateHintsOverlay() {
         hintsOverlay?.let { hudOverlay?.removeView(it) }
         hintsOverlay = null
-        if (!inGame || editMode || overlayHidden || !hintsVisible) return
+        if (!inGame || editMode || !hintsVisible) return
 
         val opacityPct = AppPreferences.getOverlayOpacity(this, targetPackage)
         if (opacityPct <= 0) return
@@ -3054,16 +3054,17 @@ class FloatingOverlayService : Service() {
     }
 
     private fun applyOverlayVisibility() {
-        val vis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
-        if (!editMode) bubbleView?.visibility = vis
+        val inGameVis = if (!inGame) View.GONE else View.VISIBLE
+        val bubbleVis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
+        if (!editMode) bubbleView?.visibility = bubbleVis
         if (inGame && !overlayHidden && !editMode) {
             scheduleBubbleAutoTuck()
         } else {
             mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
         }
-        crosshairView?.visibility = vis
-        fpsBadge?.visibility = vis
-        if (!inGame || overlayHidden) {
+        crosshairView?.visibility = inGameVis
+        fpsBadge?.visibility = inGameVis
+        if (!inGame) {
             lastCursorVisible = false
             cursorIcon?.visibility = View.GONE
             cursorView?.visibility = View.GONE
