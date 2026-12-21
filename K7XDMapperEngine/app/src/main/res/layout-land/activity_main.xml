@@ -41,10 +41,9 @@
         <ImageView
             android:layout_width="26dp"
             android:layout_height="26dp"
-            android:background="@drawable/bg_logo_circle"
-            android:clipToOutline="true"
             android:contentDescription="@string/about_product_name"
-            android:src="@mipmap/ic_launcher_round" />
+            android:scaleType="fitCenter"
+            android:src="@mipmap/app_icon_nobg" />
 
         <TextView
             android:id="@+id/titleText"

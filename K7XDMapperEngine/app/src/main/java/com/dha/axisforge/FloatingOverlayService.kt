@@ -756,20 +756,12 @@ class FloatingOverlayService : Service() {
             y = if (savedYRatio >= 0f) (savedYRatio * maxY).toInt().coerceIn(0, maxY) else (screenHeight / 3).coerceIn(0, maxY)
             title = "AF-Logo"
         }
-        val bubble = TextView(this).apply {
-            text = "AF"
-            textSize = 13f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
-            includeFontPadding = false
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+        val bubble = ImageView(this).apply {
+            setImageResource(R.mipmap.app_icon_nobg)
+            scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.menu_title)
             elevation = dp(6).toFloat()
-            background = GradientDrawable().apply {
-                shape = GradientDrawable.OVAL
-                setColor(BG_SURFACE)
-                setStroke((1.5f * resources.displayMetrics.density).toInt(), ACCENT_FORGE)
-            }
+            setBackgroundColor(Color.TRANSPARENT)
         }
         var initX = 0; var initY = 0; var downX = 0f; var downY = 0f; var moved = false
         bubble.setOnTouchListener { _, ev ->
