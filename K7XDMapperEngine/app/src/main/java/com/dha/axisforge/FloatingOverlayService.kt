@@ -1296,7 +1296,16 @@ class FloatingOverlayService : Service() {
                     pos.sizeRatio = newSize.toFloat() / screenWidth.coerceAtLeast(1)
                 },
                 onDelete = {
-                    positions.removeAt(idx)
+                    val removed = positions.removeAt(idx)
+                    if (removed.key == "KEY_HIDE_OVERLAY") {
+                        AppPreferences.keyPositionsPrefs(this).edit()
+                            .putString(KeyPositionManager.hideOverlayKey(targetPackage, activeSlot), "")
+                            .apply()
+                        pushProfileToEngine()
+                    } else if (removed.key == "KEY_SWITCH_MAPPING") {
+                        AppPreferences.setSwitchKey(this, targetPackage, "")
+                        pushProfileToEngine()
+                    }
                     selectedWidgetTag = null
                     rebuildEditorViews()
                 },
@@ -1306,13 +1315,13 @@ class FloatingOverlayService : Service() {
                     when (pos.key) {
                         "KEY_FPS_LOOK" -> showFpsConfigDialog(pos)
                         "KEY_WASD_JOYSTICK" -> showJoystickConfigDialog(pos)
-                        "KEY_HIDE_OVERLAY" -> showKeyCaptureDialog("Hide overlay key") { newKey ->
+                        "KEY_HIDE_OVERLAY" -> showKeyCaptureDialog("Hide overlay key", allowLeftClick = false) { newKey ->
                             AppPreferences.keyPositionsPrefs(this).edit()
                                 .putString(KeyPositionManager.hideOverlayKey(targetPackage, activeSlot), newKey)
                                 .apply()
                             rebuildEditorViews()
                         }
-                        "KEY_SWITCH_MAPPING" -> showKeyCaptureDialog("Switch mapping key") { newKey ->
+                        "KEY_SWITCH_MAPPING" -> showKeyCaptureDialog("Switch mapping key", allowLeftClick = false) { newKey ->
                             AppPreferences.setSwitchKey(this, targetPackage, newKey)
                             rebuildEditorViews()
                         }
@@ -2035,7 +2044,7 @@ class FloatingOverlayService : Service() {
         showManagedDialog(dlg)
     }
 
-    private fun showKeyCaptureDialog(title: String, onCaptured: (String) -> Unit) {
+    private fun showKeyCaptureDialog(title: String, allowLeftClick: Boolean = true, onCaptured: (String) -> Unit) {
         val ctx = dialogContext()
         val svc = ShizukuServiceManager.service
         runCatching { svc?.beginRawKeyCapture() }
@@ -2127,6 +2136,11 @@ class FloatingOverlayService : Service() {
                 if (completed || !dlg.isShowing) return
                 val captured = runCatching { svc?.takeCapturedRawKey() }.getOrNull()
                 if (!captured.isNullOrEmpty()) {
+                    if (!allowLeftClick && EvdevKeyMapper.normalize(captured) == "BTN_LEFT") {
+                        runCatching { svc?.beginRawKeyCapture() }
+                        mainHandler.postDelayed(this, 80L)
+                        return
+                    }
                     finishWith(captured)
                 } else {
                     mainHandler.postDelayed(this, 80L)

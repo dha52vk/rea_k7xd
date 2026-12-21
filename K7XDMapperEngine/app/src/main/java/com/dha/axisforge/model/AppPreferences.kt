@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.SharedPreferences
 import com.dha.axisforge.KeyMapProfile
 import com.dha.axisforge.KeyPositionManager
+import com.dha.axisforge.engine.EvdevKeyMapper
 import com.google.gson.Gson
 import org.json.JSONArray
 import org.json.JSONObject
@@ -1025,7 +1026,8 @@ object AppPreferences {
             fpsCamera = fpsCfg,
             joystick = joyCfg,
             virtualMouse = vmCfg,
-            hideOverlayKey = kp.getString(KeyPositionManager.hideOverlayKey(pkg, slot), "").orEmpty(),
+            hideOverlayKey = kp.getString(KeyPositionManager.hideOverlayKey(pkg, slot), "").orEmpty()
+                .let { if (EvdevKeyMapper.normalize(it) == "BTN_LEFT") "" else it },
             mapperToggleKey = kp.getString(KeyPositionManager.mapperToggleKey(pkg, slot), "").orEmpty(),
             mappingSwitchKey = getSwitchKey(context, pkg),
             autoTaps = autoTaps,
