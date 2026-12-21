@@ -1430,11 +1430,29 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             container.addView(row)
         }
         addRow(getString(R.string.permission_overlay), getString(R.string.permission_overlay_desc), Settings.canDrawOverlays(this)) {
-            btnOverlay.performClick()
+            if (!Settings.canDrawOverlays(this)) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
             dialog.dismiss()
         }
         addRow(getString(R.string.shizuku), getString(R.string.permission_shizuku_desc), ShizukuServiceManager.hasPermission()) {
-            btnShizuku.performClick()
+            when {
+                !ShizukuServiceManager.isShizukuInstalled(this) -> {
+                    AlertDialog.Builder(this)
+                        .setTitle(R.string.shizuku_not_installed)
+                        .setMessage(R.string.shizuku_install_message)
+                        .setPositiveButton(R.string.ok) { _, _ -> openUrl(SHIZUKU_PLAY_URL) }
+                        .setNegativeButton(R.string.cancel, null)
+                        .show()
+                }
+                !ShizukuServiceManager.isShizukuRunning() -> {
+                    Toast.makeText(this, R.string.permission_shizuku_not_running, Toast.LENGTH_LONG).show()
+                }
+                !ShizukuServiceManager.hasPermission() -> {
+                    ShizukuServiceManager.requestPermission()
+                }
+                else -> ShizukuServiceManager.bind(this)
+            }
             dialog.dismiss()
         }
         v.findViewById<View>(R.id.btnDismissMissingPerm).setOnClickListener { dialog.dismiss() }
