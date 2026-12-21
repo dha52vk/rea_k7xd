@@ -48,6 +48,8 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.WindowInsetsCompat
+import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
 import androidx.recyclerview.widget.LinearSmoothScroller
@@ -239,14 +241,31 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener)
         Shizuku.addBinderDeadListener(shizukuDeadListener)
         ShizukuServiceManager.addConnectionListener(shizukuConnListener)
+        applyImmersiveStatusBar()
     }
 
     override fun onResume() {
         super.onResume()
+        applyImmersiveStatusBar()
         updatePermissionUI()
         updatePeripheralUI()
         if (ShizukuServiceManager.isShizukuRunning() && ShizukuServiceManager.hasPermission()) {
             ShizukuServiceManager.bind(this)
+        }
+    }
+
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (hasFocus) applyImmersiveStatusBar()
+    }
+
+    private fun applyImmersiveStatusBar() {
+        val controller = WindowInsetsControllerCompat(window, window.decorView)
+        if (isLandscape) {
+            controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
+            controller.hide(WindowInsetsCompat.Type.statusBars())
+        } else {
+            controller.show(WindowInsetsCompat.Type.statusBars())
         }
     }
 
