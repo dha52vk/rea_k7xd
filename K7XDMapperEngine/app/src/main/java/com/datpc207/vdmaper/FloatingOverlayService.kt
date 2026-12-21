@@ -139,6 +139,9 @@ class FloatingOverlayService : Service() {
     private var lastEditorBgTapMs = 0L
     private var lastEditorBgTapX = 0f
     private var lastEditorBgTapY = 0f
+    private var editorPaletteX = -1
+    private var editorPaletteY = -1
+    private var editorPaletteCollapsed = false
     private var fpsMonitoring = false
     private var selectedWidgetTag: String? = null
     private var topWindowSeq = 0L
@@ -1110,6 +1113,9 @@ class FloatingOverlayService : Service() {
         }
 
         // Entering Edit Mode
+        editorPaletteX = -1
+        editorPaletteY = -1
+        editorPaletteCollapsed = false
         updateDisplayMetrics()
         removeViewSafe(menuView); menuView = null
         removeViewSafe(hintsOverlay); hintsOverlay = null
@@ -1361,138 +1367,243 @@ class FloatingOverlayService : Service() {
             )
         }
 
-        // Floating pill dock: scrollable tools on left | divider | pinned Cancel & Save on right
-        val dock = LinearLayout(this).apply {
+        // Draggable, collapsible floating key palette window
+        val paletteW = dp(248).coerceAtMost((screenWidth - dp(24)).coerceAtLeast(dp(180)))
+        val palette = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeCardBg(BG_SURFACE, 16)
+            elevation = dp(12).toFloat()
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+        }
+
+        // Compute initial/clamped position
+        val initX = if (editorPaletteX >= 0) {
+            editorPaletteX.coerceIn(0, (screenWidth - paletteW).coerceAtLeast(0))
+        } else {
+            ((screenWidth - paletteW) / 2).coerceAtLeast(0)
+        }
+        val initY = if (editorPaletteY >= 0) {
+            editorPaletteY.coerceIn(0, (screenHeight - dp(96)).coerceAtLeast(0))
+        } else {
+            dp(12)
+        }
+        val paletteLp = FrameLayout.LayoutParams(
+            paletteW,
+            FrameLayout.LayoutParams.WRAP_CONTENT
+        ).apply {
+            leftMargin = initX
+            topMargin = initY
+        }
+
+        // Draggable header bar: grip + title on left, collapse button on right
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(BG_SURFACE, 14)
-            elevation = dp(10).toFloat()
-            setPadding(dp(8), dp(6), dp(8), dp(6))
-        }
-        val toolbarScroll = HorizontalScrollView(this).apply {
-            isHorizontalScrollBarEnabled = false
-            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
-        }
-        val toolbar = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        fun addTool(labelRes: Int, onClick: () -> Unit) {
-            toolbar.addView(
-                makePillButton(this, getString(labelRes), BG_ELEVATED, heightDp = 40, radiusDp = 8, onClick = onClick).apply {
-                    layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply {
-                        marginEnd = dp(6)
-                    }
-                }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(38)
             )
         }
-        addTool(R.string.menu_tap) {
-            positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", 50f, 50f, dp(52)))
-            selectedWidgetTag = "pos_${positions.lastIndex}"
-            rebuildEditorViews()
+        val dragHandle = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+            contentDescription = "Drag key palette"
+            addView(ToolIconView(this@FloatingOverlayService, "grip", TEXT_MUTED).apply {
+                layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
+            })
+            addView(TextView(this@FloatingOverlayService).apply {
+                text = "Key palette"
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                typeface = Typeface.DEFAULT_BOLD
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            })
         }
-        addTool(R.string.menu_wasd) {
-            val existingIdx = positions.indexOfFirst { it.key == "KEY_WASD_JOYSTICK" }
-            if (existingIdx < 0) {
-                positions.add(KeyPositionManager.KeyPosition("KEY_WASD_JOYSTICK", 20f, 72f, dp(130)))
-                selectedWidgetTag = "pos_${positions.lastIndex}"
-            } else {
-                selectedWidgetTag = "pos_$existingIdx"
+        var dragDownX = 0f; var dragDownY = 0f; var dragStartL = 0; var dragStartT = 0
+        dragHandle.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> {
+                    dragDownX = ev.rawX; dragDownY = ev.rawY
+                    dragStartL = paletteLp.leftMargin; dragStartT = paletteLp.topMargin
+                    true
+                }
+                MotionEvent.ACTION_MOVE -> {
+                    val maxL = (screenWidth - palette.width.coerceAtLeast(paletteW)).coerceAtLeast(0)
+                    val maxT = (screenHeight - palette.height.coerceAtLeast(dp(80))).coerceAtLeast(0)
+                    paletteLp.leftMargin = (dragStartL + (ev.rawX - dragDownX).toInt()).coerceIn(0, maxL)
+                    paletteLp.topMargin = (dragStartT + (ev.rawY - dragDownY).toInt()).coerceIn(0, maxT)
+                    editorPaletteX = paletteLp.leftMargin
+                    editorPaletteY = paletteLp.topMargin
+                    palette.layoutParams = paletteLp
+                    true
+                }
+                MotionEvent.ACTION_UP -> true
+                else -> false
             }
-            rebuildEditorViews()
         }
-        addTool(R.string.menu_fps_view) {
-            val existingIdx = positions.indexOfFirst { it.key == "KEY_FPS_LOOK" }
-            if (existingIdx < 0) {
-                positions.add(KeyPositionManager.KeyPosition("KEY_FPS_LOOK", 72f, 50f, dp(56)))
-                selectedWidgetTag = "pos_${positions.lastIndex}"
-            } else {
-                selectedWidgetTag = "pos_$existingIdx"
+        val collapseBtn = TextView(this).apply {
+            text = if (editorPaletteCollapsed) "+" else "−"
+            textSize = 16f
+            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = if (editorPaletteCollapsed) "Expand palette" else "Collapse palette"
+            background = makeCardBg(BG_ELEVATED, 10)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener {
+                editorPaletteCollapsed = !editorPaletteCollapsed
+                rebuildEditorViews()
             }
-            rebuildEditorViews()
         }
-        addTool(R.string.menu_auto_tap) {
-            autoTaps.add(KeyPositionManager.AutoTapEntry("KEY_E", 10, 60f, 60f, false))
-            selectedWidgetTag = "at_${autoTaps.lastIndex}"
-            rebuildEditorViews()
-        }
-        addTool(R.string.menu_macro) {
-            macros.add(KeyPositionManager.MacroEntry("KEY_Q", "tap 500 500 50", 45f, 40f))
-            selectedWidgetTag = "macro_${macros.lastIndex}"
-            rebuildEditorViews()
-        }
-        addTool(R.string.menu_radial) {
-            radials.add(KeyPositionManager.RadialEntry("KEY_R", 100, 80f, 70f))
-            selectedWidgetTag = "radial_${radials.lastIndex}"
-            rebuildEditorViews()
-        }
-        addTool(R.string.menu_release_tap) {
-            releaseTaps.add(KeyPositionManager.ReleaseTapEntry("KEY_F", 100, 55f, 65f))
-            selectedWidgetTag = "rt_${releaseTaps.lastIndex}"
-            rebuildEditorViews()
-        }
-        addTool(R.string.menu_switch_mapping) {
-            val existingIdx = positions.indexOfFirst { it.key == "KEY_SWITCH_MAPPING" }
-            if (existingIdx < 0) {
-                positions.add(KeyPositionManager.KeyPosition("KEY_SWITCH_MAPPING", 15f, 25f, dp(52)))
-                selectedWidgetTag = "pos_${positions.lastIndex}"
-            } else {
-                selectedWidgetTag = "pos_$existingIdx"
+        header.addView(dragHandle)
+        header.addView(collapseBtn)
+        palette.addView(header)
+
+        // Collapsible 3×3 vector icon grid
+        if (!editorPaletteCollapsed) {
+            val grid = GridLayout(this).apply {
+                columnCount = 3
+                useDefaultMargins = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8) }
             }
-            rebuildEditorViews()
-        }
-        addTool(R.string.menu_hide_overlay) {
-            val existingIdx = positions.indexOfFirst { it.key == "KEY_HIDE_OVERLAY" }
-            if (existingIdx < 0) {
-                positions.add(KeyPositionManager.KeyPosition("KEY_HIDE_OVERLAY", 25f, 25f, dp(52)))
-                selectedWidgetTag = "pos_${positions.lastIndex}"
-            } else {
-                selectedWidgetTag = "pos_$existingIdx"
+            val gap = dp(6)
+            fun addTile(iconKind: String, label: String, accentColor: Int, row: Int, col: Int, onClick: () -> Unit) {
+                val tile = LinearLayout(this).apply {
+                    orientation = LinearLayout.VERTICAL
+                    gravity = Gravity.CENTER
+                    isClickable = true
+                    isFocusable = true
+                    contentDescription = label
+                    background = makeCardBg(BG_ELEVATED, 10)
+                    setPadding(dp(4), dp(6), dp(4), dp(6))
+                    addView(ToolIconView(this@FloatingOverlayService, iconKind, accentColor).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { bottomMargin = dp(4) }
+                    })
+                    addView(TextView(this@FloatingOverlayService).apply {
+                        text = label
+                        textSize = 11f
+                        setTextColor(Color.WHITE)
+                        gravity = Gravity.CENTER
+                        maxLines = 1
+                        ellipsize = TextUtils.TruncateAt.END
+                        includeFontPadding = false
+                    })
+                    setOnClickListener { onClick() }
+                }
+                tile.layoutParams = GridLayout.LayoutParams(
+                    GridLayout.spec(row),
+                    GridLayout.spec(col, 1f)
+                ).apply {
+                    width = 0
+                    height = dp(56)
+                    setMargins(
+                        if (col == 0) 0 else gap / 2,
+                        if (row == 0) 0 else gap,
+                        if (col == 2) 0 else gap / 2,
+                        0
+                    )
+                }
+                grid.addView(tile)
             }
-            rebuildEditorViews()
+
+            addTile("tap", "Tap", Color.WHITE, 0, 0) {
+                positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", 50f, 50f, dp(52)))
+                selectedWidgetTag = "pos_${positions.lastIndex}"
+                rebuildEditorViews()
+            }
+            addTile("wasd", "WASD", 0xFF4CAF50.toInt(), 0, 1) {
+                val existingIdx = positions.indexOfFirst { it.key == "KEY_WASD_JOYSTICK" }
+                if (existingIdx < 0) {
+                    positions.add(KeyPositionManager.KeyPosition("KEY_WASD_JOYSTICK", 20f, 72f, dp(130)))
+                    selectedWidgetTag = "pos_${positions.lastIndex}"
+                } else {
+                    selectedWidgetTag = "pos_$existingIdx"
+                }
+                rebuildEditorViews()
+            }
+            addTile("fps", "FPS", 0xFFFF9800.toInt(), 0, 2) {
+                val existingIdx = positions.indexOfFirst { it.key == "KEY_FPS_LOOK" }
+                if (existingIdx < 0) {
+                    positions.add(KeyPositionManager.KeyPosition("KEY_FPS_LOOK", 72f, 50f, dp(56)))
+                    selectedWidgetTag = "pos_${positions.lastIndex}"
+                } else {
+                    selectedWidgetTag = "pos_$existingIdx"
+                }
+                rebuildEditorViews()
+            }
+            addTile("auto", "Auto", 0xFF2196F3.toInt(), 1, 0) {
+                autoTaps.add(KeyPositionManager.AutoTapEntry("KEY_E", 10, 60f, 60f, false))
+                selectedWidgetTag = "at_${autoTaps.lastIndex}"
+                rebuildEditorViews()
+            }
+            addTile("macro", "Macro", 0xFFEF5350.toInt(), 1, 1) {
+                macros.add(KeyPositionManager.MacroEntry("KEY_Q", "tap 500 500 50", 45f, 40f))
+                selectedWidgetTag = "macro_${macros.lastIndex}"
+                rebuildEditorViews()
+            }
+            addTile("radial", "Radial", 0xFF94A3B8.toInt(), 1, 2) {
+                radials.add(KeyPositionManager.RadialEntry("KEY_R", 100, 80f, 70f))
+                selectedWidgetTag = "radial_${radials.lastIndex}"
+                rebuildEditorViews()
+            }
+            addTile("release", "Release", 0xFF00BCD4.toInt(), 2, 0) {
+                releaseTaps.add(KeyPositionManager.ReleaseTapEntry("KEY_F", 100, 55f, 65f))
+                selectedWidgetTag = "rt_${releaseTaps.lastIndex}"
+                rebuildEditorViews()
+            }
+            addTile("swap", "Swap", 0xFFFBBF24.toInt(), 2, 1) {
+                val existingIdx = positions.indexOfFirst { it.key == "KEY_SWITCH_MAPPING" }
+                if (existingIdx < 0) {
+                    positions.add(KeyPositionManager.KeyPosition("KEY_SWITCH_MAPPING", 15f, 25f, dp(52)))
+                    selectedWidgetTag = "pos_${positions.lastIndex}"
+                } else {
+                    selectedWidgetTag = "pos_$existingIdx"
+                }
+                rebuildEditorViews()
+            }
+            addTile("hide", "Hide", 0xFFBA68C8.toInt(), 2, 2) {
+                val existingIdx = positions.indexOfFirst { it.key == "KEY_HIDE_OVERLAY" }
+                if (existingIdx < 0) {
+                    positions.add(KeyPositionManager.KeyPosition("KEY_HIDE_OVERLAY", 25f, 25f, dp(52)))
+                    selectedWidgetTag = "pos_${positions.lastIndex}"
+                } else {
+                    selectedWidgetTag = "pos_$existingIdx"
+                }
+                rebuildEditorViews()
+            }
+            palette.addView(grid)
         }
 
-        toolbarScroll.addView(toolbar)
-        dock.addView(toolbarScroll)
-
-        // Subtle vertical divider before pinned actions
-        dock.addView(View(this).apply {
-            setBackgroundColor(0x26FFFFFF)
-            layoutParams = LinearLayout.LayoutParams(dp(1), dp(26)).apply {
-                leftMargin = dp(4)
-                rightMargin = dp(8)
-            }
-        })
-
-        // Right-pinned Cancel & Save (always visible)
-        dock.addView(
+        // Pinned footer: Cancel & Save
+        val footer = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(8) }
+        }
+        footer.addView(
             makePillButton(this, getString(R.string.cancel), BG_SECONDARY, heightDp = 40, radiusDp = 8) {
                 toggleEditMode(false, save = false)
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40)).apply {
-                    marginEnd = dp(6)
-                }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) }
             }
         )
-        dock.addView(
+        footer.addView(
             makePillButton(this, getString(R.string.save), ACCENT_PRIMARY, heightDp = 40, radiusDp = 8) {
                 toggleEditMode(false, save = true)
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.WRAP_CONTENT, dp(40))
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)
             }
         )
+        palette.addView(footer)
 
-        val maxDockW = (screenWidth - dp(24)).coerceAtLeast(dp(240))
-        root.addView(
-            dock,
-            FrameLayout.LayoutParams(
-                maxDockW,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.TOP or Gravity.CENTER_HORIZONTAL
-            ).apply {
-                topMargin = dp(10)
-            }
-        )
+        root.addView(palette, paletteLp)
     }
 
     private fun addSpecialWidget(
@@ -2852,6 +2963,115 @@ class FloatingOverlayService : Service() {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density + 0.5f).toInt()
+
+    private class ToolIconView(
+        context: Context,
+        private val kind: String,
+        private val accent: Int
+    ) : View(context) {
+        private val d = resources.displayMetrics.density
+        private val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            style = Paint.Style.STROKE
+            strokeWidth = 1.6f * d
+            strokeCap = Paint.Cap.ROUND
+            strokeJoin = Paint.Join.ROUND
+        }
+        private val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = accent
+            style = Paint.Style.FILL
+        }
+        private val path = Path()
+
+        override fun onDraw(canvas: Canvas) {
+            val w = width.toFloat()
+            val h = height.toFloat()
+            val cx = w / 2f
+            val cy = h / 2f
+            val r = minOf(w, h) * 0.36f
+            when (kind) {
+                "tap" -> {
+                    canvas.drawCircle(cx, cy, r, stroke)
+                    canvas.drawCircle(cx, cy, r * 0.35f, fill)
+                }
+                "wasd" -> {
+                    val o = r * 0.78f
+                    val dr = 1.8f * d
+                    canvas.drawCircle(cx, cy - o, dr, fill)
+                    canvas.drawCircle(cx, cy + o, dr, fill)
+                    canvas.drawCircle(cx - o, cy, dr, fill)
+                    canvas.drawCircle(cx + o, cy, dr, fill)
+                }
+                "fps" -> {
+                    canvas.drawCircle(cx, cy, r * 0.78f, stroke)
+                    canvas.drawLine(cx, cy - r * 1.15f, cx, cy - r * 0.45f, stroke)
+                    canvas.drawLine(cx, cy + r * 0.45f, cx, cy + r * 1.15f, stroke)
+                    canvas.drawLine(cx - r * 1.15f, cy, cx - r * 0.45f, cy, stroke)
+                    canvas.drawLine(cx + r * 0.45f, cy, cx + r * 1.15f, cy, stroke)
+                    canvas.drawCircle(cx, cy, 1.8f * d, fill)
+                }
+                "auto" -> {
+                    path.reset()
+                    path.moveTo(cx + r * 0.15f, cy - r)
+                    path.lineTo(cx - r * 0.55f, cy + r * 0.08f)
+                    path.lineTo(cx + r * 0.08f, cy + r * 0.08f)
+                    path.lineTo(cx - r * 0.15f, cy + r)
+                    path.lineTo(cx + r * 0.55f, cy - r * 0.08f)
+                    path.lineTo(cx - r * 0.08f, cy - r * 0.08f)
+                    path.close()
+                    canvas.drawPath(path, stroke)
+                }
+                "macro" -> {
+                    path.reset()
+                    path.moveTo(cx - r * 0.35f, cy - r * 0.55f)
+                    path.lineTo(cx - r * 0.9f, cy)
+                    path.lineTo(cx - r * 0.35f, cy + r * 0.55f)
+                    path.moveTo(cx + r * 0.35f, cy - r * 0.55f)
+                    path.lineTo(cx + r * 0.9f, cy)
+                    path.lineTo(cx + r * 0.35f, cy + r * 0.55f)
+                    canvas.drawPath(path, stroke)
+                }
+                "radial" -> {
+                    canvas.drawCircle(cx, cy, r * 0.85f, stroke)
+                    canvas.drawLine(cx, cy - r * 0.85f, cx, cy + r * 0.85f, stroke)
+                    canvas.drawLine(cx - r * 0.85f, cy, cx + r * 0.85f, cy, stroke)
+                }
+                "release" -> {
+                    canvas.drawLine(cx - r * 0.75f, cy + r * 0.65f, cx + r * 0.75f, cy + r * 0.65f, stroke)
+                    canvas.drawLine(cx, cy + r * 0.2f, cx, cy - r * 0.75f, stroke)
+                    path.reset()
+                    path.moveTo(cx - r * 0.45f, cy - r * 0.3f)
+                    path.lineTo(cx, cy - r * 0.75f)
+                    path.lineTo(cx + r * 0.45f, cy - r * 0.3f)
+                    canvas.drawPath(path, stroke)
+                }
+                "swap" -> {
+                    canvas.drawLine(cx - r * 0.8f, cy - r * 0.35f, cx + r * 0.8f, cy - r * 0.35f, stroke)
+                    canvas.drawLine(cx + r * 0.4f, cy - r * 0.72f, cx + r * 0.8f, cy - r * 0.35f, stroke)
+                    canvas.drawLine(cx + r * 0.8f, cy + r * 0.35f, cx - r * 0.8f, cy + r * 0.35f, stroke)
+                    canvas.drawLine(cx - r * 0.4f, cy + r * 0.72f, cx - r * 0.8f, cy + r * 0.35f, stroke)
+                }
+                "hide" -> {
+                    path.reset()
+                    path.moveTo(cx - r, cy)
+                    path.quadTo(cx, cy - r * 0.9f, cx + r, cy)
+                    path.quadTo(cx, cy + r * 0.9f, cx - r, cy)
+                    canvas.drawPath(path, stroke)
+                    canvas.drawLine(cx - r * 0.75f, cy + r * 0.75f, cx + r * 0.75f, cy - r * 0.75f, stroke)
+                }
+                "grip" -> {
+                    val dr = 1.4f * d
+                    val dx = 3.5f * d
+                    val dy = 4.5f * d
+                    for (ix in intArrayOf(-1, 1)) {
+                        for (iy in intArrayOf(-1, 0, 1)) {
+                            canvas.drawCircle(cx + ix * dx * 0.6f, cy + iy * dy, dr, fill)
+                        }
+                    }
+                }
+            }
+        }
+    }
 
     private class SwipeLineOverlayView(
         context: Context,
