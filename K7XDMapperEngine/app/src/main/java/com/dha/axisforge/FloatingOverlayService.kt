@@ -83,14 +83,15 @@ class FloatingOverlayService : Service() {
         private const val FG_POLL_INTERVAL_MS = 650L
         private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
-        // Compact overlay design tokens
-        private const val BG_SURFACE = 0xF0121614.toInt()
-        private const val BG_ELEVATED = 0xFF1F2623.toInt()
-        private const val BG_SECONDARY = 0xFF2C3330.toInt()
-        private const val STROKE_SUBTLE = 0x33FFFFFF
-        private const val ACCENT_PRIMARY = 0xFF1D4ED8.toInt()
-        private const val ACCENT_DANGER = 0xFFB91C1C.toInt()
-        private const val TEXT_MUTED = 0xFF94A3B8.toInt()
+        // Midnight Cobalt & Titanium Cyan overlay design tokens
+        private const val BG_SURFACE = 0xF00B1428.toInt()
+        private const val BG_ELEVATED = 0xFF0E1D3D.toInt()
+        private const val BG_SECONDARY = 0xFF13264D.toInt()
+        private const val STROKE_SUBTLE = 0xFF233B6B.toInt()
+        private const val ACCENT_PRIMARY = 0xFF2563EB.toInt()
+        private const val ACCENT_FORGE = 0xFF38BDF8.toInt()
+        private const val ACCENT_DANGER = 0xFFEF4444.toInt()
+        private const val TEXT_MUTED = 0xFF8FA3C7.toInt()
     }
 
     private lateinit var windowManager: WindowManager
@@ -324,9 +325,9 @@ class FloatingOverlayService : Service() {
                             text = "$fps FPS"
                             setTextColor(
                                 when {
-                                    fps >= 50 -> 0xFF4ADE80.toInt()
-                                    fps >= 30 -> 0xFFFBBF24.toInt()
-                                    else -> 0xFFF87171.toInt()
+                                    fps >= 50 -> 0xFF22C55E.toInt()
+                                    fps >= 30 -> 0xFFF59E0B.toInt()
+                                    else -> 0xFFEF4444.toInt()
                                 }
                             )
                         }
@@ -767,7 +768,7 @@ class FloatingOverlayService : Service() {
             background = GradientDrawable().apply {
                 shape = GradientDrawable.OVAL
                 setColor(BG_SURFACE)
-                setStroke((1.5f * resources.displayMetrics.density).toInt(), 0xFF3B82F6.toInt())
+                setStroke((1.5f * resources.displayMetrics.density).toInt(), ACCENT_FORGE)
             }
         }
         var initX = 0; var initY = 0; var downX = 0f; var downY = 0f; var moved = false
@@ -1009,7 +1010,7 @@ class FloatingOverlayService : Service() {
         addGridBtn(
             if (hintsVisible) "Hints: On" else "Hints: Off",
             1, 1,
-            bg = if (hintsVisible) 0xFF1E3A5F.toInt() else BG_ELEVATED
+            bg = if (hintsVisible) 0xFF1E3A8A.toInt() else BG_ELEVATED
         ) {
             toggleMenu()
             hintsVisible = !hintsVisible
@@ -2731,7 +2732,7 @@ class FloatingOverlayService : Service() {
                 v.background = GradientDrawable().apply {
                     shape = GradientDrawable.OVAL
                     setColor(c)
-                    setStroke(dp(if (c == chosenColor) 3 else 1), if (c == chosenColor) 0xFF3B82F6.toInt() else STROKE_SUBTLE)
+                    setStroke(dp(if (c == chosenColor) 3 else 1), if (c == chosenColor) ACCENT_FORGE else STROKE_SUBTLE)
                 }
             }
         }
@@ -2951,9 +2952,9 @@ class FloatingOverlayService : Service() {
             isClickable = false
             isFocusable = false
             isFocusableInTouchMode = false
-            setTextColor(0xFFF87171.toInt())
+            setTextColor(0xFFEF4444.toInt())
             setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = makeCardBg(0xCC121614.toInt(), 999)
+            background = makeCardBg(0xCC050914.toInt(), 999)
         }
         fpsBadge = tv
         ensureHudOverlay()?.addView(
