@@ -1330,6 +1330,7 @@ gameRecycler?.adapter?.notifyDataSetChanged()
         val dialog = AlertDialog.Builder(this).setView(v).create()
         val list = v.findViewById<LinearLayout>(R.id.exportMappingList)
         v.findViewById<TextView>(R.id.exportMappingTitle).setText(R.string.select_mappings_to_import)
+        v.findViewById<Button>(R.id.btnExportConfirm).setText(R.string.import_setting)
         val selected = mutableSetOf<Int>()
         slots.forEachIndexed { idx, (_, obj) ->
             selected.add(idx)
