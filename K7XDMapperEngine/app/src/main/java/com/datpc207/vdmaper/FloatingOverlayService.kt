@@ -29,6 +29,7 @@ import android.os.Build
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.SystemClock
 import android.provider.Settings
 import android.text.InputType
 import android.text.TextUtils
@@ -68,6 +69,7 @@ import java.io.File
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlin.math.abs
+import kotlin.math.hypot
 
 class FloatingOverlayService : Service() {
 
@@ -134,6 +136,9 @@ class FloatingOverlayService : Service() {
     private var overlayHidden = false
     private var bubbleTucked = false
     private val bubbleAutoTuckRunnable = Runnable { tuckFloatingBubble() }
+    private var lastEditorBgTapMs = 0L
+    private var lastEditorBgTapX = 0f
+    private var lastEditorBgTapY = 0f
     private var fpsMonitoring = false
     private var selectedWidgetTag: String? = null
     private var topWindowSeq = 0L
@@ -1151,11 +1156,33 @@ class FloatingOverlayService : Service() {
             FrameLayout.LayoutParams.MATCH_PARENT
         ))
 
-        // Tapping empty background deselects active key
-        root.setOnClickListener {
-            if (selectedWidgetTag != null) {
-                selectedWidgetTag = null
-                rebuildEditorViews()
+        // Tapping empty background deselects active key; double-tapping adds a new tap key
+        root.setOnTouchListener { _, ev ->
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN -> true
+                MotionEvent.ACTION_UP -> {
+                    val now = SystemClock.uptimeMillis()
+                    if ((now - lastEditorBgTapMs) <= 350L &&
+                        hypot(ev.x - lastEditorBgTapX, ev.y - lastEditorBgTapY) <= dp(32)
+                    ) {
+                        lastEditorBgTapMs = 0L
+                        val xPct = AppPreferences.ratioToPercent(ev.x / screenWidth.coerceAtLeast(1))
+                        val yPct = AppPreferences.ratioToPercent(ev.y / screenHeight.coerceAtLeast(1))
+                        positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", xPct, yPct, dp(52)))
+                        selectedWidgetTag = "pos_${positions.lastIndex}"
+                        rebuildEditorViews()
+                    } else {
+                        lastEditorBgTapMs = now
+                        lastEditorBgTapX = ev.x
+                        lastEditorBgTapY = ev.y
+                        if (selectedWidgetTag != null) {
+                            selectedWidgetTag = null
+                            rebuildEditorViews()
+                        }
+                    }
+                    true
+                }
+                else -> false
             }
         }
 
