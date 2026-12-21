@@ -1168,9 +1168,12 @@ class FloatingOverlayService : Service() {
                         lastEditorBgTapMs = 0L
                         val xPct = AppPreferences.ratioToPercent(ev.x / screenWidth.coerceAtLeast(1))
                         val yPct = AppPreferences.ratioToPercent(ev.y / screenHeight.coerceAtLeast(1))
-                        positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", xPct, yPct, dp(52)))
-                        selectedWidgetTag = "pos_${positions.lastIndex}"
+                        val newPos = KeyPositionManager.KeyPosition("KEY_SPACE", xPct, yPct, dp(52))
+                        positions.add(newPos)
+                        val newIdx = positions.lastIndex
+                        selectedWidgetTag = "pos_$newIdx"
                         rebuildEditorViews()
+                        showMappedKeyDialog(newPos, newIdx)
                     } else {
                         lastEditorBgTapMs = now
                         lastEditorBgTapX = ev.x
