@@ -399,17 +399,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
             }
             findViewById<View>(R.id.btnCloseOptions).setOnClickListener { closeLandscapeOptions() }
-            findViewById<View>(R.id.btnHintBack).setOnClickListener {
-                if (optionsOpen) closeLandscapeOptions() else finish()
-            }
-            findViewById<View>(R.id.btnHintSelect).setOnClickListener {
-                if (optionsOpen) {
-                    currentFocus?.takeIf { arcadeOptionViews.contains(it) }?.performClick()
-                        ?: activeOptionEntry?.let { launchGame(it) }
-                } else {
-                    games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
-                }
-            }
             optLaunch?.setOnClickListener {
                 activeOptionEntry?.let { launchGame(it) }
             }
