@@ -116,6 +116,7 @@ class FloatingOverlayService : Service() {
     private var bubbleView: View? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
     private var menuView: View? = null
+    private var hudOverlay: FrameLayout? = null
     private var hintsOverlay: FrameLayout? = null
     private var editorOverlay: FrameLayout? = null
     private var cursorView: FrameLayout? = null
@@ -593,15 +594,16 @@ class FloatingOverlayService : Service() {
     private fun removeAllOverlayViews() {
         removeViewSafe(bubbleView); bubbleView = null; bubbleParams = null
         removeViewSafe(menuView); menuView = null
-        removeViewSafe(hintsOverlay); hintsOverlay = null
+        removeViewSafe(hudOverlay); hudOverlay = null
+        hintsOverlay = null
         removeViewSafe(editorOverlay); editorOverlay = null
         removeViewSafe(cursorView); cursorView = null; cursorIcon = null; cursorParams = null
         lastCursorX = -1f
         lastCursorY = -1f
         lastCursorVisible = false
-        removeViewSafe(crosshairView); crosshairView = null
-        removeViewSafe(fpsBadge); fpsBadge = null
-        removeViewSafe(toastView); toastView = null
+        crosshairView = null
+        fpsBadge = null
+        toastView = null
         topWindowSeq = 0L
         cursorWindowSeq = -1L
         cursorElevateScheduled = false
@@ -1048,15 +1050,41 @@ class FloatingOverlayService : Service() {
         else -> defaultPx
     }
 
+    private fun ensureHudOverlay(): FrameLayout? {
+        if (!inGame) return null
+        val existing = hudOverlay
+        if (existing != null) return existing
+        val root = FrameLayout(this).apply {
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = true
+        ).apply {
+            title = "VDM-HUD"
+        }
+        hudOverlay = root
+        addViewSafe(root, params)
+        return root
+    }
+
     private fun updateHintsOverlay() {
-        removeViewSafe(hintsOverlay)
+        hintsOverlay?.let { hudOverlay?.removeView(it) }
         hintsOverlay = null
         if (!inGame || editMode || overlayHidden || !hintsVisible) return
 
         val opacityPct = AppPreferences.getOverlayOpacity(this, targetPackage)
         if (opacityPct <= 0) return
 
-        val root = FrameLayout(this)
+        val root = FrameLayout(this).apply {
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+        }
         val opacity = (opacityPct / 100f).coerceIn(0f, 1.0f)
         val scale = (AppPreferences.getOverlaySize(this, targetPackage) / 25f).coerceIn(0.5f, 2.5f)
         root.alpha = opacity
@@ -1089,15 +1117,14 @@ class FloatingOverlayService : Service() {
         }
 
         hintsOverlay = root
-        val params = baseOverlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            notFocusable = true,
-            notTouchable = true
-        ).apply {
-            title = "VDM-Hints"
-        }
-        addViewSafe(root, params)
+        ensureHudOverlay()?.addView(
+            root,
+            0,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     // --- Visual Keymap Editor ---
@@ -2807,7 +2834,9 @@ class FloatingOverlayService : Service() {
         val iv = cursorIcon ?: return
         if (lastCursorVisible != visible) {
             lastCursorVisible = visible
-            iv.visibility = if (visible) View.VISIBLE else View.GONE
+            val vis = if (visible) View.VISIBLE else View.GONE
+            iv.visibility = vis
+            cursorView?.visibility = vis
         }
         if (visible) {
             val fx = x.toFloat()
@@ -2824,7 +2853,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun setupCrosshairOverlay() {
-        removeViewSafe(crosshairView)
+        crosshairView?.let { hudOverlay?.removeView(it) }
         if (!inGame) {
             crosshairView = null
             return
@@ -2844,13 +2873,13 @@ class FloatingOverlayService : Service() {
             }
         }
         crosshairView = v
-        val params = baseOverlayParams(
-            WindowManager.LayoutParams.MATCH_PARENT,
-            WindowManager.LayoutParams.MATCH_PARENT,
-            notFocusable = true,
-            notTouchable = true
-        ).apply { title = "VDM-Crosshair" }
-        addViewSafe(v, params)
+        ensureHudOverlay()?.addView(
+            v,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
     }
 
     private fun setSystemPointerLocation(enabled: Boolean) {
@@ -2863,7 +2892,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun setupFpsOverlay() {
-        removeViewSafe(fpsBadge)
+        fpsBadge?.let { hudOverlay?.removeView(it) }
         fpsMonitoring = AppPreferences.getShowFps(this, targetPackage)
         mainHandler.removeCallbacks(fpsRunnable)
         if (!inGame || !fpsMonitoring) {
@@ -2885,24 +2914,23 @@ class FloatingOverlayService : Service() {
             background = makeCardBg(0xCC121614.toInt(), 999)
         }
         fpsBadge = tv
-        val params = baseOverlayParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            notFocusable = true,
-            notTouchable = true
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.START
-            x = dp(12)
-            y = dp(12)
-            title = "VDM-FPS"
-        }
-        addViewSafe(tv, params)
+        ensureHudOverlay()?.addView(
+            tv,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.START
+            ).apply {
+                leftMargin = dp(12)
+                bottomMargin = dp(12)
+            }
+        )
         mainHandler.post(fpsRunnable)
     }
 
     private fun showOverlayToast(message: String) {
         if (!inGame) return
-        removeViewSafe(toastView)
+        toastView?.let { hudOverlay?.removeView(it) }
         val tv = TextView(this).apply {
             text = message
             textSize = 13f
@@ -2915,21 +2943,20 @@ class FloatingOverlayService : Service() {
             setPadding(dp(18), dp(10), dp(18), dp(10))
             background = makeCardBg(BG_SURFACE, 999)
         }
-        val params = baseOverlayParams(
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            WindowManager.LayoutParams.WRAP_CONTENT,
-            notFocusable = true,
-            notTouchable = true
-        ).apply {
-            gravity = Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
-            y = dp(120)
-            title = "VDM-Toast"
-        }
         toastView = tv
-        addViewSafe(tv, params)
+        ensureHudOverlay()?.addView(
+            tv,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                bottomMargin = dp(120)
+            }
+        )
         mainHandler.postDelayed({
             if (toastView === tv) {
-                removeViewSafe(tv)
+                hudOverlay?.removeView(tv)
                 toastView = null
             }
         }, 2000L)
@@ -2948,6 +2975,7 @@ class FloatingOverlayService : Service() {
         if (!inGame || overlayHidden) {
             lastCursorVisible = false
             cursorIcon?.visibility = View.GONE
+            cursorView?.visibility = View.GONE
         }
         updateHintsOverlay()
     }
@@ -2975,7 +3003,8 @@ class FloatingOverlayService : Service() {
             }
             if (notTouchable && Build.VERSION.SDK_INT >= 31) {
                 val maxOpacity = if (::inputManager.isInitialized) inputManager.maximumObscuringOpacityForTouch else 0.8f
-                alpha = (maxOpacity - 0.02f).coerceIn(0.5f, 0.78f)
+                val targetCombined = (maxOpacity - 0.04f).coerceIn(0.4f, 0.76f)
+                alpha = (1f - kotlin.math.sqrt(1f - targetCombined)).coerceIn(0.3f, 0.55f)
             }
         }
     }
