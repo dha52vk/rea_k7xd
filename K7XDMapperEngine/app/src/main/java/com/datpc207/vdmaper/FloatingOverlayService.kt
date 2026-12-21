@@ -1595,18 +1595,28 @@ class FloatingOverlayService : Service() {
                     ACCENT_DANGER,
                     heightDp = 44
                 ) {
-                    AppPreferences.deleteSlot(this@FloatingOverlayService, targetPackage, slot)
-                    activeSlot = AppPreferences.getActiveSlot(this@FloatingOverlayService, targetPackage)
-                    loadSlotData()
-                    pushProfileToEngine()
-                    if (editMode) {
-                        selectedWidgetTag = null
-                        rebuildEditorViews()
-                    } else {
-                        updateHintsOverlay()
-                    }
-                    showOverlayToast("Deleted: $slotName")
-                    showMappingListDialog()
+                    val confirmDlg = AlertDialog.Builder(ctx)
+                        .setTitle(R.string.remove)
+                        .setMessage("Delete mapping \"$slotName\"?")
+                        .setPositiveButton(R.string.remove) { _, _ ->
+                            AppPreferences.deleteSlot(this@FloatingOverlayService, targetPackage, slot)
+                            activeSlot = AppPreferences.getActiveSlot(this@FloatingOverlayService, targetPackage)
+                            loadSlotData()
+                            pushProfileToEngine()
+                            if (editMode) {
+                                selectedWidgetTag = null
+                                rebuildEditorViews()
+                            } else {
+                                updateHintsOverlay()
+                            }
+                            showOverlayToast("Deleted: $slotName")
+                            showMappingListDialog()
+                        }
+                        .setNegativeButton(R.string.cancel) { _, _ ->
+                            showMappingListDialog()
+                        }
+                        .create()
+                    showManagedDialog(confirmDlg)
                 }.apply {
                     contentDescription = getString(R.string.remove)
                     setPadding(0, 0, 0, 0)
