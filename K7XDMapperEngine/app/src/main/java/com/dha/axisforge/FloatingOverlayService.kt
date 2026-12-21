@@ -60,8 +60,10 @@ import android.widget.Toast
 import androidx.core.app.NotificationCompat
 import com.dha.axisforge.engine.EvdevKeyMapper
 import com.dha.axisforge.engine.MacroEngine
+import com.dha.axisforge.graphics.AngleTextureManager
 import com.dha.axisforge.graphics.DisplayColorManager
 import com.dha.axisforge.graphics.FpsMonitor
+import com.dha.axisforge.graphics.ResolutionDpiManager
 import com.dha.axisforge.model.AppPreferences
 import com.dha.axisforge.service.ShizukuServiceManager
 import com.dha.axisforge.ui.overlay.OverlayKeyView
@@ -77,6 +79,7 @@ class FloatingOverlayService : Service() {
         const val EXTRA_TARGET_PACKAGE = "target_package"
         const val EXTRA_GAME_PACKAGE = "game_package"
         const val ACTION_SHOW_FLOATING_BUBBLE = "com.dha.axisforge.ACTION_SHOW_FLOATING_BUBBLE"
+        const val ACTION_STOP_APP = "com.dha.axisforge.ACTION_STOP_APP"
         private const val CHANNEL_ID = "axisforge_overlay"
         private const val NOTIF_ID = 101
         private const val TAG = "AxisForgeOverlay"
@@ -399,6 +402,18 @@ class FloatingOverlayService : Service() {
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        if (intent?.action == ACTION_STOP_APP) {
+            val appCtx = applicationContext
+            Thread {
+                runCatching { DisplayColorManager.reset(appCtx) }
+                runCatching { AngleTextureManager.restore(appCtx) }
+                runCatching { ResolutionDpiManager.reset() }
+                runCatching { ShizukuServiceManager.unbind(appCtx) }
+            }.apply { isDaemon = true }.start()
+            stopForeground(STOP_FOREGROUND_REMOVE)
+            stopSelf()
+            return START_NOT_STICKY
+        }
         if (intent?.action == ACTION_SHOW_FLOATING_BUBBLE) {
             overlayHidden = false
             AppPreferences.setFloatingBubbleHidden(this, targetPackage, false)
@@ -461,6 +476,7 @@ class FloatingOverlayService : Service() {
     }
 
     private fun startForegroundNotification() {
+        val loc = localizedContext()
         val nm = getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
         val ch = NotificationChannel(CHANNEL_ID, "AxisForge Engine", NotificationManager.IMPORTANCE_LOW)
         nm.createNotificationChannel(ch)
@@ -473,11 +489,22 @@ class FloatingOverlayService : Service() {
             showIntent,
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
+        val stopIntent = Intent(this, FloatingOverlayService::class.java).apply {
+            action = ACTION_STOP_APP
+        }
+        val stopPendingIntent = PendingIntent.getService(
+            this,
+            1,
+            stopIntent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
         val notif: Notification = NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(R.mipmap.ic_launcher)
             .setContentTitle("AxisForge")
-            .setContentText("AxisForge Engine Active")
-            .setContentIntent(showPendingIntent)
+            .setContentText(loc.getString(R.string.notif_tap_to_stop))
+            .setContentIntent(stopPendingIntent)
+            .addAction(0, loc.getString(R.string.notif_show_bubble), showPendingIntent)
+            .addAction(0, loc.getString(R.string.notif_stop_app), stopPendingIntent)
             .setOngoing(true)
             .build()
         if (Build.VERSION.SDK_INT >= 34) {

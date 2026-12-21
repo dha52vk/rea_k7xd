@@ -145,6 +145,9 @@ onrelease — các dòng sau chạy khi nhả"</string>
     <string name="mouse_polling_rate">Tần số quét chuột</string>
     <string name="mouse_sensitivity">Độ nhạy chuột</string>
     <string name="no_apps">Không có ứng dụng nào</string>
+    <string name="notif_show_bubble">Hiện biểu tượng nổi</string>
+    <string name="notif_stop_app">Dừng</string>
+    <string name="notif_tap_to_stop">Đang hoạt động · Chạm để dừng</string>
     <string name="open_website_failed">Không thể mở website</string>
     <string name="orientation_landscape">Ngang</string>
     <string name="orientation_portrait">Dọc</string>

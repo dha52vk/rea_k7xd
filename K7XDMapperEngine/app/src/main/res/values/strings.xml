@@ -161,6 +161,9 @@ Default [ms]: 50"</string>
     <string name="mouse_polling_rate">Mouse polling rate</string>
     <string name="mouse_sensitivity">Mouse sensitivity</string>
     <string name="no_apps">No apps available</string>
+    <string name="notif_show_bubble">Show floating icon</string>
+    <string name="notif_stop_app">Stop</string>
+    <string name="notif_tap_to_stop">Engine active · Tap to stop</string>
     <string name="ok">OK</string>
     <string name="open_website_failed">Could not open the website</string>
     <string name="orientation_landscape">Landscape</string>
