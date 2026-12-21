@@ -687,13 +687,16 @@
             android:paddingEnd="12dp">
 
             <TextView
-                android:layout_width="18dp"
+                android:layout_width="wrap_content"
                 android:layout_height="18dp"
+                android:minWidth="32dp"
+                android:paddingStart="6dp"
+                android:paddingEnd="6dp"
                 android:background="@drawable/bg_af_btn"
                 android:gravity="center"
-                android:text="B"
+                android:text="ESC"
                 android:textColor="@color/af_accent"
-                android:textSize="10sp"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
@@ -732,13 +735,16 @@
             android:paddingEnd="12dp">
 
             <TextView
-                android:layout_width="18dp"
+                android:layout_width="wrap_content"
                 android:layout_height="18dp"
+                android:minWidth="44dp"
+                android:paddingStart="7dp"
+                android:paddingEnd="7dp"
                 android:background="@drawable/bg_af_btn_primary"
                 android:gravity="center"
-                android:text="A"
+                android:text="ENTER"
                 android:textColor="@color/af_text"
-                android:textSize="10sp"
+                android:textSize="9sp"
                 android:textStyle="bold" />
 
             <TextView
