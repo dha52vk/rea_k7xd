@@ -19,9 +19,11 @@ import android.text.Editable
 import android.text.TextWatcher
 import android.view.Gravity
 import android.view.InputDevice
+import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
+import android.view.animation.DecelerateInterpolator
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -33,12 +35,14 @@ import android.widget.ListView
 import android.widget.PopupWindow
 import android.widget.RadioButton
 import android.widget.RadioGroup
+import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.appcompat.app.AppCompatActivity
 import androidx.appcompat.app.AppCompatDelegate
+import androidx.appcompat.widget.AppCompatButton
 import androidx.appcompat.widget.AppCompatRadioButton
 import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
@@ -46,6 +50,7 @@ import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
 import androidx.lifecycle.lifecycleScope
 import androidx.recyclerview.widget.LinearLayoutManager
+import androidx.recyclerview.widget.LinearSnapHelper
 import androidx.recyclerview.widget.RecyclerView
 import com.dha.axisforge.graphics.AngleTextureManager
 import com.dha.axisforge.graphics.DiagnosticsLogger
@@ -75,37 +80,38 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private lateinit var inputManager: InputManager
     private val games = mutableListOf<GameEntry>()
 
-    private lateinit var licenseState: TextView
     private lateinit var inputDeviceStatus: TextView
     private lateinit var btnOverlay: Button
     private lateinit var btnNotification: Button
     private lateinit var btnBattery: Button
     private lateinit var btnShizuku: Button
-
-    private lateinit var mainTabs: NavigationTabsLayout
-    private lateinit var tabExpand: ExpandSidebarButton
-    private lateinit var tabGame: NavigationTabView
-    private lateinit var tabConfig: NavigationTabView
-    private lateinit var tabResolution: NavigationTabView
-    private lateinit var tabSettings: NavigationTabView
-
-    private lateinit var gameTabContent: View
-    private lateinit var configTabContent: View
-    private lateinit var resolutionTabContent: View
-    private lateinit var settingsTabContainer: View
-
-    private lateinit var gameRecycler: RecyclerView
-    private lateinit var configRecycler: RecyclerView
-    private lateinit var resolutionRecycler: RecyclerView
     private lateinit var emptyHint: TextView
-    private lateinit var configEmptyHint: TextView
-    private lateinit var resolutionEmptyHint: TextView
 
-    private var sidebarExpanded = false
-    private var currentTab = 0
+    // Portrait views
+    private var gameRecycler: RecyclerView? = null
+
+    // Landscape console carousel views
+    private var landscapeCarouselGroup: View? = null
+    private var gameCarouselRecycler: RecyclerView? = null
+    private var tvSelectedGameName: TextView? = null
+    private var carouselActionsRow: View? = null
+    private var landscapeOptionsOverlay: View? = null
+    private var landscapeHeroPane: View? = null
+    private var landscapeOptionsPanel: View? = null
+    private var heroAppIcon: ImageView? = null
+    private var heroAppName: TextView? = null
+    private var optionsGameTitle: TextView? = null
+    private var optMappings: Button? = null
+    private var carouselSnapHelper: LinearSnapHelper? = null
+    private var selectedGameIndex = 0
+    private var optionsOpen = false
+    private var activeOptionEntry: GameEntry? = null
+    private var isLandscape = false
+
     private var pendingExportPkg: String? = null
     private var pendingExportSlots: List<Int> = emptyList()
     private var pendingImportPkg: String? = null
+    private var activeSettingsCursorGrid: GridLayout? = null
 
     private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
         if (requestCode == ShizukuServiceManager.REQUEST_CODE_PERMISSION) {
@@ -202,7 +208,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             lib.add(dest.absolutePath)
             AppPreferences.saveCursorLibrary(this, lib)
             AppPreferences.setSelectedCursorPath(this, dest.absolutePath)
-            setupCursorLibraryGrid(findViewById(R.id.cursorLibrary))
+            activeSettingsCursorGrid?.let { setupCursorLibraryGrid(it) }
         }.onFailure {
             Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
         }
@@ -215,11 +221,10 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
         inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
 
+        isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
         bindViews()
         setupHeader()
         setupPermissions()
-        setupTabs()
-        setupSettingsTab()
         loadGamesAndRefresh()
         updatePermissionUI()
         updatePeripheralUI()
@@ -280,69 +285,249 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         }
     }
 
-    private fun bindViews() {
-        licenseState = findViewById(R.id.licenseState)
-        licenseState.setText(R.string.license_valid)
-        licenseState.setTextColor(ContextCompat.getColor(this, R.color.vdm_ok))
+    override fun dispatchKeyEvent(event: KeyEvent): Boolean {
+        if (isLandscape && event.action == KeyEvent.ACTION_DOWN) {
+            if (optionsOpen) {
+                if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) {
+                    closeLandscapeOptions()
+                    return true
+                }
+            } else if (games.isNotEmpty() && currentFocus !is EditText) {
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A -> {
+                        shiftCarouselSelection(-1)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_RIGHT, KeyEvent.KEYCODE_D -> {
+                        shiftCarouselSelection(1)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE -> {
+                        games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
+                        return true
+                    }
+                }
+            }
+        }
+        return super.dispatchKeyEvent(event)
+    }
 
+    private fun bindViews() {
         inputDeviceStatus = findViewById(R.id.inputDeviceStatus)
         btnOverlay = findViewById(R.id.btnOverlay)
         btnNotification = findViewById(R.id.btnNotification)
         btnBattery = findViewById(R.id.btnBattery)
         btnShizuku = findViewById(R.id.btnShizuku)
-
-        mainTabs = findViewById(R.id.mainTabs)
-        tabExpand = findViewById(R.id.tabExpand)
-        tabGame = findViewById(R.id.tabGame)
-        tabConfig = findViewById(R.id.tabConfig)
-        tabResolution = findViewById(R.id.tabResolution)
-        tabSettings = findViewById(R.id.tabSettings)
-
-        gameTabContent = findViewById(R.id.gameTabContent)
-        configTabContent = findViewById(R.id.configTabContent)
-        resolutionTabContent = findViewById(R.id.resolutionTabContent)
-        settingsTabContainer = findViewById(R.id.settingsTabContainer)
-
-        gameRecycler = findViewById(R.id.gameRecycler)
-        configRecycler = findViewById(R.id.configRecycler)
-        resolutionRecycler = findViewById(R.id.resolutionRecycler)
         emptyHint = findViewById(R.id.emptyHint)
-        configEmptyHint = findViewById(R.id.configEmptyHint)
-        resolutionEmptyHint = findViewById(R.id.resolutionEmptyHint)
-
-        gameRecycler.layoutManager = LinearLayoutManager(this)
-        configRecycler.layoutManager = LinearLayoutManager(this)
-        resolutionRecycler.layoutManager = LinearLayoutManager(this)
-
-        findViewById<GameListScrollbar>(R.id.gameScrollbar).attachTo(gameRecycler)
-        findViewById<GameListScrollbar>(R.id.configScrollbar).attachTo(configRecycler)
-        findViewById<GameListScrollbar>(R.id.resolutionScrollbar).attachTo(resolutionRecycler)
-        findViewById<GameListScrollbar>(R.id.settingsScrollbar).attachTo(findViewById(R.id.settingsTabContent))
 
         findViewById<View>(R.id.addButton).setOnClickListener { showAppPickerDialog() }
         findViewById<View>(R.id.inputDeviceRow).setOnClickListener { showInputDevicesDialog() }
+
+        if (isLandscape) {
+            landscapeCarouselGroup = findViewById(R.id.landscapeCarouselGroup)
+            gameCarouselRecycler = findViewById(R.id.gameCarouselRecycler)
+            tvSelectedGameName = findViewById(R.id.tvSelectedGameName)
+            carouselActionsRow = findViewById(R.id.carouselActionsRow)
+            landscapeOptionsOverlay = findViewById(R.id.landscapeOptionsOverlay)
+            landscapeHeroPane = findViewById(R.id.landscapeHeroPane)
+            landscapeOptionsPanel = findViewById(R.id.landscapeOptionsPanel)
+            heroAppIcon = findViewById(R.id.heroAppIcon)
+            heroAppName = findViewById(R.id.heroAppName)
+            optionsGameTitle = findViewById(R.id.optionsGameTitle)
+            optMappings = findViewById(R.id.optMappings)
+
+            setupLandscapeCarousel()
+
+            findViewById<View>(R.id.btnCarouselLaunch).setOnClickListener {
+                games.getOrNull(selectedGameIndex)?.let { launchGame(it) }
+            }
+            findViewById<View>(R.id.btnCarouselOptions).setOnClickListener {
+                games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
+            }
+            findViewById<View>(R.id.btnCloseOptions).setOnClickListener { closeLandscapeOptions() }
+            findViewById<View>(R.id.optLaunch).setOnClickListener {
+                activeOptionEntry?.let { launchGame(it) }
+            }
+            optMappings?.setOnClickListener {
+                activeOptionEntry?.let { showSlotManagerDialog(it.packageName) }
+            }
+            findViewById<View>(R.id.optImport).setOnClickListener {
+                activeOptionEntry?.let {
+                    pendingImportPkg = it.packageName
+                    importMappingLauncher.launch(arrayOf("application/json", "*/*"))
+                }
+            }
+            findViewById<View>(R.id.optExport).setOnClickListener {
+                activeOptionEntry?.let { showExportMappingsDialog(it.packageName) }
+            }
+            findViewById<View>(R.id.optTexture).setOnClickListener {
+                activeOptionEntry?.let { showTextureSettingsDialog(it.packageName) }
+            }
+            findViewById<View>(R.id.optColors).setOnClickListener {
+                activeOptionEntry?.let { showColorSettingsDialog(it.packageName) }
+            }
+            findViewById<View>(R.id.optResolution).setOnClickListener {
+                activeOptionEntry?.let { showResolutionPickerDialog(it.packageName) }
+            }
+            findViewById<View>(R.id.optRemove).setOnClickListener {
+                activeOptionEntry?.let { confirmRemoveGame(it) }
+            }
+        } else {
+            gameRecycler = findViewById<RecyclerView>(R.id.gameRecycler).apply {
+                layoutManager = LinearLayoutManager(this@MainActivity)
+            }
+        }
     }
 
     private fun setupHeader() {
-        findViewById<ImageButton>(R.id.moreButton).setOnClickListener { anchor ->
-            val panel = LinearLayout(this).apply {
-                orientation = LinearLayout.VERTICAL
-                setBackgroundResource(R.drawable.bg_popup_panel)
-                val pad = dp(6)
-                setPadding(pad, pad, pad, pad)
-            }
-            val popup = PopupWindow(panel, dp(170), ViewGroup.LayoutParams.WRAP_CONTENT, true).apply {
-                elevation = dp(8).toFloat()
-            }
-            fun addItem(labelRes: Int, action: () -> Unit) {
-                val tv = layoutInflater.inflate(R.layout.item_popup_menu, panel, false) as TextView
-                tv.setText(labelRes)
-                tv.setOnClickListener { popup.dismiss(); action() }
-                panel.addView(tv)
-            }
-            addItem(R.string.about) { showAboutDialog() }
-            popup.showAsDropDown(anchor, -dp(120), dp(4))
+        findViewById<View>(R.id.btnSettings).setOnClickListener { showSettingsDialog() }
+        findViewById<View>(R.id.btnAbout).setOnClickListener { showAboutDialog() }
+    }
+
+    private fun setupLandscapeCarousel() {
+        val rv = gameCarouselRecycler ?: return
+        val lm = LinearLayoutManager(this, LinearLayoutManager.HORIZONTAL, false)
+        rv.layoutManager = lm
+        val snap = LinearSnapHelper()
+        snap.attachToRecyclerView(rv)
+        carouselSnapHelper = snap
+
+        rv.post {
+            val cardW = dp(164)
+            val sidePad = ((rv.width - cardW) / 2).coerceAtLeast(0)
+            rv.setPadding(sidePad, 0, sidePad, 0)
+            updateCarouselCardVisuals()
         }
+
+        rv.addOnScrollListener(object : RecyclerView.OnScrollListener() {
+            override fun onScrolled(recyclerView: RecyclerView, dx: Int, dy: Int) {
+                updateCarouselCardVisuals()
+                val snapView = snap.findSnapView(lm) ?: return
+                val pos = lm.getPosition(snapView)
+                if (pos != RecyclerView.NO_POSITION && pos in games.indices && pos != selectedGameIndex) {
+                    selectedGameIndex = pos
+                    updateSelectedGameLabel()
+                }
+            }
+        })
+    }
+
+    private fun updateCarouselCardVisuals() {
+        val rv = gameCarouselRecycler ?: return
+        val centerX = rv.width / 2f
+        if (centerX <= 0f) return
+        for (i in 0 until rv.childCount) {
+            val child = rv.getChildAt(i)
+            val childCenter = (child.left + child.right) / 2f
+            val distRatio = (kotlin.math.abs(centerX - childCenter) / centerX).coerceIn(0f, 1f)
+            val scale = 1f - 0.18f * distRatio
+            child.scaleX = scale
+            child.scaleY = scale
+            child.alpha = 1f - 0.45f * distRatio
+        }
+    }
+
+    private fun shiftCarouselSelection(delta: Int) {
+        if (games.isEmpty()) return
+        val target = (selectedGameIndex + delta).coerceIn(0, games.lastIndex)
+        if (target == selectedGameIndex) return
+        selectedGameIndex = target
+        updateSelectedGameLabel()
+        gameCarouselRecycler?.smoothScrollToPosition(target)
+    }
+
+    private fun updateSelectedGameLabel() {
+        val entry = games.getOrNull(selectedGameIndex)
+        tvSelectedGameName?.text = entry?.label.orEmpty()
+        carouselActionsRow?.visibility = if (entry != null) View.VISIBLE else View.GONE
+    }
+
+    private fun openLandscapeOptions(entry: GameEntry) {
+        val overlay = landscapeOptionsOverlay ?: return
+        val hero = landscapeHeroPane ?: return
+        val panel = landscapeOptionsPanel ?: return
+        val carousel = landscapeCarouselGroup ?: return
+
+        activeOptionEntry = entry
+        optionsOpen = true
+        heroAppIcon?.setImageDrawable(loadAppIcon(entry.packageName))
+        heroAppName?.text = entry.label
+        optionsGameTitle?.text = entry.label
+        refreshOptionsSlotLabel(entry.packageName)
+
+        overlay.visibility = View.VISIBLE
+        carousel.animate().alpha(0f).setDuration(180L).withEndAction {
+            if (optionsOpen) carousel.visibility = View.INVISIBLE
+        }.start()
+
+        val shiftX = (overlay.width * 0.28f).takeIf { it > 0f } ?: dp(140).toFloat()
+        hero.translationX = shiftX
+        hero.alpha = 0.6f
+        hero.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(280L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+
+        val panelShift = dp(48).toFloat()
+        panel.translationX = panelShift
+        panel.alpha = 0f
+        panel.animate()
+            .translationX(0f)
+            .alpha(1f)
+            .setDuration(260L)
+            .setStartDelay(60L)
+            .setInterpolator(DecelerateInterpolator())
+            .start()
+    }
+
+    private fun closeLandscapeOptions() {
+        val overlay = landscapeOptionsOverlay ?: return
+        val hero = landscapeHeroPane ?: return
+        val panel = landscapeOptionsPanel ?: return
+        val carousel = landscapeCarouselGroup ?: return
+        if (!optionsOpen) return
+        optionsOpen = false
+
+        carousel.visibility = View.VISIBLE
+        carousel.animate().alpha(1f).setDuration(220L).start()
+
+        val shiftX = (overlay.width * 0.28f).takeIf { it > 0f } ?: dp(140).toFloat()
+        panel.animate().translationX(dp(36).toFloat()).alpha(0f).setDuration(160L).start()
+        hero.animate()
+            .translationX(shiftX)
+            .alpha(0f)
+            .setDuration(220L)
+            .withEndAction {
+                if (!optionsOpen) {
+                    overlay.visibility = View.GONE
+                    hero.translationX = 0f
+                    hero.alpha = 1f
+                    panel.translationX = 0f
+                    panel.alpha = 1f
+                }
+            }.start()
+    }
+
+    private fun refreshOptionsSlotLabel(pkg: String) {
+        val active = AppPreferences.getActiveSlot(this, pkg)
+        val count = AppPreferences.getSlotCount(this, pkg)
+        optMappings?.text = "${AppPreferences.getSlotName(this, pkg, active)} ($count)"
+    }
+
+    private fun confirmRemoveGame(entry: GameEntry) {
+        AlertDialog.Builder(this)
+            .setTitle(R.string.remove)
+            .setMessage("Remove \"${entry.label}\"?")
+            .setPositiveButton(R.string.remove) { _, _ ->
+                games.removeAll { it.packageName == entry.packageName }
+                AppPreferences.saveGames(this@MainActivity, games)
+                if (optionsOpen) closeLandscapeOptions()
+                loadGamesAndRefresh()
+            }
+            .setNegativeButton(R.string.cancel, null)
+            .show()
     }
 
     private fun setupPermissions() {
@@ -408,43 +593,33 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         btn.setTextColor(ContextCompat.getColor(this, R.color.vdm_on_accent))
     }
 
-    private fun setupTabs() {
-        tabGame.setTabContent(null, ContextCompat.getDrawable(this, R.drawable.ic_tab_gamepad), getString(R.string.section_game_title))
-        tabConfig.setTabContent("\u21c4", null, getString(R.string.section_config_title))
-        tabResolution.setTabContent("\u26f6", null, getString(R.string.section_resolution_title))
-        tabSettings.setTabContent("\u2699\ufe0e", null, getString(R.string.section_setting_title))
-
-        val tabs = listOf(tabGame, tabConfig, tabResolution, tabSettings)
-        tabs.forEachIndexed { idx, tab ->
-            tab.setOnClickListener { selectTab(idx, true) }
+    private fun showSettingsDialog() {
+        val v = layoutInflater.inflate(R.layout.inline_cursor_settings, null)
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
+            setPadding(dp(14), dp(12), dp(14), dp(12))
+            addView(v)
         }
-        tabExpand.setOnClickListener {
-            sidebarExpanded = !sidebarExpanded
-            tabExpand.expanded = sidebarExpanded
-            tabs.forEach { it.expandedMode = sidebarExpanded }
-            val lp = mainTabs.layoutParams
-            if (resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE) {
-                lp.width = dp(if (sidebarExpanded) 168 else 56)
-                mainTabs.layoutParams = lp
-            }
-            mainTabs.post { mainTabs.selectTab(tabs[currentTab], false) }
+        val exitBtn = AppCompatButton(this).apply {
+            text = getString(R.string.exit_app)
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            setBackgroundResource(R.drawable.bg_af_btn_danger)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { topMargin = dp(12) }
         }
-        selectTab(0, false)
-    }
+        root.addView(exitBtn)
 
-    private fun selectTab(index: Int, animate: Boolean) {
-        currentTab = index
-        val tabs = listOf(tabGame, tabConfig, tabResolution, tabSettings)
-        val panels = listOf(gameTabContent, configTabContent, resolutionTabContent, settingsTabContainer)
-        val activeColor = ContextCompat.getColor(this, R.color.vdm_text)
-        val dimColor = ContextCompat.getColor(this, R.color.vdm_text_dim)
-        tabs.forEachIndexed { i, t -> t.setLabelColor(if (i == index) activeColor else dimColor) }
-        panels.forEachIndexed { i, p -> p.visibility = if (i == index) View.VISIBLE else View.GONE }
-        mainTabs.selectTab(tabs[index], animate)
-    }
+        val dlg = AlertDialog.Builder(this)
+            .setTitle(R.string.section_setting_title)
+            .setView(ScrollView(this).apply { addView(root) })
+            .setNegativeButton(R.string.close, null)
+            .create()
 
-    private fun setupSettingsTab() {
-        val themeGroup = findViewById<RadioGroup>(R.id.themeMode)
+        val themeGroup = v.findViewById<RadioGroup>(R.id.themeMode)
         when (AppPreferences.getThemeMode(this)) {
             "dark" -> themeGroup.check(R.id.themeDark)
             "light" -> themeGroup.check(R.id.themeLight)
@@ -460,7 +635,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             applySavedUiPreferences()
         }
 
-        val orientGroup = findViewById<RadioGroup>(R.id.orientationMode)
+        val orientGroup = v.findViewById<RadioGroup>(R.id.orientationMode)
         when (AppPreferences.getOrientationMode(this)) {
             "portrait" -> orientGroup.check(R.id.orientationPortrait)
             "landscape" -> orientGroup.check(R.id.orientationLandscape)
@@ -477,13 +652,13 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         }
 
         val langPairs = listOf(
-            findViewById<AppCompatRadioButton>(R.id.languageSystem) to "system",
-            findViewById<AppCompatRadioButton>(R.id.languageVietnamese) to "vi",
-            findViewById<AppCompatRadioButton>(R.id.languageEnglish) to "en",
-            findViewById<AppCompatRadioButton>(R.id.languagePortugueseBrazil) to "pt-BR",
-            findViewById<AppCompatRadioButton>(R.id.languageIndonesian) to "id",
-            findViewById<AppCompatRadioButton>(R.id.languageSpanish) to "es",
-            findViewById<AppCompatRadioButton>(R.id.languageThai) to "th"
+            v.findViewById<AppCompatRadioButton>(R.id.languageSystem) to "system",
+            v.findViewById<AppCompatRadioButton>(R.id.languageVietnamese) to "vi",
+            v.findViewById<AppCompatRadioButton>(R.id.languageEnglish) to "en",
+            v.findViewById<AppCompatRadioButton>(R.id.languagePortugueseBrazil) to "pt-BR",
+            v.findViewById<AppCompatRadioButton>(R.id.languageIndonesian) to "id",
+            v.findViewById<AppCompatRadioButton>(R.id.languageSpanish) to "es",
+            v.findViewById<AppCompatRadioButton>(R.id.languageThai) to "th"
         )
         val savedLang = AppPreferences.getLanguageMode(this).let { if (it == "in") "id" else it }
         langPairs.forEach { (rb, code) ->
@@ -496,33 +671,36 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
         }
 
-        val sizeLabel = findViewById<TextView>(R.id.sizeLabel)
+        val sizeLabel = v.findViewById<TextView>(R.id.sizeLabel)
         fun refreshCursorSizeLabel() {
             sizeLabel.text = getString(R.string.size_format, AppPreferences.getCursorSizePx(this))
         }
         refreshCursorSizeLabel()
-        findViewById<View>(R.id.btnSizeMinus).setOnClickListener {
+        v.findViewById<View>(R.id.btnSizeMinus).setOnClickListener {
             AppPreferences.setCursorSizePx(this, AppPreferences.getCursorSizePx(this) - 4)
             refreshCursorSizeLabel()
         }
-        findViewById<View>(R.id.btnSizePlus).setOnClickListener {
+        v.findViewById<View>(R.id.btnSizePlus).setOnClickListener {
             AppPreferences.setCursorSizePx(this, AppPreferences.getCursorSizePx(this) + 4)
             refreshCursorSizeLabel()
         }
 
-        setupCursorLibraryGrid(findViewById(R.id.cursorLibrary))
+        val cursorGrid = v.findViewById<GridLayout>(R.id.cursorLibrary)
+        activeSettingsCursorGrid = cursorGrid
+        setupCursorLibraryGrid(cursorGrid)
 
-        val debugSwitch = findViewById<SwitchCompat>(R.id.debugModeSwitch)
+        val debugSwitch = v.findViewById<SwitchCompat>(R.id.debugModeSwitch)
         debugSwitch.isChecked = AppPreferences.isDiagnosticsEnabled(this)
         debugSwitch.setOnCheckedChangeListener { _, checked ->
             AppPreferences.setDiagnosticsEnabled(this, checked)
             runCatching { ShizukuServiceManager.service?.setSupportDiagnosticsEnabled(checked) }
         }
-        findViewById<View>(R.id.btnExportDebug).setOnClickListener {
+        v.findViewById<View>(R.id.btnExportDebug).setOnClickListener {
             exportDebugLauncher.launch("debug.txt")
         }
 
-        findViewById<View>(R.id.btnExitApp).setOnClickListener {
+        exitBtn.setOnClickListener {
+            dlg.dismiss()
             stopService(Intent(this, FloatingOverlayService::class.java))
             lifecycleScope.launch(Dispatchers.IO) {
                 DisplayColorManager.reset(this@MainActivity)
@@ -532,6 +710,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             finishAffinity()
         }
+        dlg.setOnDismissListener { activeSettingsCursorGrid = null }
+        dlg.show()
     }
 
     private fun setupCursorLibraryGrid(grid: GridLayout) {
@@ -614,12 +794,22 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         games.addAll(AppPreferences.loadGames(this))
         val isEmpty = games.isEmpty()
         emptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
-        configEmptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
-        resolutionEmptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
 
-        gameRecycler.adapter = GameCardAdapter(0)
-        configRecycler.adapter = GameCardAdapter(1)
-        resolutionRecycler.adapter = GameCardAdapter(2)
+        if (isLandscape) {
+            selectedGameIndex = selectedGameIndex.coerceIn(0, (games.size - 1).coerceAtLeast(0))
+            landscapeCarouselGroup?.visibility = if (isEmpty) View.GONE else View.VISIBLE
+            gameCarouselRecycler?.adapter = CarouselGameAdapter()
+            gameCarouselRecycler?.post {
+                if (games.isNotEmpty()) {
+                    gameCarouselRecycler?.scrollToPosition(selectedGameIndex)
+                    updateCarouselCardVisuals()
+                }
+                updateSelectedGameLabel()
+            }
+            updateSelectedGameLabel()
+        } else {
+            gameRecycler?.adapter = PortraitGameAdapter()
+        }
     }
 
     private fun launchGame(entry: GameEntry) {
@@ -700,7 +890,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                     layoutParams = LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.WRAP_CONTENT, 1f)
                     setOnClickListener {
                         AppPreferences.setActiveSlot(this@MainActivity, pkg, slot)
-                        configRecycler.adapter?.notifyDataSetChanged()
+                        activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+                        gameRecycler?.adapter?.notifyDataSetChanged()
                         refresh()
                     }
                 }
@@ -715,7 +906,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                             .setView(et)
                             .setPositiveButton(R.string.save) { _, _ ->
                                 AppPreferences.setSlotName(this@MainActivity, pkg, slot, et.text.toString())
-                                configRecycler.adapter?.notifyDataSetChanged()
+                                activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+gameRecycler?.adapter?.notifyDataSetChanged()
                                 refresh()
                             }
                             .setNegativeButton(R.string.cancel, null)
@@ -731,7 +923,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         layoutParams = LinearLayout.LayoutParams(dp(40), dp(34))
                         setOnClickListener {
                             AppPreferences.deleteSlot(this@MainActivity, pkg, slot)
-                            configRecycler.adapter?.notifyDataSetChanged()
+                            activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+gameRecycler?.adapter?.notifyDataSetChanged()
                             refresh()
                         }
                     }
@@ -760,7 +953,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         Toast.makeText(this@MainActivity, getString(R.string.mapping_limit, AppPreferences.MAX_MAPPING_SLOTS), Toast.LENGTH_SHORT).show()
                     } else {
                         AppPreferences.setActiveSlot(this@MainActivity, pkg, created)
-                        configRecycler.adapter?.notifyDataSetChanged()
+                        activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+                        gameRecycler?.adapter?.notifyDataSetChanged()
                         refresh()
                     }
                 }
@@ -1016,7 +1210,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             if (existingCount == 0 && firstImportedSlot > 0) {
                 AppPreferences.setActiveSlot(this, pkg, firstImportedSlot)
             }
-            configRecycler.adapter?.notifyDataSetChanged()
+            activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+            gameRecycler?.adapter?.notifyDataSetChanged()
             Toast.makeText(this, R.string.import_done, Toast.LENGTH_SHORT).show()
             dialog.dismiss()
         }
@@ -1391,7 +1586,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         override fun onStopTrackingTouch(seekBar: SeekBar?) = Unit
     }
 
-    private inner class GameCardAdapter(private val mode: Int) : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+    private inner class PortraitGameAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
         override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
             val view = LayoutInflater.from(parent.context).inflate(R.layout.item_game_card, parent, false)
             return object : RecyclerView.ViewHolder(view) {}
@@ -1402,56 +1597,70 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
             val entry = games[position]
             val v = holder.itemView
-            val icon = loadAppIcon(entry.packageName)
-            v.findViewById<ImageView>(R.id.appIcon).setImageDrawable(icon)
-            v.findViewById<ImageView>(R.id.appBackground).setImageDrawable(icon)
-            v.findViewById<OutlinedTextView>(R.id.appName).text = entry.label
+            val active = AppPreferences.getActiveSlot(this@MainActivity, entry.packageName)
+            val count = AppPreferences.getSlotCount(this@MainActivity, entry.packageName)
+            val slotName = AppPreferences.getSlotName(this@MainActivity, entry.packageName, active)
 
-            val removeBtn = v.findViewById<View>(R.id.removeButton)
-            val menuBtn = v.findViewById<Button>(R.id.menuButton)
-            val secondaryBtn = v.findViewById<Button>(R.id.secondaryActionButton)
-            val launchBtn = v.findViewById<Button>(R.id.launchButton)
+            v.findViewById<ImageView>(R.id.appIcon).setImageDrawable(loadAppIcon(entry.packageName))
+            v.findViewById<TextView>(R.id.appName).text = entry.label
+            v.findViewById<TextView>(R.id.appMeta).text = "$slotName ($count)"
 
-            when (mode) {
-                0 -> { // Game tab
-                    removeBtn.visibility = View.VISIBLE
-                    menuBtn.visibility = View.GONE
-                    secondaryBtn.visibility = View.GONE
-                    launchBtn.setText(R.string.launch)
-                    removeBtn.setOnClickListener {
-                        games.removeAll { it.packageName == entry.packageName }
-                        AppPreferences.saveGames(this@MainActivity, games)
-                        loadGamesAndRefresh()
-                    }
-                    launchBtn.setOnClickListener { launchGame(entry) }
-                }
-                1 -> { // Config tab
-                    removeBtn.visibility = View.GONE
-                    menuBtn.visibility = View.VISIBLE
-                    val active = AppPreferences.getActiveSlot(this@MainActivity, entry.packageName)
-                    val count = AppPreferences.getSlotCount(this@MainActivity, entry.packageName)
-                    menuBtn.text = "${AppPreferences.getSlotName(this@MainActivity, entry.packageName, active)} ($count)"
-                    menuBtn.setOnClickListener { showSlotManagerDialog(entry.packageName) }
+            v.findViewById<View>(R.id.launchButton).setOnClickListener { launchGame(entry) }
+            v.findViewById<View>(R.id.btnMappings).setOnClickListener { showSlotManagerDialog(entry.packageName) }
+            v.findViewById<View>(R.id.btnConfigIo).setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(entry.label)
+                    .setItems(
+                        arrayOf(getString(R.string.import_setting), getString(R.string.export_setting))
+                    ) { _, which ->
+                        if (which == 0) {
+                            pendingImportPkg = entry.packageName
+                            importMappingLauncher.launch(arrayOf("application/json", "*/*"))
+                        } else {
+                            showExportMappingsDialog(entry.packageName)
+                        }
+                    }.show()
+            }
+            v.findViewById<View>(R.id.btnGraphics).setOnClickListener {
+                AlertDialog.Builder(this@MainActivity)
+                    .setTitle(entry.label)
+                    .setItems(
+                        arrayOf(
+                            getString(R.string.texture_downscale),
+                            getString(R.string.color_settings_button),
+                            getString(R.string.select_resolution)
+                        )
+                    ) { _, which ->
+                        when (which) {
+                            0 -> showTextureSettingsDialog(entry.packageName)
+                            1 -> showColorSettingsDialog(entry.packageName)
+                            else -> showResolutionPickerDialog(entry.packageName)
+                        }
+                    }.show()
+            }
+            v.findViewById<View>(R.id.removeButton).setOnClickListener { confirmRemoveGame(entry) }
+        }
+    }
 
-                    secondaryBtn.visibility = View.VISIBLE
-                    secondaryBtn.setText(R.string.import_setting)
-                    launchBtn.setText(R.string.export_setting)
-                    secondaryBtn.setOnClickListener {
-                        pendingImportPkg = entry.packageName
-                        importMappingLauncher.launch(arrayOf("application/json", "*/*"))
-                    }
-                    launchBtn.setOnClickListener { showExportMappingsDialog(entry.packageName) }
-                }
-                else -> { // Graphics tab
-                    removeBtn.visibility = View.GONE
-                    menuBtn.visibility = View.VISIBLE
-                    menuBtn.setText(R.string.texture_downscale)
-                    secondaryBtn.visibility = View.VISIBLE
-                    secondaryBtn.setText(R.string.color_settings_button)
-                    launchBtn.setText(R.string.select_resolution)
-                    menuBtn.setOnClickListener { showTextureSettingsDialog(entry.packageName) }
-                    secondaryBtn.setOnClickListener { showColorSettingsDialog(entry.packageName) }
-                    launchBtn.setOnClickListener { showResolutionPickerDialog(entry.packageName) }
+    private inner class CarouselGameAdapter : RecyclerView.Adapter<RecyclerView.ViewHolder>() {
+        override fun onCreateViewHolder(parent: ViewGroup, viewType: Int): RecyclerView.ViewHolder {
+            val view = LayoutInflater.from(parent.context).inflate(R.layout.item_game_carousel, parent, false)
+            return object : RecyclerView.ViewHolder(view) {}
+        }
+
+        override fun getItemCount(): Int = games.size
+
+        override fun onBindViewHolder(holder: RecyclerView.ViewHolder, position: Int) {
+            val entry = games[position]
+            val v = holder.itemView
+            v.findViewById<ImageView>(R.id.carouselAppIcon).setImageDrawable(loadAppIcon(entry.packageName))
+            v.setOnClickListener {
+                if (position == selectedGameIndex) {
+                    openLandscapeOptions(entry)
+                } else {
+                    selectedGameIndex = position
+                    updateSelectedGameLabel()
+                    gameCarouselRecycler?.smoothScrollToPosition(position)
                 }
             }
         }

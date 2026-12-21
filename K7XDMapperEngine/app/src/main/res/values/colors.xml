@@ -18,4 +18,13 @@
     <color name="vdm_text">#ffffffff</color>
     <color name="vdm_text_dim">#ffa9aeab</color>
     <color name="vdm_warn">#ffff9800</color>
+    <color name="af_bg">#ff0e1113</color>
+    <color name="af_surface">#ff161b1f</color>
+    <color name="af_surface_hi">#ff1f262c</color>
+    <color name="af_accent">#ff3b82f6</color>
+    <color name="af_ok">#ff22c55e</color>
+    <color name="af_danger">#ff991b1b</color>
+    <color name="af_text">#fff1f5f9</color>
+    <color name="af_text_muted">#ff94a3b8</color>
+    <color name="af_stroke">#ff28313a</color>
 </resources>
