@@ -84,10 +84,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private val games = mutableListOf<GameEntry>()
 
     private lateinit var inputDeviceStatus: TextView
-    private lateinit var btnOverlay: Button
-    private lateinit var btnNotification: Button
-    private lateinit var btnBattery: Button
-    private lateinit var btnShizuku: Button
+    private lateinit var btnPermissions: View
+    private lateinit var tvPermissionsBadge: TextView
     private lateinit var emptyHint: TextView
 
     // Portrait views
@@ -360,10 +358,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     private fun bindViews() {
         inputDeviceStatus = findViewById(R.id.inputDeviceStatus)
-        btnOverlay = findViewById(R.id.btnOverlay)
-        btnNotification = findViewById(R.id.btnNotification)
-        btnBattery = findViewById(R.id.btnBattery)
-        btnShizuku = findViewById(R.id.btnShizuku)
+        btnPermissions = findViewById(R.id.btnPermissions)
+        tvPermissionsBadge = findViewById(R.id.tvPermissionsBadge)
         emptyHint = findViewById(R.id.emptyHint)
 
         findViewById<View>(R.id.addButton).setOnClickListener { showAppPickerDialog() }
@@ -646,27 +642,107 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     private fun setupPermissions() {
-        btnOverlay.setOnClickListener {
-            if (!Settings.canDrawOverlays(this)) {
+        btnPermissions.setOnClickListener { showPermissionsDialog() }
+    }
+
+    private fun showPermissionsDialog() {
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_af_arcade_header)
+            setPadding(dp(14), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
+        }
+        header.addView(TextView(this).apply {
+            text = getString(R.string.permission_label)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        header.addView(closeBtn)
+        root.addView(header)
+
+        val dlg = AlertDialog.Builder(this).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        closeBtn.setOnClickListener { dlg.dismiss() }
+
+        val hasOverlay = Settings.canDrawOverlays(this)
+        val hasNotif = Build.VERSION.SDK_INT < 33 ||
+            ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+        val hasBattery = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
+        val hasShizuku = ShizukuServiceManager.hasPermission()
+
+        fun addPermRow(labelRes: Int, granted: Boolean, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_af_arcade_row)
+                setPadding(dp(14), 0, dp(12), 0)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(48)
+                ).apply { bottomMargin = dp(8) }
+                setOnClickListener {
+                    dlg.dismiss()
+                    onClick()
+                }
+            }
+            row.addView(TextView(this).apply {
+                setText(labelRes)
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+                textSize = 13f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(this).apply {
+                text = if (granted) "✓" else "!"
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+                textSize = 12f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                gravity = Gravity.CENTER
+                setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_danger)
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(24))
+            })
+            root.addView(row)
+        }
+
+        addPermRow(R.string.permission_overlay, hasOverlay) {
+            if (!hasOverlay) {
                 startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
             }
         }
-        btnNotification.setOnClickListener {
-            if (Build.VERSION.SDK_INT >= 33 &&
-                ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED
-            ) {
+        addPermRow(R.string.permission_notification, hasNotif) {
+            if (!hasNotif && Build.VERSION.SDK_INT >= 33) {
                 ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
             }
         }
-        btnBattery.setOnClickListener {
-            val pm = getSystemService(Context.POWER_SERVICE) as PowerManager
-            if (!pm.isIgnoringBatteryOptimizations(packageName)) {
+        addPermRow(R.string.permission_battery, hasBattery) {
+            if (!hasBattery) {
                 runCatching {
                     startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
                 }
             }
         }
-        btnShizuku.setOnClickListener {
+        addPermRow(R.string.shizuku, hasShizuku) {
             when {
                 !ShizukuServiceManager.isShizukuInstalled(this) -> {
                     AlertDialog.Builder(this)
@@ -687,26 +763,29 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 }
             }
         }
+        dlg.show()
     }
 
     private fun updatePermissionUI() {
-        if (!::btnOverlay.isInitialized) return
+        if (!::btnPermissions.isInitialized) return
         val hasOverlay = Settings.canDrawOverlays(this)
         val hasNotif = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val hasBattery = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
         val hasShizuku = ShizukuServiceManager.hasPermission()
 
-        stylePermissionButton(btnOverlay, hasOverlay)
-        stylePermissionButton(btnNotification, hasNotif)
-        stylePermissionButton(btnBattery, hasBattery)
-        stylePermissionButton(btnShizuku, hasShizuku)
-    }
-
-    private fun stylePermissionButton(btn: Button, granted: Boolean) {
-        btn.backgroundTintList = null
-        btn.setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_danger)
-        btn.setTextColor(ContextCompat.getColor(this, R.color.vdm_on_accent))
+        val grantedCount = listOf(hasOverlay, hasNotif, hasBattery, hasShizuku).count { it }
+        tvPermissionsBadge.text = if (isLandscape) {
+            "$grantedCount/4"
+        } else {
+            "$grantedCount/4 ${getString(R.string.permission_label)}"
+        }
+        val bgRes = when {
+            grantedCount >= 4 -> R.drawable.bg_pill_ok
+            grantedCount > 0 -> R.drawable.bg_pill_warn
+            else -> R.drawable.bg_pill_danger
+        }
+        btnPermissions.setBackgroundResource(bgRes)
     }
 
     private fun showSettingsDialog() {

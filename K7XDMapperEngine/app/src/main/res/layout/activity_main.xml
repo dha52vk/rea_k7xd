@@ -88,102 +88,36 @@
             android:textStyle="bold" />
     </LinearLayout>
 
-    <!-- Compact Permission Strip -->
+    <!-- Compact Permission Badge -->
     <LinearLayout
+        android:id="@+id/btnPermissions"
         android:layout_width="match_parent"
         android:layout_height="36dp"
         android:layout_marginTop="12dp"
-        android:orientation="horizontal">
+        android:background="@drawable/bg_pill_danger"
+        android:clickable="true"
+        android:focusable="true"
+        android:gravity="center"
+        android:orientation="horizontal"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp">
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnOverlay"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginEnd="4dp"
-            android:layout_weight="1"
-            android:autoSizeMaxTextSize="10sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeTextType="uniform"
-            android:background="@drawable/bg_pill_danger"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="2dp"
-            android:stateListAnimator="@null"
-            android:text="@string/permission_overlay"
-            android:textAllCaps="false"
-            android:textColor="@color/vdm_on_accent"
-            android:textSize="10sp" />
+        <ImageView
+            android:layout_width="16dp"
+            android:layout_height="16dp"
+            android:contentDescription="@string/permission_label"
+            android:src="@drawable/ic_permission_shield" />
 
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnNotification"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:autoSizeMaxTextSize="10sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeTextType="uniform"
-            android:background="@drawable/bg_pill_danger"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="2dp"
-            android:stateListAnimator="@null"
-            android:text="@string/permission_notification"
-            android:textAllCaps="false"
-            android:textColor="@color/vdm_on_accent"
-            android:textSize="10sp" />
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnBattery"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:autoSizeMaxTextSize="10sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeTextType="uniform"
-            android:background="@drawable/bg_pill_danger"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="2dp"
-            android:stateListAnimator="@null"
-            android:text="@string/permission_battery"
-            android:textAllCaps="false"
-            android:textColor="@color/vdm_on_accent"
-            android:textSize="10sp" />
-
-        <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnShizuku"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="4dp"
-            android:layout_weight="1"
-            android:autoSizeMaxTextSize="10sp"
-            android:autoSizeMinTextSize="7sp"
-            android:autoSizeTextType="uniform"
-            android:background="@drawable/bg_pill_danger"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:padding="2dp"
-            android:stateListAnimator="@null"
-            android:text="@string/shizuku"
-            android:textAllCaps="false"
-            android:textColor="@color/vdm_on_accent"
-            android:textSize="10sp" />
+        <TextView
+            android:id="@+id/tvPermissionsBadge"
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:fontFeatureSettings="tnum"
+            android:singleLine="true"
+            android:textColor="@color/af_text"
+            android:textSize="12sp"
+            android:textStyle="bold" />
     </LinearLayout>
 
     <!-- Games Header -->
