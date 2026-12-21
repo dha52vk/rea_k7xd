@@ -239,7 +239,7 @@
             <LinearLayout
                 android:id="@+id/carouselActionsRow"
                 android:layout_width="wrap_content"
-                android:layout_height="38dp"
+                android:layout_height="42dp"
                 android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
@@ -359,7 +359,7 @@
                 <!-- Bright Cobalt Header Bar (matches arcade reference) -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="40dp"
+                    android:layout_height="44dp"
                     android:background="@drawable/bg_af_arcade_header"
                     android:gravity="center_vertical"
                     android:orientation="horizontal"
@@ -426,8 +426,8 @@
                         <LinearLayout
                             android:id="@+id/optLaunch"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -456,8 +456,8 @@
                         <LinearLayout
                             android:id="@+id/optMappings"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -487,8 +487,8 @@
                         <LinearLayout
                             android:id="@+id/optImport"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -517,8 +517,8 @@
                         <LinearLayout
                             android:id="@+id/optExport"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -547,8 +547,8 @@
                         <LinearLayout
                             android:id="@+id/optTexture"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -577,8 +577,8 @@
                         <LinearLayout
                             android:id="@+id/optColors"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -607,8 +607,8 @@
                         <LinearLayout
                             android:id="@+id/optResolution"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
-                            android:layout_marginBottom="6dp"
+                            android:layout_height="48dp"
+                            android:layout_marginBottom="8dp"
                             android:background="@drawable/bg_af_arcade_row"
                             android:clickable="true"
                             android:focusable="true"
@@ -637,7 +637,7 @@
                         <LinearLayout
                             android:id="@+id/optRemove"
                             android:layout_width="match_parent"
-                            android:layout_height="44dp"
+                            android:layout_height="48dp"
                             android:background="@drawable/bg_af_arcade_row_danger"
                             android:clickable="true"
                             android:focusable="true"

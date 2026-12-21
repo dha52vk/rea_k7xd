@@ -717,26 +717,71 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
-            setPadding(dp(14), dp(12), dp(14), dp(12))
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+
+        // Midnight Cobalt arcade header bar
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_af_arcade_header)
+            setPadding(dp(14), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(12) }
+        }
+        val titleTv = TextView(this).apply {
+            text = getString(R.string.section_setting_title)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        header.addView(titleTv)
+        header.addView(closeBtn)
+
+        val scrollContent = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
             addView(v)
         }
         val exitBtn = AppCompatButton(this).apply {
             text = getString(R.string.exit_app)
             isAllCaps = false
-            setTextColor(Color.WHITE)
-            setBackgroundResource(R.drawable.bg_af_btn_danger)
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            textSize = 13f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            stateListAnimator = null
+            setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
             ).apply { topMargin = dp(12) }
         }
-        root.addView(exitBtn)
+        scrollContent.addView(exitBtn)
+
+        root.addView(header)
+        root.addView(
+            ScrollView(this).apply {
+                isVerticalScrollBarEnabled = false
+                addView(scrollContent)
+            },
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT)
+        )
 
         val dlg = AlertDialog.Builder(this)
-            .setTitle(R.string.section_setting_title)
-            .setView(ScrollView(this).apply { addView(root) })
-            .setNegativeButton(R.string.close, null)
+            .setView(root)
             .create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        closeBtn.setOnClickListener { dlg.dismiss() }
 
         val themeGroup = v.findViewById<RadioGroup>(R.id.themeMode)
         when (AppPreferences.getThemeMode(this)) {

@@ -61,8 +61,8 @@
 
         <TextView
             android:id="@+id/btnSettings"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_af_btn"
             android:clickable="true"
@@ -75,8 +75,8 @@
 
         <TextView
             android:id="@+id/btnAbout"
-            android:layout_width="38dp"
-            android:layout_height="38dp"
+            android:layout_width="40dp"
+            android:layout_height="40dp"
             android:background="@drawable/bg_af_btn"
             android:clickable="true"
             android:contentDescription="@string/about"
@@ -91,7 +91,7 @@
     <!-- Compact Permission Strip -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="32dp"
+        android:layout_height="36dp"
         android:layout_marginTop="12dp"
         android:orientation="horizontal">
 
@@ -206,7 +206,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/addButton"
             android:layout_width="wrap_content"
-            android:layout_height="36dp"
+            android:layout_height="40dp"
             android:background="@drawable/bg_af_btn_primary"
             android:insetTop="0dp"
             android:insetBottom="0dp"
