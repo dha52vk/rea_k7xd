@@ -32,38 +32,68 @@ class MacroEngine(
         Thread(r, "VDM-Macro").apply { isDaemon = true }
     }
 
-    private val activeMacros = mutableMapOf<String, AtomicBoolean>()
+    private class MacroRun(
+        val cancelled: AtomicBoolean = AtomicBoolean(false),
+        val keyHeld: AtomicBoolean = AtomicBoolean(true)
+    )
+
+    private val activeMacros = mutableMapOf<String, MacroRun>()
+    private val runningTasks = mutableSetOf<AtomicBoolean>()
 
     fun onMacroKeyDown(macroKey: String, script: String) {
         val normKey = EvdevKeyMapper.normalize(macroKey)
-        synchronized(activeMacros) {
-            if (activeMacros[normKey]?.get() == true) return
-            val running = AtomicBoolean(true)
-            activeMacros[normKey] = running
-            val (pressLines, _) = splitOnRelease(script)
-            executor.execute {
-                executeBlock(pressLines, running)
+        val (pressLines, _) = splitOnRelease(script)
+        val run = synchronized(activeMacros) {
+            if (activeMacros[normKey]?.keyHeld?.get() == true) return
+            val created = MacroRun()
+            activeMacros[normKey] = created
+            runningTasks.add(created.cancelled)
+            created
+        }
+        executor.execute {
+            try {
+                executeBlock(pressLines, run.cancelled, run.keyHeld, stopOnRelease = false)
+            } finally {
+                synchronized(activeMacros) {
+                    if (activeMacros[normKey] === run) activeMacros.remove(normKey)
+                    runningTasks.remove(run.cancelled)
+                }
             }
         }
     }
 
     fun onMacroKeyUp(macroKey: String, script: String) {
         val normKey = EvdevKeyMapper.normalize(macroKey)
-        val running = synchronized(activeMacros) { activeMacros.remove(normKey) }
-        running?.set(false)
+        synchronized(activeMacros) {
+            activeMacros.remove(normKey)?.keyHeld?.set(false)
+        }
         val (_, releaseLines) = splitOnRelease(script)
         if (releaseLines.isNotEmpty()) {
-            val relFlag = AtomicBoolean(true)
+            val relCancelled = AtomicBoolean(false)
+            synchronized(activeMacros) {
+                runningTasks.add(relCancelled)
+            }
             executor.execute {
-                executeBlock(releaseLines, relFlag)
+                try {
+                    executeBlock(releaseLines, relCancelled, AtomicBoolean(false), stopOnRelease = false)
+                } finally {
+                    synchronized(activeMacros) {
+                        runningTasks.remove(relCancelled)
+                    }
+                }
             }
         }
     }
 
     fun stopAll() {
         synchronized(activeMacros) {
-            activeMacros.values.forEach { it.set(false) }
+            activeMacros.values.forEach {
+                it.keyHeld.set(false)
+                it.cancelled.set(true)
+            }
+            runningTasks.forEach { it.set(true) }
             activeMacros.clear()
+            runningTasks.clear()
         }
     }
 
@@ -79,9 +109,15 @@ class MacroEngine(
         }
     }
 
-    private fun executeBlock(lines: List<String>, running: AtomicBoolean) {
+    private fun executeBlock(
+        lines: List<String>,
+        cancelled: AtomicBoolean,
+        keyHeld: AtomicBoolean,
+        stopOnRelease: Boolean
+    ) {
+        fun shouldContinue(): Boolean = !cancelled.get() && (!stopOnRelease || keyHeld.get())
         var i = 0
-        while (i < lines.size && running.get()) {
+        while (i < lines.size && shouldContinue()) {
             val tokens = lines[i].split(Regex("\\s+"))
             if (tokens.isEmpty()) {
                 i++
@@ -91,13 +127,15 @@ class MacroEngine(
             when (cmd) {
                 "loop" -> {
                     val maxIterations = tokens.getOrNull(1)?.toIntOrNull() ?: 0
+                    val isHoldLoop = maxIterations <= 0
+                    val loopStopOnRelease = stopOnRelease || isHoldLoop
                     val endIdx = findMatchingEndLoop(lines, i)
                     val body = if (endIdx > i) lines.subList(i + 1, endIdx) else emptyList()
                     var count = 0
-                    while (running.get() && (maxIterations <= 0 || count < maxIterations)) {
-                        executeBlock(body, running)
+                    while (!cancelled.get() && (!loopStopOnRelease || keyHeld.get()) && (isHoldLoop || count < maxIterations)) {
+                        executeBlock(body, cancelled, keyHeld, loopStopOnRelease)
                         count++
-                        if (maxIterations <= 0 && body.isEmpty()) break
+                        if (isHoldLoop && body.isEmpty()) break
                     }
                     i = if (endIdx > i) endIdx + 1 else lines.size
                 }
@@ -132,7 +170,7 @@ class MacroEngine(
                 }
                 "sleep" -> {
                     val ms = tokens.getOrNull(1)?.toLongOrNull()?.coerceAtLeast(0L) ?: 0L
-                    sleepInterruptible(ms, running)
+                    sleepInterruptible(ms, cancelled, keyHeld, stopOnRelease)
                     i++
                 }
                 "mouse" -> {
@@ -172,9 +210,14 @@ class MacroEngine(
         return lines.size
     }
 
-    private fun sleepInterruptible(totalMs: Long, running: AtomicBoolean) {
+    private fun sleepInterruptible(
+        totalMs: Long,
+        cancelled: AtomicBoolean,
+        keyHeld: AtomicBoolean,
+        stopOnRelease: Boolean
+    ) {
         var remaining = totalMs
-        while (remaining > 0 && running.get()) {
+        while (remaining > 0 && !cancelled.get() && (!stopOnRelease || keyHeld.get())) {
             val chunk = remaining.coerceAtMost(20L)
             try {
                 Thread.sleep(chunk)
