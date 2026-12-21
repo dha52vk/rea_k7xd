@@ -48,6 +48,7 @@ import androidx.appcompat.widget.SwitchCompat
 import androidx.core.app.ActivityCompat
 import androidx.core.content.ContextCompat
 import androidx.core.os.LocaleListCompat
+import androidx.core.view.ViewCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
 import androidx.lifecycle.lifecycleScope
@@ -228,6 +229,16 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         inputManager = getSystemService(Context.INPUT_SERVICE) as InputManager
 
         isLandscape = resources.configuration.orientation == Configuration.ORIENTATION_LANDSCAPE
+        if (!isLandscape) {
+            val rootLayout = findViewById<View>(R.id.rootLayout)
+            val basePad = dp(16)
+            ViewCompat.setOnApplyWindowInsetsListener(rootLayout) { v, insets ->
+                val bars = insets.getInsets(WindowInsetsCompat.Type.systemBars() or WindowInsetsCompat.Type.displayCutout())
+                v.setPadding(basePad + bars.left, basePad + bars.top, basePad + bars.right, basePad + bars.bottom)
+                insets
+            }
+            ViewCompat.requestApplyInsets(rootLayout)
+        }
         bindViews()
         setupHeader()
         setupPermissions()
@@ -260,6 +271,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     private fun applyImmersiveStatusBar() {
         val controller = WindowInsetsControllerCompat(window, window.decorView)
+        controller.isAppearanceLightStatusBars = false
         if (isLandscape) {
             controller.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
             controller.hide(WindowInsetsCompat.Type.statusBars())
