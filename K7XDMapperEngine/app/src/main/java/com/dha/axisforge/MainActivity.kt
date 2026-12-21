@@ -480,8 +480,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             val w = right - left
             val h = bottom - top
             if (w <= 0 || h <= 0) return@addOnLayoutChangeListener
-            val sidePad = ((w - dp(164)) / 2).coerceAtLeast(0)
-            val vertPad = ((h - dp(144)) / 2).coerceAtLeast(0)
+            val sidePad = ((w - dp(196)) / 2).coerceAtLeast(0)
+            val vertPad = ((h - dp(168)) / 2).coerceAtLeast(0)
             if (rv.paddingLeft != sidePad || rv.paddingRight != sidePad ||
                 rv.paddingTop != vertPad || rv.paddingBottom != vertPad
             ) {
@@ -529,11 +529,16 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         for (i in 0 until rv.childCount) {
             val child = rv.getChildAt(i)
             val childCenter = (child.left + child.right) / 2f
-            val distRatio = (kotlin.math.abs(centerX - childCenter) / centerX).coerceIn(0f, 1f)
-            val scale = 1f - 0.18f * distRatio
-            child.scaleX = scale
-            child.scaleY = scale
-            child.alpha = 1f - 0.45f * distRatio
+            val distRatio = (kotlin.math.abs(centerX - childCenter) / (centerX * 0.65f)).coerceIn(0f, 1f)
+            val cardScale = 1.06f - 0.28f * distRatio
+            child.scaleX = cardScale
+            child.scaleY = cardScale
+            child.alpha = 1f - 0.52f * distRatio
+            child.findViewById<View>(R.id.carouselAppIcon)?.let { icon ->
+                val iconScale = 1.08f - 0.22f * distRatio
+                icon.scaleX = iconScale
+                icon.scaleY = iconScale
+            }
         }
     }
 
