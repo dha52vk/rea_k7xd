@@ -8,18 +8,18 @@
     android:paddingStart="16dp"
     android:paddingTop="10dp"
     android:paddingEnd="16dp"
-    android:paddingBottom="12dp">
+    android:paddingBottom="10dp">
 
     <!-- Compact Single-Row Console Top Bar -->
     <LinearLayout
         android:layout_width="match_parent"
-        android:layout_height="42dp"
+        android:layout_height="40dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <ImageView
-            android:layout_width="28dp"
-            android:layout_height="28dp"
+            android:layout_width="26dp"
+            android:layout_height="26dp"
             android:background="@drawable/bg_logo_circle"
             android:clipToOutline="true"
             android:contentDescription="@string/about_product_name"
@@ -40,7 +40,7 @@
         <LinearLayout
             android:id="@+id/inputDeviceRow"
             android:layout_width="wrap_content"
-            android:layout_height="30dp"
+            android:layout_height="28dp"
             android:layout_marginEnd="8dp"
             android:background="@drawable/bg_af_btn"
             android:clickable="true"
@@ -54,18 +54,17 @@
                 android:id="@+id/inputDeviceStatus"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
+                android:ellipsize="end"
                 android:maxWidth="120dp"
                 android:singleLine="true"
-                android:ellipsize="end"
                 android:textColor="@color/af_text_muted"
                 android:textSize="11sp" />
         </LinearLayout>
 
-        <!-- Compact Permission Pills -->
         <Button
             android:id="@+id/btnOverlay"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_pill_danger"
             android:insetTop="0dp"
@@ -83,7 +82,7 @@
         <Button
             android:id="@+id/btnNotification"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_pill_danger"
             android:insetTop="0dp"
@@ -101,7 +100,7 @@
         <Button
             android:id="@+id/btnBattery"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="26dp"
             android:layout_marginEnd="4dp"
             android:background="@drawable/bg_pill_danger"
             android:insetTop="0dp"
@@ -119,7 +118,7 @@
         <Button
             android:id="@+id/btnShizuku"
             android:layout_width="wrap_content"
-            android:layout_height="28dp"
+            android:layout_height="26dp"
             android:background="@drawable/bg_pill_danger"
             android:insetTop="0dp"
             android:insetBottom="0dp"
@@ -141,7 +140,7 @@
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/addButton"
             android:layout_width="wrap_content"
-            android:layout_height="34dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_af_btn_primary"
             android:insetTop="0dp"
@@ -159,8 +158,8 @@
 
         <TextView
             android:id="@+id/btnSettings"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:layout_marginEnd="6dp"
             android:background="@drawable/bg_af_btn"
             android:clickable="true"
@@ -169,12 +168,12 @@
             android:gravity="center"
             android:text="⚙"
             android:textColor="@color/af_text"
-            android:textSize="15sp" />
+            android:textSize="14sp" />
 
         <TextView
             android:id="@+id/btnAbout"
-            android:layout_width="34dp"
-            android:layout_height="34dp"
+            android:layout_width="32dp"
+            android:layout_height="32dp"
             android:background="@drawable/bg_af_btn"
             android:clickable="true"
             android:contentDescription="@string/about"
@@ -182,7 +181,7 @@
             android:gravity="center"
             android:text="i"
             android:textColor="@color/af_text"
-            android:textSize="14sp"
+            android:textSize="13sp"
             android:textStyle="bold" />
     </LinearLayout>
 
@@ -191,10 +190,10 @@
         android:id="@+id/landscapeStage"
         android:layout_width="match_parent"
         android:layout_height="0dp"
-        android:layout_marginTop="8dp"
+        android:layout_marginTop="6dp"
         android:layout_weight="1">
 
-        <!-- Browse Layer: Horizontal Carousel + Fixed Selection Frame -->
+        <!-- Browse Layer: Horizontal Carousel + Fixed Center Selection Frame -->
         <LinearLayout
             android:id="@+id/landscapeCarouselGroup"
             android:layout_width="match_parent"
@@ -228,9 +227,9 @@
                 android:id="@+id/tvSelectedGameName"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginTop="10dp"
+                android:layout_marginTop="8dp"
                 android:ellipsize="end"
-                android:maxWidth="420dp"
+                android:maxWidth="440dp"
                 android:singleLine="true"
                 android:textColor="@color/af_text"
                 android:textSize="19sp"
@@ -239,8 +238,8 @@
             <LinearLayout
                 android:id="@+id/carouselActionsRow"
                 android:layout_width="wrap_content"
-                android:layout_height="40dp"
-                android:layout_marginTop="10dp"
+                android:layout_height="38dp"
+                android:layout_marginTop="8dp"
                 android:orientation="horizontal">
 
                 <androidx.appcompat.widget.AppCompatButton
@@ -251,7 +250,7 @@
                     android:background="@drawable/bg_af_btn_primary"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:minWidth="128dp"
+                    android:minWidth="124dp"
                     android:minHeight="0dp"
                     android:paddingStart="18dp"
                     android:paddingEnd="18dp"
@@ -269,7 +268,7 @@
                     android:background="@drawable/bg_af_btn"
                     android:insetTop="0dp"
                     android:insetBottom="0dp"
-                    android:minWidth="128dp"
+                    android:minWidth="124dp"
                     android:minHeight="0dp"
                     android:paddingStart="18dp"
                     android:paddingEnd="18dp"
@@ -293,7 +292,7 @@
             android:textSize="14sp"
             android:visibility="gone" />
 
-        <!-- Split Options Overlay: Selected Frame Animates Left, Options Slide In Right -->
+        <!-- Split Arcade Options Overlay: Selected Frame Moves Left, Arcade Stack Slides In Right -->
         <LinearLayout
             android:id="@+id/landscapeOptionsOverlay"
             android:layout_width="match_parent"
@@ -306,16 +305,16 @@
                 android:id="@+id/landscapeHeroPane"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_weight="0.40"
+                android:layout_weight="0.34"
                 android:gravity="center"
                 android:orientation="vertical"
                 android:padding="12dp">
 
                 <FrameLayout
-                    android:layout_width="160dp"
-                    android:layout_height="160dp"
+                    android:layout_width="156dp"
+                    android:layout_height="156dp"
                     android:background="@drawable/bg_af_frame"
-                    android:padding="14dp">
+                    android:padding="16dp">
 
                     <ImageView
                         android:id="@+id/heroAppIcon"
@@ -329,56 +328,88 @@
                     android:id="@+id/heroAppName"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:layout_marginTop="12dp"
+                    android:layout_marginTop="10dp"
                     android:ellipsize="end"
                     android:gravity="center"
                     android:maxLines="2"
                     android:textColor="@color/af_text"
-                    android:textSize="17sp"
+                    android:textSize="16sp"
                     android:textStyle="bold" />
             </LinearLayout>
 
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:layout_marginTop="8dp"
+                android:layout_marginBottom="8dp"
+                android:background="@color/af_stroke" />
+
+            <!-- Arcade Options Stack -->
             <LinearLayout
                 android:id="@+id/landscapeOptionsPanel"
                 android:layout_width="0dp"
                 android:layout_height="match_parent"
-                android:layout_marginStart="12dp"
-                android:layout_weight="0.60"
-                android:background="@drawable/bg_af_card"
+                android:layout_marginStart="14dp"
+                android:layout_weight="0.66"
                 android:orientation="vertical"
-                android:padding="14dp">
+                android:paddingTop="4dp"
+                android:paddingBottom="4dp">
 
+                <!-- Bright Cobalt Header Bar (matches arcade reference) -->
                 <LinearLayout
                     android:layout_width="match_parent"
-                    android:layout_height="38dp"
+                    android:layout_height="40dp"
+                    android:background="@drawable/bg_af_arcade_header"
                     android:gravity="center_vertical"
-                    android:orientation="horizontal">
+                    android:orientation="horizontal"
+                    android:paddingStart="14dp"
+                    android:paddingEnd="8dp">
 
                     <TextView
                         android:id="@+id/optionsGameTitle"
-                        android:layout_width="0dp"
+                        android:layout_width="wrap_content"
                         android:layout_height="wrap_content"
-                        android:layout_weight="1"
                         android:ellipsize="end"
+                        android:maxWidth="220dp"
                         android:singleLine="true"
                         android:textColor="@color/af_text"
-                        android:textSize="15sp"
+                        android:textSize="13sp"
                         android:textStyle="bold" />
 
                     <TextView
+                        android:id="@+id/optionsSlotBadge"
+                        android:layout_width="wrap_content"
+                        android:layout_height="22dp"
+                        android:layout_marginStart="8dp"
+                        android:background="@drawable/bg_af_hint_pill"
+                        android:gravity="center"
+                        android:paddingStart="8dp"
+                        android:paddingEnd="8dp"
+                        android:text="1"
+                        android:textColor="@color/af_text"
+                        android:textSize="11sp"
+                        android:textStyle="bold" />
+
+                    <View
+                        android:layout_width="0dp"
+                        android:layout_height="1dp"
+                        android:layout_weight="1" />
+
+                    <TextView
                         android:id="@+id/btnCloseOptions"
-                        android:layout_width="36dp"
-                        android:layout_height="36dp"
-                        android:background="@drawable/bg_af_btn"
+                        android:layout_width="30dp"
+                        android:layout_height="30dp"
                         android:clickable="true"
                         android:contentDescription="@string/close"
                         android:focusable="true"
                         android:gravity="center"
                         android:text="✕"
                         android:textColor="@color/af_text"
-                        android:textSize="14sp" />
+                        android:textSize="14sp"
+                        android:textStyle="bold" />
                 </LinearLayout>
 
+                <!-- Full-Width Stacked Arcade Rows -->
                 <ScrollView
                     android:layout_width="match_parent"
                     android:layout_height="0dp"
@@ -391,150 +422,333 @@
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
 
-                        <androidx.appcompat.widget.AppCompatButton
+                        <LinearLayout
                             android:id="@+id/optLaunch"
                             android:layout_width="match_parent"
                             android:layout_height="44dp"
-                            android:layout_marginBottom="8dp"
-                            android:background="@drawable/bg_af_btn_primary"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:stateListAnimator="@null"
-                            android:text="@string/launch"
-                            android:textAllCaps="false"
-                            android:textColor="@color/af_text"
-                            android:textSize="13sp"
-                            android:textStyle="bold" />
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/launch"
+                                android:textColor="@color/af_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="▸"
+                                android:textColor="@color/af_accent"
+                                android:textSize="14sp" />
+                        </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/optMappings"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:orientation="horizontal">
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optMappings"
+                            <TextView
+                                android:id="@+id/optMappingsLabel"
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginEnd="4dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:ellipsize="end"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:maxLines="1"
-                                android:stateListAnimator="@null"
                                 android:text="@string/section_config_title"
-                                android:textAllCaps="false"
                                 android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optImport"
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/optImport"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
+
+                            <TextView
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="4dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
                                 android:text="@string/import_setting"
-                                android:textAllCaps="false"
                                 android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/optExport"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:orientation="horizontal">
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optExport"
+                            <TextView
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginEnd="4dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
                                 android:text="@string/export_setting"
-                                android:textAllCaps="false"
                                 android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optTexture"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="4dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
-                                android:text="@string/texture_downscale"
-                                android:textAllCaps="false"
-                                android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
                         </LinearLayout>
 
                         <LinearLayout
+                            android:id="@+id/optTexture"
                             android:layout_width="match_parent"
-                            android:layout_height="wrap_content"
-                            android:layout_marginBottom="8dp"
-                            android:orientation="horizontal">
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optColors"
+                            <TextView
                                 android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginEnd="4dp"
+                                android:layout_height="wrap_content"
                                 android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
-                                android:text="@string/color_settings_button"
-                                android:textAllCaps="false"
+                                android:text="@string/texture_downscale"
                                 android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
 
-                            <androidx.appcompat.widget.AppCompatButton
-                                android:id="@+id/optResolution"
-                                android:layout_width="0dp"
-                                android:layout_height="44dp"
-                                android:layout_marginStart="4dp"
-                                android:layout_weight="1"
-                                android:background="@drawable/bg_af_btn"
-                                android:insetTop="0dp"
-                                android:insetBottom="0dp"
-                                android:stateListAnimator="@null"
-                                android:text="@string/select_resolution"
-                                android:textAllCaps="false"
-                                android:textColor="@color/af_text"
-                                android:textSize="12sp" />
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
                         </LinearLayout>
 
-                        <androidx.appcompat.widget.AppCompatButton
+                        <LinearLayout
+                            android:id="@+id/optColors"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/color_settings_button"
+                                android:textColor="@color/af_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
+                            android:id="@+id/optResolution"
+                            android:layout_width="match_parent"
+                            android:layout_height="44dp"
+                            android:layout_marginBottom="6dp"
+                            android:background="@drawable/bg_af_arcade_row"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/select_resolution"
+                                android:textColor="@color/af_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="⌄"
+                                android:textColor="@color/af_text_muted"
+                                android:textSize="16sp" />
+                        </LinearLayout>
+
+                        <LinearLayout
                             android:id="@+id/optRemove"
                             android:layout_width="match_parent"
-                            android:layout_height="42dp"
-                            android:background="@drawable/bg_af_btn_danger"
-                            android:insetTop="0dp"
-                            android:insetBottom="0dp"
-                            android:stateListAnimator="@null"
-                            android:text="@string/remove"
-                            android:textAllCaps="false"
-                            android:textColor="@color/af_text"
-                            android:textSize="12sp"
-                            android:textStyle="bold" />
+                            android:layout_height="44dp"
+                            android:background="@drawable/bg_af_arcade_row_danger"
+                            android:clickable="true"
+                            android:focusable="true"
+                            android:gravity="center_vertical"
+                            android:orientation="horizontal"
+                            android:paddingStart="16dp"
+                            android:paddingEnd="14dp">
+
+                            <TextView
+                                android:layout_width="0dp"
+                                android:layout_height="wrap_content"
+                                android:layout_weight="1"
+                                android:text="@string/remove"
+                                android:textColor="@color/af_text"
+                                android:textSize="13sp"
+                                android:textStyle="bold" />
+
+                            <TextView
+                                android:layout_width="wrap_content"
+                                android:layout_height="wrap_content"
+                                android:text="✕"
+                                android:textColor="@color/af_text"
+                                android:textSize="13sp" />
+                        </LinearLayout>
                     </LinearLayout>
                 </ScrollView>
             </LinearLayout>
         </LinearLayout>
     </FrameLayout>
+
+    <!-- Bottom Console Prompt Bar (matches arcade reference) -->
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="30dp"
+        android:layout_marginTop="4dp"
+        android:gravity="center_vertical"
+        android:orientation="horizontal">
+
+        <LinearLayout
+            android:id="@+id/btnHintBack"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:background="@drawable/bg_af_hint_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="12dp">
+
+            <TextView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:background="@drawable/bg_af_btn"
+                android:gravity="center"
+                android:text="B"
+                android:textColor="@color/af_accent"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="BACK"
+                android:textColor="@color/af_text_muted"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <View
+            android:layout_width="0dp"
+            android:layout_height="1dp"
+            android:layout_weight="1" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginEnd="14dp"
+            android:text="✚  NAVIGATE"
+            android:textColor="@color/af_text_muted"
+            android:textSize="10sp"
+            android:textStyle="bold" />
+
+        <LinearLayout
+            android:id="@+id/btnHintSelect"
+            android:layout_width="wrap_content"
+            android:layout_height="26dp"
+            android:background="@drawable/bg_af_hint_pill"
+            android:clickable="true"
+            android:focusable="true"
+            android:gravity="center_vertical"
+            android:paddingStart="8dp"
+            android:paddingEnd="12dp">
+
+            <TextView
+                android:layout_width="18dp"
+                android:layout_height="18dp"
+                android:background="@drawable/bg_af_btn_primary"
+                android:gravity="center"
+                android:text="A"
+                android:textColor="@color/af_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="6dp"
+                android:text="SELECT"
+                android:textColor="@color/af_text"
+                android:textSize="10sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+    </LinearLayout>
 </LinearLayout>

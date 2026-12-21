@@ -102,7 +102,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private var heroAppIcon: ImageView? = null
     private var heroAppName: TextView? = null
     private var optionsGameTitle: TextView? = null
-    private var optMappings: Button? = null
+    private var optionsSlotBadge: TextView? = null
+    private var optMappings: View? = null
+    private var optMappingsLabel: TextView? = null
+    private var optLaunch: View? = null
+    private var arcadeOptionViews: List<View> = emptyList()
     private var carouselSnapHelper: LinearSnapHelper? = null
     private var selectedGameIndex = 0
     private var optionsOpen = false
@@ -287,13 +291,27 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     override fun dispatchKeyEvent(event: KeyEvent): Boolean {
-        if (isLandscape && event.action == KeyEvent.ACTION_DOWN) {
+        if (isLandscape && event.action == KeyEvent.ACTION_DOWN && currentFocus !is EditText) {
             if (optionsOpen) {
-                if (event.keyCode == KeyEvent.KEYCODE_ESCAPE || event.keyCode == KeyEvent.KEYCODE_BACK) {
-                    closeLandscapeOptions()
-                    return true
+                when (event.keyCode) {
+                    KeyEvent.KEYCODE_ESCAPE, KeyEvent.KEYCODE_BACK, KeyEvent.KEYCODE_B -> {
+                        closeLandscapeOptions()
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_UP, KeyEvent.KEYCODE_W -> {
+                        moveArcadeOptionFocus(-1)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_DPAD_DOWN, KeyEvent.KEYCODE_S -> {
+                        moveArcadeOptionFocus(1)
+                        return true
+                    }
+                    KeyEvent.KEYCODE_ENTER, KeyEvent.KEYCODE_DPAD_CENTER, KeyEvent.KEYCODE_SPACE -> {
+                        currentFocus?.takeIf { arcadeOptionViews.contains(it) }?.performClick()
+                        return true
+                    }
                 }
-            } else if (games.isNotEmpty() && currentFocus !is EditText) {
+            } else if (games.isNotEmpty()) {
                 when (event.keyCode) {
                     KeyEvent.KEYCODE_DPAD_LEFT, KeyEvent.KEYCODE_A -> {
                         shiftCarouselSelection(-1)
@@ -311,6 +329,13 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
         }
         return super.dispatchKeyEvent(event)
+    }
+
+    private fun moveArcadeOptionFocus(delta: Int) {
+        if (arcadeOptionViews.isEmpty()) return
+        val curIdx = arcadeOptionViews.indexOf(currentFocus).takeIf { it >= 0 } ?: 0
+        val nextIdx = (curIdx + delta).coerceIn(0, arcadeOptionViews.lastIndex)
+        arcadeOptionViews[nextIdx].requestFocus()
     }
 
     private fun bindViews() {
@@ -335,7 +360,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             heroAppIcon = findViewById(R.id.heroAppIcon)
             heroAppName = findViewById(R.id.heroAppName)
             optionsGameTitle = findViewById(R.id.optionsGameTitle)
+            optionsSlotBadge = findViewById(R.id.optionsSlotBadge)
             optMappings = findViewById(R.id.optMappings)
+            optMappingsLabel = findViewById(R.id.optMappingsLabel)
+            optLaunch = findViewById(R.id.optLaunch)
+
+            val vImport = findViewById<View>(R.id.optImport)
+            val vExport = findViewById<View>(R.id.optExport)
+            val vTexture = findViewById<View>(R.id.optTexture)
+            val vColors = findViewById<View>(R.id.optColors)
+            val vRes = findViewById<View>(R.id.optResolution)
+            val vRemove = findViewById<View>(R.id.optRemove)
+            arcadeOptionViews = listOfNotNull(optLaunch, optMappings, vImport, vExport, vTexture, vColors, vRes, vRemove)
 
             setupLandscapeCarousel()
 
@@ -346,31 +382,42 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
             }
             findViewById<View>(R.id.btnCloseOptions).setOnClickListener { closeLandscapeOptions() }
-            findViewById<View>(R.id.optLaunch).setOnClickListener {
+            findViewById<View>(R.id.btnHintBack).setOnClickListener {
+                if (optionsOpen) closeLandscapeOptions() else finish()
+            }
+            findViewById<View>(R.id.btnHintSelect).setOnClickListener {
+                if (optionsOpen) {
+                    currentFocus?.takeIf { arcadeOptionViews.contains(it) }?.performClick()
+                        ?: activeOptionEntry?.let { launchGame(it) }
+                } else {
+                    games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
+                }
+            }
+            optLaunch?.setOnClickListener {
                 activeOptionEntry?.let { launchGame(it) }
             }
             optMappings?.setOnClickListener {
                 activeOptionEntry?.let { showSlotManagerDialog(it.packageName) }
             }
-            findViewById<View>(R.id.optImport).setOnClickListener {
+            vImport.setOnClickListener {
                 activeOptionEntry?.let {
                     pendingImportPkg = it.packageName
                     importMappingLauncher.launch(arrayOf("application/json", "*/*"))
                 }
             }
-            findViewById<View>(R.id.optExport).setOnClickListener {
+            vExport.setOnClickListener {
                 activeOptionEntry?.let { showExportMappingsDialog(it.packageName) }
             }
-            findViewById<View>(R.id.optTexture).setOnClickListener {
+            vTexture.setOnClickListener {
                 activeOptionEntry?.let { showTextureSettingsDialog(it.packageName) }
             }
-            findViewById<View>(R.id.optColors).setOnClickListener {
+            vColors.setOnClickListener {
                 activeOptionEntry?.let { showColorSettingsDialog(it.packageName) }
             }
-            findViewById<View>(R.id.optResolution).setOnClickListener {
+            vRes.setOnClickListener {
                 activeOptionEntry?.let { showResolutionPickerDialog(it.packageName) }
             }
-            findViewById<View>(R.id.optRemove).setOnClickListener {
+            vRemove.setOnClickListener {
                 activeOptionEntry?.let { confirmRemoveGame(it) }
             }
         } else {
@@ -523,6 +570,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             .setDuration(260L)
             .setStartDelay(60L)
             .setInterpolator(DecelerateInterpolator())
+            .withEndAction {
+                if (optionsOpen) optLaunch?.requestFocus()
+            }
             .start()
     }
 
@@ -557,7 +607,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun refreshOptionsSlotLabel(pkg: String) {
         val active = AppPreferences.getActiveSlot(this, pkg)
         val count = AppPreferences.getSlotCount(this, pkg)
-        optMappings?.text = "${AppPreferences.getSlotName(this, pkg, active)} ($count)"
+        optionsSlotBadge?.text = "$count"
+        optMappingsLabel?.text = "${getString(R.string.section_config_title)} · ${AppPreferences.getSlotName(this, pkg, active)}"
     }
 
     private fun confirmRemoveGame(entry: GameEntry) {
