@@ -519,12 +519,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             val child = rv.getChildAt(i)
             val childCenter = (child.left + child.right) / 2f
             val distRatio = (kotlin.math.abs(centerX - childCenter) / (centerX * 0.65f)).coerceIn(0f, 1f)
-            val cardScale = 1.06f - 0.28f * distRatio
+            val cardScale = 1.0f - 0.22f * distRatio
             child.scaleX = cardScale
             child.scaleY = cardScale
             child.alpha = 1f - 0.52f * distRatio
             child.findViewById<View>(R.id.carouselAppIcon)?.let { icon ->
-                val iconScale = 1.08f - 0.22f * distRatio
+                val iconScale = 1.0f - 0.16f * distRatio
                 icon.scaleX = iconScale
                 icon.scaleY = iconScale
             }

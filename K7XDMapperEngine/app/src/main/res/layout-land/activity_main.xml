@@ -203,7 +203,9 @@
 
             <FrameLayout
                 android:layout_width="match_parent"
-                android:layout_height="212dp">
+                android:layout_height="212dp"
+                android:clipChildren="false"
+                android:clipToPadding="false">
 
                 <androidx.recyclerview.widget.RecyclerView
                     android:id="@+id/gameCarouselRecycler"
