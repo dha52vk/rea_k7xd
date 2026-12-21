@@ -13,6 +13,8 @@ import android.hardware.input.InputManager
 import android.net.Uri
 import android.os.Build
 import android.os.Bundle
+import android.os.Handler
+import android.os.Looper
 import android.os.PowerManager
 import android.provider.Settings
 import android.text.Editable
@@ -83,6 +85,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     private lateinit var inputManager: InputManager
     private val games = mutableListOf<GameEntry>()
+    private val orientationLockHandler = Handler(Looper.getMainLooper())
+    private val lockOrientationRunnable = Runnable {
+        if (AppPreferences.getOrientationMode(this) == "system") {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_LOCKED
+        }
+    }
 
     private lateinit var inputDeviceStatus: TextView
     private lateinit var btnPermissions: View
@@ -257,10 +265,27 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     override fun onResume() {
         super.onResume()
         applyImmersiveStatusBar()
+        if (AppPreferences.getOrientationMode(this) == "system") {
+            orientationLockHandler.removeCallbacks(lockOrientationRunnable)
+            orientationLockHandler.postDelayed(lockOrientationRunnable, 300L)
+        }
         updatePermissionUI()
         updatePeripheralUI()
         if (ShizukuServiceManager.isShizukuRunning() && ShizukuServiceManager.hasPermission()) {
             ShizukuServiceManager.bind(this)
+        }
+    }
+
+    override fun onPause() {
+        super.onPause()
+        orientationLockHandler.removeCallbacks(lockOrientationRunnable)
+    }
+
+    override fun onStop() {
+        super.onStop()
+        orientationLockHandler.removeCallbacks(lockOrientationRunnable)
+        if (!isChangingConfigurations && AppPreferences.getOrientationMode(this) == "system") {
+            requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
         }
     }
 
@@ -281,6 +306,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     override fun onDestroy() {
+        orientationLockHandler.removeCallbacks(lockOrientationRunnable)
         if (::inputManager.isInitialized) {
             inputManager.unregisterInputDeviceListener(this)
         }
