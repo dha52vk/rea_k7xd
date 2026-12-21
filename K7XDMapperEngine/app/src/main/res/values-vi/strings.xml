@@ -99,7 +99,15 @@ keydown key — giữ phím
 keyup key — nhả phím
 loop [n] … endloop — lặp n lần (0 = đến khi nhả)
 onrelease — các dòng sau chạy khi nhả"</string>
+    <string name="mapping_delete_confirm">Xóa mapping \"%1$s\"?</string>
+    <string name="mapping_deleted">Đã xóa: %1$s</string>
+    <string name="mapping_duplicate">Nhân bản</string>
+    <string name="mapping_duplicated">Đã nhân bản: %1$s</string>
     <string name="mapping_limit">Tối đa %1$d mapping</string>
+    <string name="mapping_name_hint">Tên mapping</string>
+    <string name="mapping_new">+ Tạo mới</string>
+    <string name="mapping_rename">Đổi tên mapping</string>
+    <string name="mapping_renamed">Đã đổi tên: %1$s</string>
     <string name="mapping_switched">Mapping: %1$s</string>
     <string name="menu">Menu</string>
     <string name="menu_auto_tap">Tự động Tap</string>

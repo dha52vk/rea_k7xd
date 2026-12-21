@@ -114,7 +114,15 @@ onrelease — following lines run on release
 Default [ms]: 50"</string>
     <string name="macro_pos_format">X:%1$d Y:%2$d</string>
     <string name="macro_pos_initial">X:0 Y:0</string>
+    <string name="mapping_delete_confirm">Delete mapping \"%1$s\"?</string>
+    <string name="mapping_deleted">Deleted: %1$s</string>
+    <string name="mapping_duplicate">Duplicate</string>
+    <string name="mapping_duplicated">Duplicated: %1$s</string>
     <string name="mapping_limit">Maximum %1$d mappings</string>
+    <string name="mapping_name_hint">Mapping name</string>
+    <string name="mapping_new">+ New</string>
+    <string name="mapping_rename">Rename mapping</string>
+    <string name="mapping_renamed">Renamed: %1$s</string>
     <string name="mapping_switched">Mapping: %1$s</string>
     <string name="menu">Menu</string>
     <string name="menu_auto_tap">Auto tap</string>

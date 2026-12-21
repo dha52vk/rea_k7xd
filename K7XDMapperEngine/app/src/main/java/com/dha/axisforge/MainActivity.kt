@@ -1191,11 +1191,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                     setTextColor(textPrimary)
                     stateListAnimator = null
                     setBackgroundResource(R.drawable.bg_af_btn)
-                    contentDescription = "Rename"
+                    contentDescription = getString(R.string.mapping_rename)
                     layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
                     setOnClickListener {
                         val et = EditText(this@MainActivity).apply {
                             setText(slotName)
+                            hint = getString(R.string.mapping_name_hint)
                             setTextColor(textPrimary)
                             setHintTextColor(textMuted)
                             setPadding(dp(12), dp(10), dp(12), dp(10))
@@ -1207,7 +1208,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                             addView(et, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44)))
                         }
                         AlertDialog.Builder(this@MainActivity)
-                            .setTitle("Rename slot")
+                            .setTitle(R.string.mapping_rename)
                             .setView(wrap)
                             .setPositiveButton(R.string.save) { _, _ ->
                                 val newName = et.text.toString().trim()
@@ -1237,7 +1238,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         setOnClickListener {
                             AlertDialog.Builder(this@MainActivity)
                                 .setTitle(R.string.remove)
-                                .setMessage("Delete mapping \"$slotName\"?")
+                                .setMessage(getString(R.string.mapping_delete_confirm, slotName))
                                 .setPositiveButton(R.string.remove) { _, _ ->
                                     AppPreferences.deleteSlot(this@MainActivity, pkg, slot)
                                     activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
@@ -1262,7 +1263,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 ).apply { topMargin = dp(4); bottomMargin = dp(8) }
             }
             val btnNew = AppCompatButton(this).apply {
-                text = "+ New"
+                text = getString(R.string.mapping_new)
                 isAllCaps = false
                 setTextColor(textPrimary)
                 textSize = 12.5f
@@ -1283,7 +1284,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 }
             }
             val btnDup = AppCompatButton(this).apply {
-                text = "Duplicate"
+                text = getString(R.string.mapping_duplicate)
                 isAllCaps = false
                 setTextColor(textPrimary)
                 textSize = 12.5f
@@ -1345,42 +1346,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             ioRow.addView(btnImport)
             ioRow.addView(btnExport)
             container.addView(ioRow)
-
-            // Switch Key Card
-            val switchCard = LinearLayout(this).apply {
-                orientation = LinearLayout.HORIZONTAL
-                gravity = Gravity.CENTER_VERTICAL
-                setBackgroundResource(R.drawable.bg_af_card)
-                setPadding(dp(10), dp(8), dp(10), dp(8))
-            }
-            val etSwitch = EditText(this).apply {
-                hint = "Switch key (e.g. KEY_F1)"
-                setText(AppPreferences.getSwitchKey(this@MainActivity, pkg))
-                setTextColor(textPrimary)
-                setHintTextColor(textMuted)
-                textSize = 13f
-                isSingleLine = true
-                setBackgroundResource(R.drawable.bg_af_btn)
-                setPadding(dp(12), 0, dp(12), 0)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(8) }
-            }
-            val btnSaveSwitch = AppCompatButton(this).apply {
-                setText(R.string.save)
-                isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
-                stateListAnimator = null
-                setBackgroundResource(R.drawable.bg_af_btn_primary)
-                layoutParams = LinearLayout.LayoutParams(dp(76), dp(44))
-                setOnClickListener {
-                    AppPreferences.setSwitchKey(this@MainActivity, pkg, etSwitch.text.toString().trim().uppercase())
-                    Toast.makeText(this@MainActivity, R.string.save, Toast.LENGTH_SHORT).show()
-                }
-            }
-            switchCard.addView(etSwitch)
-            switchCard.addView(btnSaveSwitch)
-            container.addView(switchCard)
         }
         refresh()
         dlg.show()
