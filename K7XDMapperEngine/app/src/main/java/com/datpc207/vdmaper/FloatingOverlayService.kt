@@ -2478,6 +2478,9 @@ class FloatingOverlayService : Service() {
             fontFeatureSettings = "tnum"
             includeFontPadding = false
             contentDescription = "FPS"
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
             setTextColor(0xFFF87171.toInt())
             setPadding(dp(10), dp(4), dp(10), dp(4))
             background = makeCardBg(0xCC121614.toInt(), 999)
@@ -2489,7 +2492,7 @@ class FloatingOverlayService : Service() {
             notFocusable = true,
             notTouchable = true
         ).apply {
-            gravity = Gravity.TOP or Gravity.END
+            gravity = Gravity.BOTTOM or Gravity.START
             x = dp(12)
             y = dp(12)
             title = "VDM-FPS"
@@ -2558,7 +2561,7 @@ class FloatingOverlayService : Service() {
     ): WindowManager.LayoutParams {
         var flags = WindowManager.LayoutParams.FLAG_LAYOUT_IN_SCREEN or WindowManager.LayoutParams.FLAG_LAYOUT_NO_LIMITS
         if (notFocusable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_FOCUSABLE
-        if (notTouchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE
+        if (notTouchable) flags = flags or WindowManager.LayoutParams.FLAG_NOT_TOUCHABLE or WindowManager.LayoutParams.FLAG_NOT_TOUCH_MODAL
         return WindowManager.LayoutParams(
             width,
             height,
@@ -2572,7 +2575,8 @@ class FloatingOverlayService : Service() {
                 layoutInDisplayCutoutMode = WindowManager.LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES
             }
             if (notTouchable && Build.VERSION.SDK_INT >= 31) {
-                alpha = 0.8f
+                val maxOpacity = if (::inputManager.isInitialized) inputManager.maximumObscuringOpacityForTouch else 0.8f
+                alpha = (maxOpacity - 0.02f).coerceIn(0.5f, 0.78f)
             }
         }
     }
