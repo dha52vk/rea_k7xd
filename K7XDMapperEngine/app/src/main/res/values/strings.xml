@@ -105,6 +105,13 @@
     <string name="license_unknown">Unknown</string>
     <string name="license_valid">Licensed</string>
     <string name="macro_editor">Macro Editor</string>
+    <string name="macro_key_capture_title">Macro key</string>
+    <string name="macro_key_label">Key: %1$s</string>
+    <string name="macro_pick_position">⊕ Pick Pos</string>
+    <string name="macro_pick_prompt">Tap screen to pick position… (%1$s)</string>
+    <string name="macro_quick_insert">Quick Insert</string>
+    <string name="macro_script_label">Script</string>
+    <string name="macro_syntax_help">Syntax ?</string>
     <string name="macro_hint">"One command per line:
 tap x y … [ms] — tap/hold points
 swipe x1 y1 x2 y2 … [ms] — swipe through points

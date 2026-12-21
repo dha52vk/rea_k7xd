@@ -120,6 +120,7 @@ class FloatingOverlayService : Service() {
     private var hudOverlay: FrameLayout? = null
     private var hintsOverlay: FrameLayout? = null
     private var editorOverlay: FrameLayout? = null
+    private var macroPickerOverlay: View? = null
     private var cursorView: FrameLayout? = null
     private var cursorIcon: ImageView? = null
     private var cursorParams: WindowManager.LayoutParams? = null
@@ -598,6 +599,7 @@ class FloatingOverlayService : Service() {
         removeViewSafe(hudOverlay); hudOverlay = null
         hintsOverlay = null
         removeViewSafe(editorOverlay); editorOverlay = null
+        removeViewSafe(macroPickerOverlay); macroPickerOverlay = null
         removeViewSafe(cursorView); cursorView = null; cursorIcon = null; cursorParams = null
         lastCursorX = -1f
         lastCursorY = -1f
@@ -1170,6 +1172,7 @@ class FloatingOverlayService : Service() {
         removeViewSafe(menuView); menuView = null
         removeViewSafe(hintsOverlay); hintsOverlay = null
         removeViewSafe(editorOverlay); editorOverlay = null
+        removeViewSafe(macroPickerOverlay); macroPickerOverlay = null
         bubbleView?.visibility = View.GONE
 
         val root = FrameLayout(this).apply {
@@ -1641,9 +1644,12 @@ class FloatingOverlayService : Service() {
                 rebuildEditorViews()
             }
             addTile("macro", R.string.menu_macro, R.string.palette_desc_macro, 0xFFEF5350.toInt(), 2, 0) {
-                macros.add(KeyPositionManager.MacroEntry("KEY_Q", "tap 500 500 50", 45f, 40f))
-                selectedWidgetTag = "macro_${macros.lastIndex}"
+                val entry = KeyPositionManager.MacroEntry("KEY_Q", "", 45f, 40f)
+                macros.add(entry)
+                val newIdx = macros.lastIndex
+                selectedWidgetTag = "macro_$newIdx"
                 rebuildEditorViews()
+                showMacroEditorDialog(entry, newIdx)
             }
             addTile("radial", R.string.menu_radial, R.string.palette_desc_radial, 0xFF94A3B8.toInt(), 2, 1) {
                 radials.add(KeyPositionManager.RadialEntry("KEY_R", 100, 80f, 70f))
@@ -2508,91 +2514,373 @@ class FloatingOverlayService : Service() {
         showManagedDialog(dlg)
     }
 
-    private fun showMacroEditorDialog(entry: KeyPositionManager.MacroEntry, idx: Int) {
+    private fun showMacroEditorDialog(
+        entry: KeyPositionManager.MacroEntry,
+        idx: Int,
+        draftScript: String? = null,
+        draftCursorPos: Int? = null,
+        draftKey: String? = null
+    ) {
         val ctx = dialogContext()
-        val scroll = ScrollView(ctx)
-        val layout = LinearLayout(ctx).apply {
+        val loc = localizedContext()
+        var chosenKey = draftKey ?: entry.key
+
+        val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        val btnKey = makePillButton(ctx, "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}", BG_ELEVATED, heightDp = 44) {}
-        btnKey.layoutParams = LinearLayout.LayoutParams(
-            LinearLayout.LayoutParams.MATCH_PARENT,
-            dp(44)
-        ).apply { bottomMargin = dp(6) }
-        btnKey.setOnClickListener {
-            showKeyCaptureDialog("Macro key") { k ->
-                entry.key = k
-                btnKey.text = "Key: ${EvdevKeyMapper.toShortLabel(k)}"
-            }
+
+        val dlg = AlertDialog.Builder(ctx)
+            .setView(root)
+            .create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // Header bar
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
+            setPadding(dp(12), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
         }
-        val posText = TextView(ctx).apply {
-            text = getString(
+        header.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.macro_editor)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            isSingleLine = true
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(ctx).apply {
+            text = loc.getString(
                 R.string.macro_pos_format,
                 (AppPreferences.coordToRatioX(entry.x) * screenWidth).toInt(),
                 (AppPreferences.coordToRatioY(entry.y) * screenHeight).toInt()
             )
             setTextColor(TEXT_MUTED)
             fontFeatureSettings = "tnum"
-            textSize = 11.5f
+            textSize = 11f
+            setPadding(dp(6), 0, dp(6), 0)
+        })
+        header.addView(TextView(ctx).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = loc.getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(header)
+
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+        }
+        val body = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+        }
+
+        // Primary toolbar row: Bind Key + Pick Screen Position
+        val toolbar = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
+        }
+        val btnKey = makePillButton(
+            ctx,
+            loc.getString(R.string.macro_key_label, EvdevKeyMapper.toShortLabel(chosenKey)),
+            BG_ELEVATED,
+            heightDp = 44
+        ) {}
+        btnKey.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        btnKey.setOnClickListener {
+            showKeyCaptureDialog(loc.getString(R.string.macro_key_capture_title)) { k ->
+                chosenKey = k
+                btnKey.text = loc.getString(R.string.macro_key_label, EvdevKeyMapper.toShortLabel(k))
+            }
         }
         val etScript = makeStyledInput(
             ctx,
-            entry.text,
-            getString(R.string.macro_hint),
+            draftScript ?: entry.text,
+            "${loc.getString(R.string.macro_script_label)}…",
             InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
         ).apply {
             typeface = Typeface.MONOSPACE
+            textSize = 12.5f
             minLines = 6
+            maxLines = 10
             gravity = Gravity.TOP or Gravity.START
         }
+        val initialCursor = (draftCursorPos ?: etScript.text.length).coerceIn(0, etScript.text.length)
+        etScript.setSelection(initialCursor)
+
+        val btnPickPos = makePillButton(
+            ctx,
+            loc.getString(R.string.macro_pick_position),
+            ACCENT_PRIMARY,
+            heightDp = 44
+        ) {
+            val curText = etScript.text.toString()
+            val selStart = etScript.selectionStart.coerceIn(0, curText.length)
+            val selEnd = etScript.selectionEnd.coerceIn(selStart, curText.length)
+            dismissActiveDialog()
+            startMacroPositionPicker(
+                onPicked = { px, py ->
+                    val prefix = if (selStart > 0 && !curText[selStart - 1].isWhitespace()) " " else ""
+                    val suffix = if (selEnd < curText.length && !curText[selEnd].isWhitespace()) " " else ""
+                    val insert = "$prefix$px $py$suffix"
+                    val updated = curText.substring(0, selStart) + insert + curText.substring(selEnd)
+                    val newCursor = (selStart + insert.length).coerceIn(0, updated.length)
+                    showMacroEditorDialog(entry, idx, updated, newCursor, chosenKey)
+                },
+                onCancelled = {
+                    showMacroEditorDialog(entry, idx, curText, selStart, chosenKey)
+                }
+            )
+        }
+        btnPickPos.layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+        toolbar.addView(btnKey)
+        toolbar.addView(btnPickPos)
+        body.addView(toolbar)
+
+        // Quick Insert chips (inserts at current caret position)
+        body.addView(makeSectionHeader(ctx, loc.getString(R.string.macro_quick_insert)))
         val sugScroll = HorizontalScrollView(ctx).apply {
             isHorizontalScrollBarEnabled = false
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(4) }
+            ).apply { bottomMargin = dp(8) }
         }
         val sugRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         MacroEngine.SUGGESTION_COMMANDS.forEach { cmd ->
             sugRow.addView(
-                makePillButton(ctx, cmd, BG_ELEVATED, heightDp = 36, radiusDp = 8) {
+                makePillButton(ctx, cmd, BG_ELEVATED, heightDp = 40, radiusDp = 8) {
                     val cur = etScript.text.toString()
-                    etScript.setText(if (cur.isEmpty()) "$cmd " else "$cur\n$cmd ")
-                    etScript.setSelection(etScript.text.length)
+                    val selStart = etScript.selectionStart.coerceIn(0, cur.length)
+                    val selEnd = etScript.selectionEnd.coerceIn(selStart, cur.length)
+                    val needsNewline = selStart > 0 && cur[selStart - 1] != '\n'
+                    val insert = if (needsNewline) "\n$cmd " else "$cmd "
+                    etScript.text.replace(selStart, selEnd, insert)
+                    etScript.setSelection((selStart + insert.length).coerceIn(0, etScript.text.length))
+                    etScript.requestFocus()
                 }.apply {
                     textSize = 11.5f
                     layoutParams = LinearLayout.LayoutParams(
                         LinearLayout.LayoutParams.WRAP_CONTENT,
-                        dp(36)
+                        dp(40)
                     ).apply { marginEnd = dp(6) }
                 }
             )
         }
         sugScroll.addView(sugRow)
-        layout.addView(makeSectionHeader(ctx, "Key Binding"))
-        layout.addView(btnKey)
-        layout.addView(posText)
-        layout.addView(makeSectionHeader(ctx, "Quick Insert"))
-        layout.addView(sugScroll)
-        layout.addView(makeSectionHeader(ctx, "Script"))
-        layout.addView(etScript)
-        scroll.addView(layout)
-        val dlg = AlertDialog.Builder(ctx)
-            .setTitle(R.string.macro_editor)
-            .setView(scroll)
-            .setPositiveButton(R.string.save) { _, _ ->
-                entry.text = etScript.text.toString()
-                rebuildEditorViews()
-            }
-            .setNeutralButton(R.string.remove) { _, _ ->
-                if (idx in macros.indices) macros.removeAt(idx)
-                selectedWidgetTag = null
-                rebuildEditorViews()
-            }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
+        body.addView(sugScroll)
+
+        // Script section header + collapsible syntax help
+        val syntaxHelpView = TextView(ctx).apply {
+            text = loc.getString(R.string.macro_hint)
+            setTextColor(TEXT_MUTED)
+            typeface = Typeface.MONOSPACE
+            textSize = 11f
+            background = makeCardBg(BG_SECONDARY, 8, STROKE_SUBTLE, 1)
+            setPadding(dp(10), dp(8), dp(10), dp(8))
+            visibility = View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        val scriptHeader = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(2); bottomMargin = dp(6) }
+        }
+        scriptHeader.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.macro_script_label).uppercase()
+            setTextColor(ACCENT_FORGE)
+            textSize = 11.5f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        scriptHeader.addView(makePillButton(ctx, loc.getString(R.string.macro_syntax_help), BG_ELEVATED, heightDp = 32, radiusDp = 8) {
+            syntaxHelpView.visibility = if (syntaxHelpView.visibility == View.VISIBLE) View.GONE else View.VISIBLE
+        }.apply {
+            textSize = 11f
+            setPadding(dp(10), 0, dp(10), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(32)
+            )
+        })
+        body.addView(scriptHeader)
+        body.addView(syntaxHelpView)
+        body.addView(etScript)
+
+        scroll.addView(body)
+        root.addView(
+            scroll,
+            LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f)
+        )
+
+        // Footer actions
+        val footer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        footer.addView(makePillButton(ctx, loc.getString(R.string.remove), ACCENT_DANGER, heightDp = 44) {
+            if (idx in macros.indices) macros.removeAt(idx)
+            selectedWidgetTag = null
+            dlg.dismiss()
+            rebuildEditorViews()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        })
+        footer.addView(makePillButton(ctx, loc.getString(R.string.cancel), BG_SECONDARY, heightDp = 44) {
+            dlg.dismiss()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        })
+        footer.addView(makePillButton(ctx, loc.getString(R.string.save), ACCENT_PRIMARY, heightDp = 44) {
+            entry.key = chosenKey
+            entry.text = etScript.text.toString()
+            dlg.dismiss()
+            rebuildEditorViews()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1.2f)
+        })
+        root.addView(footer)
+
         showManagedDialog(dlg)
+    }
+
+    @SuppressLint("ClickableViewAccessibility")
+    private fun startMacroPositionPicker(
+        onPicked: (Int, Int) -> Unit,
+        onCancelled: () -> Unit
+    ) {
+        removeViewSafe(macroPickerOverlay)
+        macroPickerOverlay = null
+        val loc = localizedContext()
+
+        val overlay = FrameLayout(this).apply {
+            setBackgroundColor(0x22050914)
+        }
+
+        var targetX = -1f
+        var targetY = -1f
+        val linePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ACCENT_FORGE
+            strokeWidth = dp(2).toFloat()
+            style = Paint.Style.STROKE
+        }
+        val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+            color = ACCENT_FORGE
+            style = Paint.Style.FILL
+        }
+
+        val canvasView = object : View(this) {
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                if (targetX < 0f || targetY < 0f) return
+                val r = dp(18).toFloat()
+                val arm = dp(28).toFloat()
+                canvas.drawCircle(targetX, targetY, r, linePaint)
+                canvas.drawCircle(targetX, targetY, dp(3).toFloat(), dotPaint)
+                canvas.drawLine(targetX - arm, targetY, targetX - r * 0.45f, targetY, linePaint)
+                canvas.drawLine(targetX + r * 0.45f, targetY, targetX + arm, targetY, linePaint)
+                canvas.drawLine(targetX, targetY - arm, targetX, targetY - r * 0.45f, linePaint)
+                canvas.drawLine(targetX, targetY + r * 0.45f, targetX, targetY + arm, linePaint)
+            }
+        }
+
+        val banner = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeCardBg(BG_SURFACE, 12, ACCENT_FORGE, 1)
+            setPadding(dp(14), dp(6), dp(6), dp(6))
+        }
+        val readout = TextView(this).apply {
+            text = loc.getString(R.string.macro_pick_prompt, loc.getString(R.string.macro_pos_initial))
+            setTextColor(Color.WHITE)
+            fontFeatureSettings = "tnum"
+            textSize = 12.5f
+            typeface = Typeface.DEFAULT_BOLD
+            setPadding(0, 0, dp(10), 0)
+        }
+        val cancelBtn = makePillButton(this, "✕", BG_SECONDARY, heightDp = 36, radiusDp = 8) {
+            removeViewSafe(macroPickerOverlay)
+            macroPickerOverlay = null
+            onCancelled()
+        }.apply {
+            contentDescription = loc.getString(R.string.cancel)
+            setPadding(0, 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        banner.addView(readout)
+        banner.addView(cancelBtn)
+
+        canvasView.setOnTouchListener { _, ev ->
+            val px = ev.rawX.toInt().coerceIn(0, screenWidth)
+            val py = ev.rawY.toInt().coerceIn(0, screenHeight)
+            when (ev.actionMasked) {
+                MotionEvent.ACTION_DOWN, MotionEvent.ACTION_MOVE -> {
+                    targetX = px.toFloat()
+                    targetY = py.toFloat()
+                    readout.text = loc.getString(R.string.macro_pos_format, px, py)
+                    canvasView.invalidate()
+                    true
+                }
+                MotionEvent.ACTION_UP -> {
+                    removeViewSafe(macroPickerOverlay)
+                    macroPickerOverlay = null
+                    onPicked(px, py)
+                    true
+                }
+                else -> false
+            }
+        }
+
+        overlay.addView(
+            canvasView,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.MATCH_PARENT,
+                FrameLayout.LayoutParams.MATCH_PARENT
+            )
+        )
+        overlay.addView(
+            banner,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                gravity = Gravity.TOP or Gravity.CENTER_HORIZONTAL
+                topMargin = dp(18)
+            }
+        )
+
+        val params = baseOverlayParams(
+            WindowManager.LayoutParams.MATCH_PARENT,
+            WindowManager.LayoutParams.MATCH_PARENT,
+            notFocusable = true,
+            notTouchable = false
+        ).apply {
+            title = "AF-MacroPicker"
+        }
+        macroPickerOverlay = overlay
+        addViewSafe(overlay, params)
+        ensureCursorOnTop(force = true)
     }
 
     private fun showDelayEntryDialog(

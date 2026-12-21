@@ -92,6 +92,13 @@
     <string name="license_unknown">Chưa rõ</string>
     <string name="license_valid">Đã kích hoạt</string>
     <string name="macro_editor">Sửa Macro</string>
+    <string name="macro_key_capture_title">Phím kích hoạt Macro</string>
+    <string name="macro_key_label">Phím: %1$s</string>
+    <string name="macro_pick_position">⊕ Lấy vị trí</string>
+    <string name="macro_pick_prompt">Chạm vị trí trên màn hình… (%1$s)</string>
+    <string name="macro_quick_insert">Chèn nhanh</string>
+    <string name="macro_script_label">Kịch bản</string>
+    <string name="macro_syntax_help">Cú pháp ?</string>
     <string name="macro_hint">"Nhập nội dung macro…
 cú pháp:
 tap x y … [ms] — chạm/giữ điểm
