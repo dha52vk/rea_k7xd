@@ -351,7 +351,15 @@ class FloatingOverlayService : Service() {
     }
 
     private fun dialogContext(): Context =
-        android.view.ContextThemeWrapper(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+        android.view.ContextThemeWrapper(localizedContext(), android.R.style.Theme_DeviceDefault_Dialog_Alert)
+
+    private fun localizedContext(): Context {
+        val code = AppPreferences.getLanguageMode(this).let { if (it == "in") "id" else it }
+        if (code.isBlank() || code == "system") return this
+        val cfg = Configuration(resources.configuration)
+        cfg.setLocale(java.util.Locale.forLanguageTag(code))
+        return createConfigurationContext(cfg)
+    }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -1190,7 +1198,7 @@ class FloatingOverlayService : Service() {
                         val newIdx = positions.lastIndex
                         selectedWidgetTag = "pos_$newIdx"
                         rebuildEditorViews()
-                        showKeyCaptureDialog(getString(R.string.menu_tap)) { k ->
+                        showKeyCaptureDialog(localizedContext().getString(R.string.menu_tap)) { k ->
                             newPos.key = k
                             rebuildEditorViews()
                         }
@@ -1381,8 +1389,9 @@ class FloatingOverlayService : Service() {
             )
         }
 
-        // Draggable, collapsible floating key palette window
-        val paletteW = dp(248).coerceAtMost((screenWidth - dp(24)).coerceAtLeast(dp(180)))
+        // Draggable, collapsible, localized floating key palette window (2-column descriptive cards)
+        val loc = localizedContext()
+        val paletteW = dp(296).coerceAtMost((screenWidth - dp(24)).coerceAtLeast(dp(220)))
         val palette = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
@@ -1409,7 +1418,7 @@ class FloatingOverlayService : Service() {
             topMargin = initY
         }
 
-        // Draggable header bar: grip + title on left, collapse button on right
+        // Draggable header bar: grip + localized title on left, collapse button on right
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
@@ -1422,14 +1431,14 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
-            contentDescription = "Drag key palette"
+            contentDescription = loc.getString(R.string.palette_title)
             addView(ToolIconView(this@FloatingOverlayService, "grip", TEXT_MUTED).apply {
                 layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
             })
             addView(TextView(this@FloatingOverlayService).apply {
-                text = "Key palette"
+                text = loc.getString(R.string.palette_title)
                 setTextColor(Color.WHITE)
-                textSize = 13f
+                textSize = 13.5f
                 typeface = Typeface.DEFAULT_BOLD
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
@@ -1463,7 +1472,7 @@ class FloatingOverlayService : Service() {
             typeface = Typeface.DEFAULT_BOLD
             setTextColor(Color.WHITE)
             gravity = Gravity.CENTER
-            contentDescription = if (editorPaletteCollapsed) "Expand palette" else "Collapse palette"
+            contentDescription = if (editorPaletteCollapsed) "+" else "−"
             background = makeCardBg(BG_ELEVATED, 10)
             layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
             setOnClickListener {
@@ -1475,62 +1484,98 @@ class FloatingOverlayService : Service() {
         header.addView(collapseBtn)
         palette.addView(header)
 
-        // Collapsible 3×3 vector icon grid
+        // Collapsible 2-column descriptive card grid wrapped in height-capped ScrollView
         if (!editorPaletteCollapsed) {
-            val grid = GridLayout(this).apply {
-                columnCount = 3
-                useDefaultMargins = false
+            val maxGridH = (screenHeight * 0.56f).toInt().coerceAtLeast(dp(180))
+            val gridScroll = object : ScrollView(this) {
+                override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
+                    val cappedSpec = MeasureSpec.makeMeasureSpec(maxGridH, MeasureSpec.AT_MOST)
+                    super.onMeasure(widthMeasureSpec, cappedSpec)
+                }
+            }.apply {
+                isVerticalScrollBarEnabled = true
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 ).apply { topMargin = dp(8) }
             }
+            val grid = GridLayout(this).apply {
+                columnCount = 2
+                useDefaultMargins = false
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                )
+            }
             val gap = dp(6)
-            fun addTile(iconKind: String, label: String, accentColor: Int, row: Int, col: Int, onClick: () -> Unit) {
+            fun addTile(
+                iconKind: String,
+                titleRes: Int,
+                descRes: Int,
+                accentColor: Int,
+                row: Int,
+                col: Int,
+                colSpan: Int = 1,
+                onClick: () -> Unit
+            ) {
+                val titleText = loc.getString(titleRes)
+                val descText = loc.getString(descRes)
                 val tile = LinearLayout(this).apply {
-                    orientation = LinearLayout.VERTICAL
-                    gravity = Gravity.CENTER
+                    orientation = LinearLayout.HORIZONTAL
+                    gravity = Gravity.CENTER_VERTICAL
                     isClickable = true
                     isFocusable = true
-                    contentDescription = label
+                    contentDescription = "$titleText — $descText"
                     background = makeCardBg(BG_ELEVATED, 10)
-                    setPadding(dp(4), dp(6), dp(4), dp(6))
+                    setPadding(dp(8), dp(6), dp(8), dp(6))
                     addView(ToolIconView(this@FloatingOverlayService, iconKind, accentColor).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { bottomMargin = dp(4) }
+                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
                     })
-                    addView(TextView(this@FloatingOverlayService).apply {
-                        text = label
-                        textSize = 11f
-                        setTextColor(Color.WHITE)
-                        gravity = Gravity.CENTER
-                        maxLines = 1
-                        ellipsize = TextUtils.TruncateAt.END
-                        includeFontPadding = false
+                    addView(LinearLayout(this@FloatingOverlayService).apply {
+                        orientation = LinearLayout.VERTICAL
+                        layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+                        addView(TextView(this@FloatingOverlayService).apply {
+                            text = titleText
+                            textSize = 12f
+                            typeface = Typeface.DEFAULT_BOLD
+                            setTextColor(Color.WHITE)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            includeFontPadding = false
+                        })
+                        addView(TextView(this@FloatingOverlayService).apply {
+                            text = descText
+                            textSize = 10.5f
+                            setTextColor(TEXT_MUTED)
+                            maxLines = 1
+                            ellipsize = TextUtils.TruncateAt.END
+                            includeFontPadding = false
+                        })
                     })
                     setOnClickListener { onClick() }
                 }
                 tile.layoutParams = GridLayout.LayoutParams(
                     GridLayout.spec(row),
-                    GridLayout.spec(col, 1f)
+                    GridLayout.spec(col, colSpan, colSpan.toFloat())
                 ).apply {
                     width = 0
-                    height = dp(56)
+                    height = dp(52)
                     setMargins(
                         if (col == 0) 0 else gap / 2,
                         if (row == 0) 0 else gap,
-                        if (col == 2) 0 else gap / 2,
+                        if (col + colSpan >= 2) 0 else gap / 2,
                         0
                     )
                 }
                 grid.addView(tile)
             }
 
-            addTile("tap", "Tap", Color.WHITE, 0, 0) {
+            addTile("tap", R.string.menu_tap, R.string.palette_desc_tap, Color.WHITE, 0, 0) {
                 positions.add(KeyPositionManager.KeyPosition("KEY_SPACE", 50f, 50f, dp(52)))
                 selectedWidgetTag = "pos_${positions.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("wasd", "WASD", 0xFF4CAF50.toInt(), 0, 1) {
+            addTile("wasd", R.string.menu_wasd, R.string.palette_desc_wasd, 0xFF4CAF50.toInt(), 0, 1) {
                 val existingIdx = positions.indexOfFirst { it.key == "KEY_WASD_JOYSTICK" }
                 if (existingIdx < 0) {
                     positions.add(KeyPositionManager.KeyPosition("KEY_WASD_JOYSTICK", 20f, 72f, dp(130)))
@@ -1540,7 +1585,7 @@ class FloatingOverlayService : Service() {
                 }
                 rebuildEditorViews()
             }
-            addTile("fps", "FPS", 0xFFFF9800.toInt(), 0, 2) {
+            addTile("fps", R.string.menu_fps_view, R.string.palette_desc_fps, 0xFFFF9800.toInt(), 1, 0) {
                 val existingIdx = positions.indexOfFirst { it.key == "KEY_FPS_LOOK" }
                 if (existingIdx < 0) {
                     positions.add(KeyPositionManager.KeyPosition("KEY_FPS_LOOK", 72f, 50f, dp(56)))
@@ -1550,27 +1595,27 @@ class FloatingOverlayService : Service() {
                 }
                 rebuildEditorViews()
             }
-            addTile("auto", "Auto", 0xFF2196F3.toInt(), 1, 0) {
+            addTile("auto", R.string.menu_auto_tap, R.string.palette_desc_auto, 0xFF2196F3.toInt(), 1, 1) {
                 autoTaps.add(KeyPositionManager.AutoTapEntry("KEY_E", 10, 60f, 60f, false))
                 selectedWidgetTag = "at_${autoTaps.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("macro", "Macro", 0xFFEF5350.toInt(), 1, 1) {
+            addTile("macro", R.string.menu_macro, R.string.palette_desc_macro, 0xFFEF5350.toInt(), 2, 0) {
                 macros.add(KeyPositionManager.MacroEntry("KEY_Q", "tap 500 500 50", 45f, 40f))
                 selectedWidgetTag = "macro_${macros.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("radial", "Radial", 0xFF94A3B8.toInt(), 1, 2) {
+            addTile("radial", R.string.menu_radial, R.string.palette_desc_radial, 0xFF94A3B8.toInt(), 2, 1) {
                 radials.add(KeyPositionManager.RadialEntry("KEY_R", 100, 80f, 70f))
                 selectedWidgetTag = "radial_${radials.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("release", "Release", 0xFF00BCD4.toInt(), 2, 0) {
+            addTile("release", R.string.menu_release_tap, R.string.palette_desc_release, 0xFF00BCD4.toInt(), 3, 0) {
                 releaseTaps.add(KeyPositionManager.ReleaseTapEntry("KEY_F", 100, 55f, 65f))
                 selectedWidgetTag = "rt_${releaseTaps.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("swap", "Swap", 0xFFFBBF24.toInt(), 2, 1) {
+            addTile("swap", R.string.menu_switch_mapping, R.string.palette_desc_swap, 0xFFFBBF24.toInt(), 3, 1) {
                 val existingIdx = positions.indexOfFirst { it.key == "KEY_SWITCH_MAPPING" }
                 if (existingIdx < 0) {
                     positions.add(KeyPositionManager.KeyPosition("KEY_SWITCH_MAPPING", 15f, 25f, dp(52)))
@@ -1580,7 +1625,7 @@ class FloatingOverlayService : Service() {
                 }
                 rebuildEditorViews()
             }
-            addTile("hide", "Hide", 0xFFBA68C8.toInt(), 2, 2) {
+            addTile("hide", R.string.menu_hide_overlay, R.string.palette_desc_hide, 0xFFBA68C8.toInt(), 4, 0, colSpan = 2) {
                 val existingIdx = positions.indexOfFirst { it.key == "KEY_HIDE_OVERLAY" }
                 if (existingIdx < 0) {
                     positions.add(KeyPositionManager.KeyPosition("KEY_HIDE_OVERLAY", 25f, 25f, dp(52)))
@@ -1590,7 +1635,8 @@ class FloatingOverlayService : Service() {
                 }
                 rebuildEditorViews()
             }
-            palette.addView(grid)
+            gridScroll.addView(grid)
+            palette.addView(gridScroll)
         }
 
         // Pinned footer: Cancel & Save
@@ -1602,14 +1648,14 @@ class FloatingOverlayService : Service() {
             ).apply { topMargin = dp(8) }
         }
         footer.addView(
-            makePillButton(this, getString(R.string.cancel), BG_SECONDARY, heightDp = 40, radiusDp = 8) {
+            makePillButton(this, loc.getString(R.string.cancel), BG_SECONDARY, heightDp = 40, radiusDp = 8) {
                 toggleEditMode(false, save = false)
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(6) }
             }
         )
         footer.addView(
-            makePillButton(this, getString(R.string.save), ACCENT_PRIMARY, heightDp = 40, radiusDp = 8) {
+            makePillButton(this, loc.getString(R.string.save), ACCENT_PRIMARY, heightDp = 40, radiusDp = 8) {
                 toggleEditMode(false, save = true)
             }.apply {
                 layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f)

@@ -127,6 +127,16 @@ Default [ms]: 50"</string>
     <string name="menu_tap">Tap</string>
     <string name="menu_title">K7XD ENGINE</string>
     <string name="menu_wasd">Joystick</string>
+    <string name="palette_title">Key palette</string>
+    <string name="palette_desc_tap">Tap or hold key</string>
+    <string name="palette_desc_wasd">Move character</string>
+    <string name="palette_desc_fps">Aim &amp; look</string>
+    <string name="palette_desc_auto">Rapid auto click</string>
+    <string name="palette_desc_macro">Action script</string>
+    <string name="palette_desc_radial">Skill wheel drag</string>
+    <string name="palette_desc_release">Tap on release</string>
+    <string name="palette_desc_swap">Switch slot key</string>
+    <string name="palette_desc_hide">Toggle HUD key</string>
     <string name="miui_background_popup_notice">On MIUI/HyperOS, also enable Display pop-up windows while running in background for this app, otherwise the overlay may not appear over the game.</string>
     <string name="more">More…</string>
     <string name="mouse_polling_rate">Mouse polling rate</string>

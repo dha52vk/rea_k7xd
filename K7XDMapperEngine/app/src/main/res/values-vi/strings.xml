@@ -111,6 +111,16 @@ onrelease — các dòng sau chạy khi nhả"</string>
     <string name="menu_switch_mapping">Đổi mapping</string>
     <string name="menu_tap">Tap</string>
     <string name="menu_wasd">Joystick</string>
+    <string name="palette_title">Công cụ nút</string>
+    <string name="palette_desc_tap">Chạm hoặc giữ</string>
+    <string name="palette_desc_wasd">Di chuyển WASD</string>
+    <string name="palette_desc_fps">Xoay camera FPS</string>
+    <string name="palette_desc_auto">Nhấn liên tục</string>
+    <string name="palette_desc_macro">Chuỗi lệnh macro</string>
+    <string name="palette_desc_radial">Kéo bánh xe skill</string>
+    <string name="palette_desc_release">Chạm khi nhả</string>
+    <string name="palette_desc_swap">Phím đổi slot</string>
+    <string name="palette_desc_hide">Phím ẩn/hiện HUD</string>
     <string name="miui_background_popup_notice">Trên MIUI/HyperOS, hãy bật thêm \"hiển thị cửa sổ bật lên khi chạy nền\" cho ứng dụng này, nếu không lớp phủ có thể không hiện trên game.</string>
     <string name="more">Xem thêm…</string>
     <string name="mouse_polling_rate">Tần số quét chuột</string>
