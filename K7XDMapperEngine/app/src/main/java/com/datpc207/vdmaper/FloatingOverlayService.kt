@@ -20,6 +20,7 @@ import android.graphics.Color
 import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.PixelFormat
+import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.hardware.display.DisplayManager
 import android.hardware.input.InputManager
@@ -29,6 +30,7 @@ import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
 import android.provider.Settings
+import android.text.InputType
 import android.text.TextUtils
 import android.util.DisplayMetrics
 import android.util.Log
@@ -857,6 +859,27 @@ class FloatingOverlayService : Service() {
         typeface = android.graphics.Typeface.DEFAULT_BOLD
         setTextColor(TEXT_MUTED)
         setPadding(0, dp(12), 0, dp(4))
+    }
+
+    private fun makeStyledInput(
+        ctx: Context,
+        value: String,
+        hintText: String,
+        inputTypeFlags: Int = InputType.TYPE_CLASS_TEXT
+    ): EditText = EditText(ctx).apply {
+        setText(value)
+        hint = hintText
+        setTextColor(Color.WHITE)
+        setHintTextColor(TEXT_MUTED)
+        textSize = 13.5f
+        inputType = inputTypeFlags
+        minHeight = dp(44)
+        setPadding(dp(12), dp(10), dp(12), dp(10))
+        background = makeCardBg(BG_ELEVATED, 10)
+        layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            LinearLayout.LayoutParams.WRAP_CONTENT
+        ).apply { bottomMargin = dp(8) }
     }
 
     private fun toggleMenu() {
@@ -1690,13 +1713,24 @@ class FloatingOverlayService : Service() {
         val tv = TextView(ctx).apply {
             text = getString(R.string.press_any_key)
             setTextColor(Color.WHITE)
-            setPadding(0, 0, 0, dp(10))
+            textSize = 13f
+            gravity = Gravity.CENTER
+            background = makeCardBg(BG_ELEVATED, 10)
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(10) }
         }
         container.addView(tv)
 
         val grid = GridLayout(ctx).apply {
             columnCount = 4
-            alignmentMode = GridLayout.ALIGN_BOUNDS
+            useDefaultMargins = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         container.addView(grid)
         scroll.addView(container)
@@ -1722,18 +1756,20 @@ class FloatingOverlayService : Service() {
         EvdevKeyMapper.EDITOR_PICKER_KEYS.forEach { (label, keyName) ->
             grid.addView(Button(ctx).apply {
                 text = label
-                textSize = 11f
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
                 isAllCaps = false
+                includeFontPadding = false
                 setTextColor(Color.WHITE)
-                background = GradientDrawable().apply {
-                    setColor(0xFF2A312D.toInt())
-                    cornerRadius = dp(6).toFloat()
-                    setStroke(dp(1), 0xFF45504A.toInt())
-                }
-                layoutParams = GridLayout.LayoutParams().apply {
-                    width = dp(64)
-                    height = dp(36)
-                    setMargins(dp(3), dp(3), dp(3), dp(3))
+                stateListAnimator = null
+                background = makeCardBg(BG_ELEVATED, 8)
+                layoutParams = GridLayout.LayoutParams(
+                    GridLayout.spec(GridLayout.UNDEFINED),
+                    GridLayout.spec(GridLayout.UNDEFINED, 1f)
+                ).apply {
+                    width = 0
+                    height = dp(42)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
                 }
                 setPadding(0, 0, 0, 0)
                 setOnClickListener { finishWith(keyName) }
@@ -1790,18 +1826,21 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        val btnTrigger = Button(ctx).apply {
-            text = "Trigger: ${EvdevKeyMapper.toShortLabel(triggerKey)}"
-            setOnClickListener {
-                showKeyCaptureDialog("FPS Trigger key") { k ->
-                    triggerKey = k
-                    text = "Trigger: ${EvdevKeyMapper.toShortLabel(k)}"
-                }
+        val btnTrigger = makePillButton(ctx, "Trigger: ${EvdevKeyMapper.toShortLabel(triggerKey)}", BG_ELEVATED, heightDp = 44) {}
+        btnTrigger.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(44)
+        ).apply { bottomMargin = dp(6) }
+        btnTrigger.setOnClickListener {
+            showKeyCaptureDialog("FPS Trigger key") { k ->
+                triggerKey = k
+                btnTrigger.text = "Trigger: ${EvdevKeyMapper.toShortLabel(k)}"
             }
         }
         val sizeLabel = TextView(ctx).apply {
             text = getString(R.string.size_format, chosenSize)
             setTextColor(Color.WHITE)
+            setPadding(0, dp(4), 0, dp(2))
         }
         val seekSize = SeekBar(ctx).apply {
             max = (240 - dp(32)).coerceAtLeast(1)
@@ -1815,38 +1854,75 @@ class FloatingOverlayService : Service() {
                 override fun onStopTrackingTouch(sb: SeekBar?) = Unit
             })
         }
-        val etX = EditText(ctx).apply {
-            hint = "Sens X"
-            setText(kp.getFloat(KeyPositionManager.fpsSensXKey(targetPackage, activeSlot), 1.0f).toString())
-        }
-        val etY = EditText(ctx).apply {
-            hint = "Sens Y"
-            setText(kp.getFloat(KeyPositionManager.fpsSensYKey(targetPackage, activeSlot), 1.0f).toString())
+        val decimalType = InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        val etX = makeStyledInput(
+            ctx,
+            kp.getFloat(KeyPositionManager.fpsSensXKey(targetPackage, activeSlot), 1.0f).toString(),
+            "Sens X",
+            decimalType
+        )
+        val etY = makeStyledInput(
+            ctx,
+            kp.getFloat(KeyPositionManager.fpsSensYKey(targetPackage, activeSlot), 1.0f).toString(),
+            "Sens Y",
+            decimalType
+        )
+        val sensRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            val leftCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+                addView(TextView(ctx).apply { text = "Sens X"; textSize = 11.5f; setTextColor(TEXT_MUTED) })
+                addView(etX)
+            }
+            val rightCol = LinearLayout(ctx).apply {
+                orientation = LinearLayout.VERTICAL
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) }
+                addView(TextView(ctx).apply { text = "Sens Y"; textSize = 11.5f; setTextColor(TEXT_MUTED) })
+                addView(etY)
+            }
+            addView(leftCol)
+            addView(rightCol)
         }
         val cbInvX = CheckBox(ctx).apply {
             text = "Invert X"
+            setTextColor(Color.WHITE)
             isChecked = kp.getBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_x", activeSlot), false)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
         val cbInvY = CheckBox(ctx).apply {
             text = "Invert Y"
+            setTextColor(Color.WHITE)
             isChecked = kp.getBoolean(KeyPositionManager.slotKey(targetPackage, "fps_invert_y", activeSlot), false)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        }
+        val invertRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            addView(cbInvX)
+            addView(cbInvY)
         }
         val cbResOffX = CheckBox(ctx).apply {
             text = "${getString(R.string.fix_x_sensivity)} OFF"
+            setTextColor(Color.WHITE)
             isChecked = kp.getBoolean(KeyPositionManager.fpsResistanceOffKey(targetPackage, activeSlot), false)
         }
-        val etResX = EditText(ctx).apply {
-            hint = getString(R.string.fix_x_sensivity)
-            setText(kp.getFloat(KeyPositionManager.fpsResistanceKey(targetPackage, activeSlot), 0.5f).toString())
-        }
+        val etResX = makeStyledInput(
+            ctx,
+            kp.getFloat(KeyPositionManager.fpsResistanceKey(targetPackage, activeSlot), 0.5f).toString(),
+            getString(R.string.fix_x_sensivity),
+            decimalType
+        )
         val cbResOffY = CheckBox(ctx).apply {
             text = "${getString(R.string.fix_y_sensivity)} OFF"
+            setTextColor(Color.WHITE)
             isChecked = kp.getBoolean(KeyPositionManager.fpsResistanceOffYKey(targetPackage, activeSlot), true)
         }
-        val etResY = EditText(ctx).apply {
-            hint = getString(R.string.fix_y_sensivity)
-            setText(kp.getFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), 50.0f).toString())
-        }
+        val etResY = makeStyledInput(
+            ctx,
+            kp.getFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), 50.0f).toString(),
+            getString(R.string.fix_y_sensivity),
+            decimalType
+        )
         val pollGroup = RadioGroup(ctx).apply {
             orientation = RadioGroup.VERTICAL
             val curPoll = kp.getInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), 250)
@@ -1854,29 +1930,37 @@ class FloatingOverlayService : Service() {
                 addView(RadioButton(ctx).apply {
                     id = 300 + idx
                     text = AppPreferences.POLLING_RATE_LABELS[idx]
+                    setTextColor(Color.WHITE)
                 })
             }
             val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
             check(300 + selIdx)
         }
         val edgeGroup = RadioGroup(ctx).apply {
-            addView(RadioButton(ctx).apply { id = 200; setText(R.string.edge_off) })
-            addView(RadioButton(ctx).apply { id = 201; setText(R.string.edge_full_screen) })
-            addView(RadioButton(ctx).apply { id = 202; setText(R.string.edge_right_screen) })
+            addView(RadioButton(ctx).apply { id = 200; setText(R.string.edge_off); setTextColor(Color.WHITE) })
+            addView(RadioButton(ctx).apply { id = 201; setText(R.string.edge_full_screen); setTextColor(Color.WHITE) })
+            addView(RadioButton(ctx).apply { id = 202; setText(R.string.edge_right_screen); setTextColor(Color.WHITE) })
             check(200 + kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), 0).coerceIn(0, 2))
         }
 
+        layout.addView(makeSectionHeader(ctx, "Trigger & Size"))
         layout.addView(btnTrigger)
         layout.addView(sizeLabel); layout.addView(seekSize)
-        layout.addView(TextView(ctx).apply { text = "Sensitivity X / Y"; setTextColor(Color.WHITE) })
-        layout.addView(etX); layout.addView(etY)
-        layout.addView(cbInvX); layout.addView(cbInvY)
-        layout.addView(TextView(ctx).apply { setText(R.string.resistance_description); setTextColor(Color.LTGRAY); textSize = 11f })
+        layout.addView(makeSectionHeader(ctx, "Sensitivity"))
+        layout.addView(sensRow)
+        layout.addView(invertRow)
+        layout.addView(makeSectionHeader(ctx, "Resistance"))
+        layout.addView(TextView(ctx).apply {
+            setText(R.string.resistance_description)
+            setTextColor(TEXT_MUTED)
+            textSize = 11.5f
+            setPadding(0, 0, 0, dp(4))
+        })
         layout.addView(cbResOffX); layout.addView(etResX)
         layout.addView(cbResOffY); layout.addView(etResY)
-        layout.addView(TextView(ctx).apply { setText(R.string.mouse_polling_rate); setTextColor(Color.WHITE) })
+        layout.addView(makeSectionHeader(ctx, getString(R.string.mouse_polling_rate)))
         layout.addView(pollGroup)
-        layout.addView(TextView(ctx).apply { text = "Edge Reset"; setTextColor(Color.WHITE) })
+        layout.addView(makeSectionHeader(ctx, "Edge Reset"))
         layout.addView(edgeGroup)
         scroll.addView(layout)
 
@@ -1924,29 +2008,52 @@ class FloatingOverlayService : Service() {
         var kRight = kp.getString(KeyPositionManager.joyKeyRight(targetPackage, activeSlot), "KEY_D") ?: "KEY_D"
         var chosenSize = resolveWidgetSizePx(pos, dp(130)).coerceIn(dp(60), 500)
 
+        val scroll = ScrollView(ctx)
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        fun addKeyBtn(dirRes: Int, initial: String, onSet: (String) -> Unit) {
-            layout.addView(Button(ctx).apply {
-                text = getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(initial))
-                setOnClickListener {
-                    showKeyCaptureDialog(getString(dirRes)) { k ->
-                        onSet(k)
-                        text = getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(k))
-                    }
-                }
-            })
+        val dirGrid = GridLayout(ctx).apply {
+            columnCount = 2
+            useDefaultMargins = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
-        addKeyBtn(R.string.wasd_dir_up, kUp) { kUp = it }
-        addKeyBtn(R.string.wasd_dir_down, kDown) { kDown = it }
-        addKeyBtn(R.string.wasd_dir_left, kLeft) { kLeft = it }
-        addKeyBtn(R.string.wasd_dir_right, kRight) { kRight = it }
+        val gap = dp(8)
+        fun addKeyBtn(dirRes: Int, initial: String, row: Int, col: Int, onSet: (String) -> Unit) {
+            val btn = makePillButton(
+                ctx,
+                getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(initial)),
+                BG_ELEVATED,
+                heightDp = 44
+            ) {}
+            btn.setOnClickListener {
+                showKeyCaptureDialog(getString(dirRes)) { k ->
+                    onSet(k)
+                    btn.text = getString(R.string.wasd_key_label, getString(dirRes), EvdevKeyMapper.toShortLabel(k))
+                }
+            }
+            btn.layoutParams = GridLayout.LayoutParams(
+                GridLayout.spec(row),
+                GridLayout.spec(col, 1f)
+            ).apply {
+                width = 0
+                height = dp(44)
+                setMargins(if (col == 0) 0 else gap / 2, if (row == 0) 0 else gap, if (col == 1) 0 else gap / 2, 0)
+            }
+            dirGrid.addView(btn)
+        }
+        addKeyBtn(R.string.wasd_dir_up, kUp, 0, 0) { kUp = it }
+        addKeyBtn(R.string.wasd_dir_down, kDown, 0, 1) { kDown = it }
+        addKeyBtn(R.string.wasd_dir_left, kLeft, 1, 0) { kLeft = it }
+        addKeyBtn(R.string.wasd_dir_right, kRight, 1, 1) { kRight = it }
 
         val sizeLabel = TextView(ctx).apply {
             text = getString(R.string.size_format, chosenSize)
             setTextColor(Color.WHITE)
+            setPadding(0, dp(4), 0, dp(2))
         }
         val seekSize = SeekBar(ctx).apply {
             max = (500 - dp(60)).coerceAtLeast(1)
@@ -1961,21 +2068,29 @@ class FloatingOverlayService : Service() {
             })
         }
 
-        val etDelay = EditText(ctx).apply {
-            hint = getString(R.string.joystick_smoothness)
-            setText(kp.getInt(KeyPositionManager.joyDelayKey(targetPackage, activeSlot), 10).toString())
-        }
+        val etDelay = makeStyledInput(
+            ctx,
+            kp.getInt(KeyPositionManager.joyDelayKey(targetPackage, activeSlot), 10).toString(),
+            getString(R.string.joystick_smoothness),
+            InputType.TYPE_CLASS_NUMBER
+        )
         val cbOpp = CheckBox(ctx).apply {
             setText(R.string.joystick_opposite_cancel)
+            setTextColor(Color.WHITE)
             isChecked = kp.getBoolean(KeyPositionManager.joyOppositeCancellationKey(targetPackage, activeSlot), false)
         }
+        layout.addView(makeSectionHeader(ctx, "Direction Keys"))
+        layout.addView(dirGrid)
+        layout.addView(makeSectionHeader(ctx, "Widget Size"))
         layout.addView(sizeLabel); layout.addView(seekSize)
-        layout.addView(TextView(ctx).apply { setText(R.string.joystick_smoothness); setTextColor(Color.WHITE) })
+        layout.addView(makeSectionHeader(ctx, "Behavior"))
+        layout.addView(TextView(ctx).apply { setText(R.string.joystick_smoothness); textSize = 11.5f; setTextColor(TEXT_MUTED) })
         layout.addView(etDelay); layout.addView(cbOpp)
+        scroll.addView(layout)
 
         val dlg = AlertDialog.Builder(ctx)
             .setTitle(R.string.menu_wasd)
-            .setView(layout)
+            .setView(scroll)
             .setPositiveButton(R.string.save) { _, _ ->
                 pos.size = 0
                 pos.sizeRatio = chosenSize.toFloat() / screenWidth.coerceAtLeast(1)
@@ -2006,15 +2121,26 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        val etRate = EditText(ctx).apply { hint = "Rate (clicks/s)"; setText(entry.rate.toString()) }
-        val cbCursor = CheckBox(ctx).apply { setText(R.string.click_position_mode); isChecked = entry.clickAtCursor }
-        val btnKey = Button(ctx).apply {
-            text = "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}"
-            setOnClickListener {
-                showKeyCaptureDialog("Auto tap key") { k -> entry.key = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+        val etRate = makeStyledInput(ctx, entry.rate.toString(), "Rate (clicks/s)", InputType.TYPE_CLASS_NUMBER)
+        val cbCursor = CheckBox(ctx).apply {
+            setText(R.string.click_position_mode)
+            setTextColor(Color.WHITE)
+            isChecked = entry.clickAtCursor
+        }
+        val btnKey = makePillButton(ctx, "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}", BG_ELEVATED, heightDp = 44) {}
+        btnKey.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+        btnKey.setOnClickListener {
+            showKeyCaptureDialog("Auto tap key") { k ->
+                entry.key = k
+                btnKey.text = "Key: ${EvdevKeyMapper.toShortLabel(k)}"
             }
         }
-        layout.addView(btnKey); layout.addView(etRate); layout.addView(cbCursor)
+        layout.addView(makeSectionHeader(ctx, "Key Binding"))
+        layout.addView(btnKey)
+        layout.addView(makeSectionHeader(ctx, "Click Rate"))
+        layout.addView(TextView(ctx).apply { text = "Rate (1–100 clicks/s)"; textSize = 11.5f; setTextColor(TEXT_MUTED) })
+        layout.addView(etRate)
+        layout.addView(cbCursor)
         val dlg = AlertDialog.Builder(ctx)
             .setTitle(R.string.menu_auto_tap)
             .setView(layout)
@@ -2040,10 +2166,15 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        val btnKey = Button(ctx).apply {
-            text = "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}"
-            setOnClickListener {
-                showKeyCaptureDialog("Macro key") { k -> entry.key = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+        val btnKey = makePillButton(ctx, "Key: ${EvdevKeyMapper.toShortLabel(entry.key)}", BG_ELEVATED, heightDp = 44) {}
+        btnKey.layoutParams = LinearLayout.LayoutParams(
+            LinearLayout.LayoutParams.MATCH_PARENT,
+            dp(44)
+        ).apply { bottomMargin = dp(6) }
+        btnKey.setOnClickListener {
+            showKeyCaptureDialog("Macro key") { k ->
+                entry.key = k
+                btnKey.text = "Key: ${EvdevKeyMapper.toShortLabel(k)}"
             }
         }
         val posText = TextView(ctx).apply {
@@ -2052,31 +2183,51 @@ class FloatingOverlayService : Service() {
                 (AppPreferences.coordToRatioX(entry.x) * screenWidth).toInt(),
                 (AppPreferences.coordToRatioY(entry.y) * screenHeight).toInt()
             )
-            setTextColor(Color.LTGRAY)
-            textSize = 11f
+            setTextColor(TEXT_MUTED)
+            fontFeatureSettings = "tnum"
+            textSize = 11.5f
         }
-        val etScript = EditText(ctx).apply {
-            setText(entry.text)
-            hint = getString(R.string.macro_hint)
+        val etScript = makeStyledInput(
+            ctx,
+            entry.text,
+            getString(R.string.macro_hint),
+            InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_FLAG_MULTI_LINE or InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS
+        ).apply {
+            typeface = Typeface.MONOSPACE
             minLines = 6
             gravity = Gravity.TOP or Gravity.START
         }
-        val sugScroll = HorizontalScrollView(ctx)
+        val sugScroll = HorizontalScrollView(ctx).apply {
+            isHorizontalScrollBarEnabled = false
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) }
+        }
         val sugRow = LinearLayout(ctx).apply { orientation = LinearLayout.HORIZONTAL }
         MacroEngine.SUGGESTION_COMMANDS.forEach { cmd ->
-            sugRow.addView(Button(ctx).apply {
-                text = cmd
-                textSize = 11f
-                isAllCaps = false
-                setOnClickListener {
+            sugRow.addView(
+                makePillButton(ctx, cmd, BG_ELEVATED, heightDp = 36, radiusDp = 8) {
                     val cur = etScript.text.toString()
                     etScript.setText(if (cur.isEmpty()) "$cmd " else "$cur\n$cmd ")
                     etScript.setSelection(etScript.text.length)
+                }.apply {
+                    textSize = 11.5f
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.WRAP_CONTENT,
+                        dp(36)
+                    ).apply { marginEnd = dp(6) }
                 }
-            })
+            )
         }
         sugScroll.addView(sugRow)
-        layout.addView(btnKey); layout.addView(posText); layout.addView(sugScroll); layout.addView(etScript)
+        layout.addView(makeSectionHeader(ctx, "Key Binding"))
+        layout.addView(btnKey)
+        layout.addView(posText)
+        layout.addView(makeSectionHeader(ctx, "Quick Insert"))
+        layout.addView(sugScroll)
+        layout.addView(makeSectionHeader(ctx, "Script"))
+        layout.addView(etScript)
         scroll.addView(layout)
         val dlg = AlertDialog.Builder(ctx)
             .setTitle(R.string.macro_editor)
@@ -2108,14 +2259,19 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
-        val btnKey = Button(ctx).apply {
-            text = "Key: ${EvdevKeyMapper.toShortLabel(chosenKey)}"
-            setOnClickListener {
-                showKeyCaptureDialog("$title key") { k -> chosenKey = k; text = "Key: ${EvdevKeyMapper.toShortLabel(k)}" }
+        val btnKey = makePillButton(ctx, "Key: ${EvdevKeyMapper.toShortLabel(chosenKey)}", BG_ELEVATED, heightDp = 44) {}
+        btnKey.layoutParams = LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, dp(44))
+        btnKey.setOnClickListener {
+            showKeyCaptureDialog("$title key") { k ->
+                chosenKey = k
+                btnKey.text = "Key: ${EvdevKeyMapper.toShortLabel(k)}"
             }
         }
-        val etMs = EditText(ctx).apply { hint = "Delay (ms)"; setText(currentMs.toString()) }
-        layout.addView(btnKey); layout.addView(etMs)
+        val etMs = makeStyledInput(ctx, currentMs.toString(), "Delay (ms)", InputType.TYPE_CLASS_NUMBER)
+        layout.addView(makeSectionHeader(ctx, "Key Binding"))
+        layout.addView(btnKey)
+        layout.addView(makeSectionHeader(ctx, "Delay (ms)"))
+        layout.addView(etMs)
         val dlg = AlertDialog.Builder(ctx)
             .setTitle(title)
             .setView(layout)
