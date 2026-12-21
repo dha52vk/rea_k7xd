@@ -384,13 +384,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             optMappingsLabel = findViewById(R.id.optMappingsLabel)
             optLaunch = findViewById(R.id.optLaunch)
 
-            val vImport = findViewById<View>(R.id.optImport)
-            val vExport = findViewById<View>(R.id.optExport)
             val vTexture = findViewById<View>(R.id.optTexture)
             val vColors = findViewById<View>(R.id.optColors)
             val vRes = findViewById<View>(R.id.optResolution)
             val vRemove = findViewById<View>(R.id.optRemove)
-            arcadeOptionViews = listOfNotNull(optLaunch, optMappings, vImport, vExport, vTexture, vColors, vRes, vRemove)
+            arcadeOptionViews = listOfNotNull(optLaunch, optMappings, vTexture, vColors, vRes, vRemove)
 
             setupLandscapeCarousel()
 
@@ -417,15 +415,6 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             optMappings?.setOnClickListener {
                 activeOptionEntry?.let { showSlotManagerDialog(it.packageName) }
-            }
-            vImport.setOnClickListener {
-                activeOptionEntry?.let {
-                    pendingImportPkg = it.packageName
-                    importMappingLauncher.launch(arrayOf("application/json", "*/*"))
-                }
-            }
-            vExport.setOnClickListener {
-                activeOptionEntry?.let { showExportMappingsDialog(it.packageName) }
             }
             vTexture.setOnClickListener {
                 activeOptionEntry?.let { showTextureSettingsDialog(it.packageName) }
@@ -1125,6 +1114,41 @@ gameRecycler?.adapter?.notifyDataSetChanged()
                 }
             }
             container.addView(btnDup)
+            val ioRow = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(8); bottomMargin = dp(8) }
+            }
+            val btnImport = AppCompatButton(this).apply {
+                setText(R.string.import_setting)
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+                setBackgroundResource(R.drawable.bg_af_btn)
+                stateListAnimator = null
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
+                setOnClickListener {
+                    dlg.dismiss()
+                    pendingImportPkg = pkg
+                    importMappingLauncher.launch(arrayOf("application/json", "*/*"))
+                }
+            }
+            val btnExport = AppCompatButton(this).apply {
+                setText(R.string.export_setting)
+                isAllCaps = false
+                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+                setBackgroundResource(R.drawable.bg_af_btn)
+                stateListAnimator = null
+                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
+                setOnClickListener {
+                    dlg.dismiss()
+                    showExportMappingsDialog(pkg)
+                }
+            }
+            ioRow.addView(btnImport)
+            ioRow.addView(btnExport)
+            container.addView(ioRow)
             container.addView(etSwitch)
             container.addView(btnSaveSwitch)
         }
@@ -1773,20 +1797,6 @@ gameRecycler?.adapter?.notifyDataSetChanged()
 
             v.findViewById<View>(R.id.launchButton).setOnClickListener { launchGame(entry) }
             v.findViewById<View>(R.id.btnMappings).setOnClickListener { showSlotManagerDialog(entry.packageName) }
-            v.findViewById<View>(R.id.btnConfigIo).setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle(entry.label)
-                    .setItems(
-                        arrayOf(getString(R.string.import_setting), getString(R.string.export_setting))
-                    ) { _, which ->
-                        if (which == 0) {
-                            pendingImportPkg = entry.packageName
-                            importMappingLauncher.launch(arrayOf("application/json", "*/*"))
-                        } else {
-                            showExportMappingsDialog(entry.packageName)
-                        }
-                    }.show()
-            }
             v.findViewById<View>(R.id.btnGraphics).setOnClickListener {
                 AlertDialog.Builder(this@MainActivity)
                     .setTitle(entry.label)

@@ -94,26 +94,6 @@
             android:textSize="11sp" />
 
         <androidx.appcompat.widget.AppCompatButton
-            android:id="@+id/btnConfigIo"
-            android:layout_width="0dp"
-            android:layout_height="match_parent"
-            android:layout_marginStart="2dp"
-            android:layout_marginEnd="2dp"
-            android:layout_weight="1"
-            android:background="@drawable/bg_af_btn"
-            android:ellipsize="end"
-            android:insetTop="0dp"
-            android:insetBottom="0dp"
-            android:maxLines="1"
-            android:minWidth="0dp"
-            android:minHeight="0dp"
-            android:stateListAnimator="@null"
-            android:text="JSON"
-            android:textAllCaps="false"
-            android:textColor="@color/af_text"
-            android:textSize="11sp" />
-
-        <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnGraphics"
             android:layout_width="0dp"
             android:layout_height="match_parent"
