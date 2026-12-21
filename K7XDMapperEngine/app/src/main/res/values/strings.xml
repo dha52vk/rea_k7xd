@@ -63,6 +63,7 @@
     <string name="flow_mapping">FLOW MAPPING</string>
     <string name="follow_system">System</string>
     <string name="game_color_settings">Game colors</string>
+    <string name="game_remove_confirm">Remove \"%1$s\"?</string>
     <string name="guides">Guides</string>
     <string name="hard_distance_steps">Hard distance steps</string>
     <string name="height_hint">Height</string>

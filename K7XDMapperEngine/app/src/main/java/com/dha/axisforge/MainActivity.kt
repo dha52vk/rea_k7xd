@@ -627,18 +627,182 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         optMappingsLabel?.text = "${getString(R.string.section_config_title)} · ${AppPreferences.getSlotName(this, pkg, active)}"
     }
 
-    private fun confirmRemoveGame(entry: GameEntry) {
-        AlertDialog.Builder(this)
-            .setTitle(R.string.remove)
-            .setMessage("Remove \"${entry.label}\"?")
-            .setPositiveButton(R.string.remove) { _, _ ->
-                games.removeAll { it.packageName == entry.packageName }
-                AppPreferences.saveGames(this@MainActivity, games)
-                if (optionsOpen) closeLandscapeOptions()
-                loadGamesAndRefresh()
+    private fun showConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit) {
+        val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_af_card)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_af_arcade_header)
+            setPadding(dp(14), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(12) }
+        }
+        header.addView(TextView(this).apply {
+            text = title
+            setTextColor(textPrimary)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(textPrimary)
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        header.addView(closeBtn)
+        root.addView(header)
+
+        root.addView(TextView(this).apply {
+            text = message
+            setTextColor(textMuted)
+            textSize = 13.5f
+            setPadding(dp(4), dp(2), dp(4), dp(16))
+        })
+
+        val btnRow = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
+        }
+        val dlg = AlertDialog.Builder(this).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        closeBtn.setOnClickListener { dlg.dismiss() }
+
+        btnRow.addView(AppCompatButton(this).apply {
+            setText(R.string.cancel)
+            isAllCaps = false
+            setTextColor(textPrimary)
+            textSize = 13f
+            stateListAnimator = null
+            setBackgroundResource(R.drawable.bg_af_btn)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+            setOnClickListener { dlg.dismiss() }
+        })
+        btnRow.addView(AppCompatButton(this).apply {
+            setText(R.string.remove)
+            isAllCaps = false
+            setTextColor(textPrimary)
+            textSize = 13f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            stateListAnimator = null
+            setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+            setOnClickListener {
+                dlg.dismiss()
+                onConfirm()
             }
-            .setNegativeButton(R.string.cancel, null)
-            .show()
+        })
+        root.addView(btnRow)
+        dlg.show()
+    }
+
+    private fun showPortraitGraphicsDialog(entry: GameEntry) {
+        val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+
+        val root = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setBackgroundResource(R.drawable.bg_af_card)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val header = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setBackgroundResource(R.drawable.bg_af_arcade_header)
+            setPadding(dp(14), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
+        }
+        header.addView(TextView(this).apply {
+            text = "${getString(R.string.section_resolution_title)} · ${entry.label}"
+            setTextColor(textPrimary)
+            textSize = 14f
+            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            isSingleLine = true
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val closeBtn = TextView(this).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(textPrimary)
+            gravity = Gravity.CENTER
+            contentDescription = getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        header.addView(closeBtn)
+        root.addView(header)
+
+        val dlg = AlertDialog.Builder(this).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+        closeBtn.setOnClickListener { dlg.dismiss() }
+
+        fun addOptionRow(labelRes: Int, bottomMarginDp: Int, onClick: () -> Unit) {
+            val row = LinearLayout(this).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_af_arcade_row)
+                setPadding(dp(14), 0, dp(14), 0)
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(48)
+                ).apply { bottomMargin = dp(bottomMarginDp) }
+                setOnClickListener {
+                    dlg.dismiss()
+                    onClick()
+                }
+            }
+            row.addView(TextView(this).apply {
+                text = getString(labelRes)
+                setTextColor(textPrimary)
+                textSize = 13.5f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(TextView(this).apply {
+                text = "›"
+                setTextColor(textMuted)
+                textSize = 18f
+                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            })
+            root.addView(row)
+        }
+
+        addOptionRow(R.string.texture_downscale, 8) { showTextureSettingsDialog(entry.packageName) }
+        addOptionRow(R.string.color_settings_button, 8) { showColorSettingsDialog(entry.packageName) }
+        addOptionRow(R.string.select_resolution, 0) { showResolutionPickerDialog(entry.packageName) }
+
+        dlg.show()
+    }
+
+    private fun confirmRemoveGame(entry: GameEntry) {
+        showConfirmDeleteDialog(
+            getString(R.string.remove),
+            getString(R.string.game_remove_confirm, entry.label)
+        ) {
+            games.removeAll { it.packageName == entry.packageName }
+            AppPreferences.saveGames(this@MainActivity, games)
+            if (optionsOpen) closeLandscapeOptions()
+            loadGamesAndRefresh()
+        }
     }
 
     private fun setupPermissions() {
@@ -1236,17 +1400,15 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         contentDescription = getString(R.string.remove)
                         layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
                         setOnClickListener {
-                            AlertDialog.Builder(this@MainActivity)
-                                .setTitle(R.string.remove)
-                                .setMessage(getString(R.string.mapping_delete_confirm, slotName))
-                                .setPositiveButton(R.string.remove) { _, _ ->
-                                    AppPreferences.deleteSlot(this@MainActivity, pkg, slot)
-                                    activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
-                                    gameRecycler?.adapter?.notifyDataSetChanged()
-                                    refresh()
-                                }
-                                .setNegativeButton(R.string.cancel, null)
-                                .show()
+                            showConfirmDeleteDialog(
+                                getString(R.string.remove),
+                                getString(R.string.mapping_delete_confirm, slotName)
+                            ) {
+                                AppPreferences.deleteSlot(this@MainActivity, pkg, slot)
+                                activeOptionEntry?.let { refreshOptionsSlotLabel(it.packageName) }
+                                gameRecycler?.adapter?.notifyDataSetChanged()
+                                refresh()
+                            }
                         }
                     }
                     row.addView(delBtn)
@@ -2012,23 +2174,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
             v.findViewById<View>(R.id.launchButton).setOnClickListener { launchGame(entry) }
             v.findViewById<View>(R.id.btnMappings).setOnClickListener { showSlotManagerDialog(entry.packageName) }
-            v.findViewById<View>(R.id.btnGraphics).setOnClickListener {
-                AlertDialog.Builder(this@MainActivity)
-                    .setTitle(entry.label)
-                    .setItems(
-                        arrayOf(
-                            getString(R.string.texture_downscale),
-                            getString(R.string.color_settings_button),
-                            getString(R.string.select_resolution)
-                        )
-                    ) { _, which ->
-                        when (which) {
-                            0 -> showTextureSettingsDialog(entry.packageName)
-                            1 -> showColorSettingsDialog(entry.packageName)
-                            else -> showResolutionPickerDialog(entry.packageName)
-                        }
-                    }.show()
-            }
+            v.findViewById<View>(R.id.btnGraphics).setOnClickListener { showPortraitGraphicsDialog(entry) }
             v.findViewById<View>(R.id.removeButton).setOnClickListener { confirmRemoveGame(entry) }
         }
     }

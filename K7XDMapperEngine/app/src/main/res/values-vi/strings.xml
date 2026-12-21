@@ -58,6 +58,7 @@
     <string name="flow_mapping">VỊ TRÍ MAP</string>
     <string name="follow_system">Theo hệ thống</string>
     <string name="game_color_settings">Chỉnh màu</string>
+    <string name="game_remove_confirm">Xóa \"%1$s\"?</string>
     <string name="guides">Hướng dẫn</string>
     <string name="hard_distance_steps">Bậc khoảng cách cứng</string>
     <string name="height_hint">Chiều cao</string>
