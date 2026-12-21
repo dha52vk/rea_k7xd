@@ -1179,7 +1179,10 @@ class FloatingOverlayService : Service() {
                         val newIdx = positions.lastIndex
                         selectedWidgetTag = "pos_$newIdx"
                         rebuildEditorViews()
-                        showMappedKeyDialog(newPos, newIdx)
+                        showKeyCaptureDialog(getString(R.string.menu_tap)) { k ->
+                            newPos.key = k
+                            rebuildEditorViews()
+                        }
                     } else {
                         lastEditorBgTapMs = now
                         lastEditorBgTapX = ev.x
