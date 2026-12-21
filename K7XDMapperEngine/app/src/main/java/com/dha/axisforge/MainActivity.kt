@@ -127,6 +127,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private var pendingExportSlots: List<Int> = emptyList()
     private var pendingImportPkg: String? = null
     private var activeSettingsCursorGrid: GridLayout? = null
+    private var activeSettingsFloatIconGrid: GridLayout? = null
 
     private val shizukuPermListener = Shizuku.OnRequestPermissionResultListener { requestCode, _ ->
         if (requestCode == ShizukuServiceManager.REQUEST_CODE_PERMISSION) {
@@ -224,6 +225,39 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             AppPreferences.saveCursorLibrary(this, lib)
             AppPreferences.setSelectedCursorPath(this, dest.absolutePath)
             activeSettingsCursorGrid?.let { setupCursorLibraryGrid(it) }
+        }.onFailure {
+            Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
+        }
+    }
+
+    private val importFloatIconLauncher = registerForActivityResult(
+        ActivityResultContracts.OpenDocument()
+    ) { uri ->
+        if (uri == null) return@registerForActivityResult
+        runCatching {
+            val dir = File(filesDir, "float_icons").apply { mkdirs() }
+            val dest = File(dir, "float_icon_${System.currentTimeMillis()}.png")
+            val decoded = contentResolver.openInputStream(uri)?.use { BitmapFactory.decodeStream(it) }
+                ?: error("Cannot decode image")
+            val maxDim = 256
+            val finalBmp = if (decoded.width > maxDim || decoded.height > maxDim) {
+                val scale = maxDim.toFloat() / maxOf(decoded.width, decoded.height)
+                android.graphics.Bitmap.createScaledBitmap(
+                    decoded,
+                    (decoded.width * scale).toInt().coerceAtLeast(1),
+                    (decoded.height * scale).toInt().coerceAtLeast(1),
+                    true
+                ).also { if (it !== decoded) decoded.recycle() }
+            } else decoded
+            dest.outputStream().use { out ->
+                finalBmp.compress(android.graphics.Bitmap.CompressFormat.PNG, 100, out)
+            }
+            finalBmp.recycle()
+            val lib = AppPreferences.loadFloatIconLibrary(this)
+            lib.add(dest.absolutePath)
+            AppPreferences.saveFloatIconLibrary(this, lib)
+            AppPreferences.setFloatIconPath(this, dest.absolutePath)
+            activeSettingsFloatIconGrid?.let { setupFloatIconLibraryGrid(it) }
         }.onFailure {
             Toast.makeText(this, R.string.import_failed, Toast.LENGTH_SHORT).show()
         }
@@ -1131,6 +1165,38 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         activeSettingsCursorGrid = cursorGrid
         setupCursorLibraryGrid(cursorGrid)
 
+        val floatSizeLabel = v.findViewById<TextView>(R.id.floatSizeLabel)
+        fun refreshFloatSizeLabel() {
+            floatSizeLabel.text = getString(R.string.float_icon_size_format, AppPreferences.getFloatIconSizeDp(this))
+        }
+        refreshFloatSizeLabel()
+        v.findViewById<View>(R.id.btnFloatSizeMinus).setOnClickListener {
+            AppPreferences.setFloatIconSizeDp(this, AppPreferences.getFloatIconSizeDp(this) - 4)
+            refreshFloatSizeLabel()
+        }
+        v.findViewById<View>(R.id.btnFloatSizePlus).setOnClickListener {
+            AppPreferences.setFloatIconSizeDp(this, AppPreferences.getFloatIconSizeDp(this) + 4)
+            refreshFloatSizeLabel()
+        }
+
+        val floatOpacityLabel = v.findViewById<TextView>(R.id.floatOpacityLabel)
+        fun refreshFloatOpacityLabel() {
+            floatOpacityLabel.text = getString(R.string.float_icon_opacity_format, AppPreferences.getFloatIconOpacity(this))
+        }
+        refreshFloatOpacityLabel()
+        v.findViewById<View>(R.id.btnFloatOpacityMinus).setOnClickListener {
+            AppPreferences.setFloatIconOpacity(this, AppPreferences.getFloatIconOpacity(this) - 10)
+            refreshFloatOpacityLabel()
+        }
+        v.findViewById<View>(R.id.btnFloatOpacityPlus).setOnClickListener {
+            AppPreferences.setFloatIconOpacity(this, AppPreferences.getFloatIconOpacity(this) + 10)
+            refreshFloatOpacityLabel()
+        }
+
+        val floatIconGrid = v.findViewById<GridLayout>(R.id.floatIconLibrary)
+        activeSettingsFloatIconGrid = floatIconGrid
+        setupFloatIconLibraryGrid(floatIconGrid)
+
         val debugSwitch = v.findViewById<SwitchCompat>(R.id.debugModeSwitch)
         debugSwitch.isChecked = AppPreferences.isDiagnosticsEnabled(this)
         debugSwitch.setOnCheckedChangeListener { _, checked ->
@@ -1152,7 +1218,10 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             finishAffinity()
         }
-        dlg.setOnDismissListener { activeSettingsCursorGrid = null }
+        dlg.setOnDismissListener {
+            activeSettingsCursorGrid = null
+            activeSettingsFloatIconGrid = null
+        }
         dlg.show()
     }
 
@@ -1226,6 +1295,77 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             setOnClickListener {
                 importCursorLauncher.launch(arrayOf("image/*"))
+            }
+        }
+        grid.addView(addBtn)
+    }
+
+    private fun setupFloatIconLibraryGrid(grid: GridLayout) {
+        grid.removeAllViews()
+        val selectedPath = AppPreferences.getFloatIconPath(this)
+
+        val defaultIv = ImageView(this).apply {
+            setImageResource(R.mipmap.app_icon_nobg)
+            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            setPadding(dp(6), dp(6), dp(6), dp(6))
+            setBackgroundResource(if (selectedPath == null) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
+            layoutParams = GridLayout.LayoutParams().apply {
+                width = dp(52)
+                height = dp(52)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            setOnClickListener {
+                AppPreferences.setFloatIconPath(this@MainActivity, null)
+                setupFloatIconLibraryGrid(grid)
+            }
+        }
+        grid.addView(defaultIv)
+
+        val customPaths = AppPreferences.loadFloatIconLibrary(this).filter { File(it).exists() }
+        customPaths.forEach { path ->
+            val isSelected = selectedPath == path
+            val bmp = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
+            val iv = ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = dp(52)
+                    height = dp(52)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
+                }
+                setOnClickListener {
+                    AppPreferences.setFloatIconPath(this@MainActivity, path)
+                    setupFloatIconLibraryGrid(grid)
+                }
+                setOnLongClickListener {
+                    val updated = AppPreferences.loadFloatIconLibrary(this@MainActivity).filter { it != path }
+                    AppPreferences.saveFloatIconLibrary(this@MainActivity, updated)
+                    runCatching { File(path).delete() }
+                    if (AppPreferences.getFloatIconPath(this@MainActivity) == path) {
+                        AppPreferences.setFloatIconPath(this@MainActivity, null)
+                    }
+                    setupFloatIconLibraryGrid(grid)
+                    true
+                }
+            }
+            grid.addView(iv)
+        }
+
+        val addBtn = TextView(this).apply {
+            text = "+"
+            textSize = 22f
+            gravity = Gravity.CENTER
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+            setBackgroundResource(R.drawable.bg_cursor_unselected)
+            layoutParams = GridLayout.LayoutParams().apply {
+                width = dp(52)
+                height = dp(52)
+                setMargins(dp(4), dp(4), dp(4), dp(4))
+            }
+            setOnClickListener {
+                importFloatIconLauncher.launch(arrayOf("image/*"))
             }
         }
         grid.addView(addBtn)

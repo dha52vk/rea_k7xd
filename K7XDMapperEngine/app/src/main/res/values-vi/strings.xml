@@ -54,6 +54,9 @@
     <string name="export_setting">Xuất</string>
     <string name="fix_x_sensivity">Kháng nhạy X</string>
     <string name="fix_y_sensivity">Kháng nhạy Y</string>
+    <string name="float_icon_opacity_format">Độ mờ: %1$d%%</string>
+    <string name="float_icon_size_format">Kích thước icon: %1$d dp</string>
+    <string name="float_icon_title">Biểu tượng nổi</string>
     <string name="flow_cursor">CON TRỎ</string>
     <string name="flow_mapping">VỊ TRÍ MAP</string>
     <string name="follow_system">Theo hệ thống</string>

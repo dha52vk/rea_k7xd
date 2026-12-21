@@ -636,6 +636,50 @@ object AppPreferences {
         ed.apply()
     }
 
+    // --- Floating Overlay Icon Settings ---
+    fun getFloatIconSizeDp(context: Context): Int =
+        cursorPrefs(context).getInt("float_icon_size_dp", 44).coerceIn(28, 72)
+
+    fun setFloatIconSizeDp(context: Context, sizeDp: Int) {
+        cursorPrefs(context).edit().putInt("float_icon_size_dp", sizeDp.coerceIn(28, 72)).apply()
+    }
+
+    fun getFloatIconOpacity(context: Context): Int =
+        cursorPrefs(context).getInt("float_icon_opacity", 100).coerceIn(20, 100)
+
+    fun setFloatIconOpacity(context: Context, opacity: Int) {
+        cursorPrefs(context).edit().putInt("float_icon_opacity", opacity.coerceIn(20, 100)).apply()
+    }
+
+    fun getFloatIconPath(context: Context): String? =
+        cursorPrefs(context).getString("float_icon_path", null)?.takeIf { it.isNotEmpty() }
+
+    fun setFloatIconPath(context: Context, path: String?) {
+        val ed = cursorPrefs(context).edit()
+        if (path.isNullOrEmpty()) ed.remove("float_icon_path")
+        else ed.putString("float_icon_path", path)
+        ed.apply()
+    }
+
+    fun loadFloatIconLibrary(context: Context): MutableList<String> {
+        val raw = cursorPrefs(context).getString("float_icon_library", "[]") ?: "[]"
+        val set = LinkedHashSet<String>()
+        runCatching {
+            val arr = JSONArray(raw)
+            for (i in 0 until arr.length()) {
+                val p = arr.optString(i, "")
+                if (p.isNotEmpty()) set.add(p)
+            }
+        }
+        return set.toMutableList()
+    }
+
+    fun saveFloatIconLibrary(context: Context, paths: List<String>) {
+        val arr = JSONArray()
+        paths.distinct().forEach { arr.put(it) }
+        cursorPrefs(context).edit().putString("float_icon_library", arr.toString()).apply()
+    }
+
     // --- Engine Settings (si.smali) ---
     fun getOverlayOpacity(context: Context, pkg: String): Int =
         enginePrefs(context).getInt(KeyPositionManager.settingKey("overlay_opacity", pkg), 50).coerceIn(0, 100)

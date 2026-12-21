@@ -59,6 +59,9 @@
     <string name="export_setting">Export</string>
     <string name="fix_x_sensivity">Resist X</string>
     <string name="fix_y_sensivity">Resist Y</string>
+    <string name="float_icon_opacity_format">Opacity: %1$d%%</string>
+    <string name="float_icon_size_format">Icon size: %1$d dp</string>
+    <string name="float_icon_title">Floating icon</string>
     <string name="flow_cursor">FLOW CURSOR</string>
     <string name="flow_mapping">FLOW MAPPING</string>
     <string name="follow_system">System</string>

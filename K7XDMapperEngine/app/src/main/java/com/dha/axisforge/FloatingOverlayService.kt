@@ -522,7 +522,7 @@ class FloatingOverlayService : Service() {
             bp.x = if (rx >= 0f) (rx * maxX).toInt().coerceIn(0, maxX) else bp.x.coerceIn(0, maxX)
             bp.y = if (ry >= 0f) (ry * maxY).toInt().coerceIn(0, maxY) else bp.y.coerceIn(0, maxY)
             bubbleTucked = false
-            bv.alpha = 1f
+            bv.alpha = AppPreferences.getFloatIconOpacity(this) / 100f
             runCatching { windowManager.updateViewLayout(bv, bp) }
             scheduleBubbleAutoTuck()
         }
@@ -745,7 +745,7 @@ class FloatingOverlayService : Service() {
             bubbleParams = null
             return
         }
-        val size = dp(44)
+        val size = dp(AppPreferences.getFloatIconSizeDp(this))
         val maxX = (screenWidth - size).coerceAtLeast(0)
         val maxY = (screenHeight - size).coerceAtLeast(0)
         val savedXRatio = AppPreferences.getBubblePosXRatio(this, targetPackage)
@@ -756,11 +756,21 @@ class FloatingOverlayService : Service() {
             y = if (savedYRatio >= 0f) (savedYRatio * maxY).toInt().coerceIn(0, maxY) else (screenHeight / 3).coerceIn(0, maxY)
             title = "AF-Logo"
         }
+        val baseAlpha = AppPreferences.getFloatIconOpacity(this) / 100f
+        val customIconPath = AppPreferences.getFloatIconPath(this)
+        val customBmp = customIconPath?.takeIf { java.io.File(it).exists() }?.let {
+            runCatching { BitmapFactory.decodeFile(it) }.getOrNull()
+        }
         val bubble = ImageView(this).apply {
-            setImageResource(R.mipmap.app_icon_nobg)
+            if (customBmp != null) {
+                setImageBitmap(customBmp)
+            } else {
+                setImageResource(R.mipmap.app_icon_nobg)
+            }
             scaleType = ImageView.ScaleType.FIT_CENTER
             contentDescription = getString(R.string.menu_title)
             elevation = dp(6).toFloat()
+            alpha = baseAlpha
             setBackgroundColor(Color.TRANSPARENT)
         }
         var initX = 0; var initY = 0; var downX = 0f; var downY = 0f; var moved = false
@@ -818,8 +828,9 @@ class FloatingOverlayService : Service() {
         val size = bp.width.coerceAtLeast(dp(44))
         val snapLeft = (bp.x + size / 2) < (screenWidth / 2)
         bp.x = if (snapLeft) -(size / 2) else (screenWidth - size / 2)
+        val baseAlpha = AppPreferences.getFloatIconOpacity(this) / 100f
         bubbleTucked = true
-        bv.alpha = 0.55f
+        bv.alpha = (baseAlpha * 0.55f).coerceAtLeast(0.15f)
         runCatching { windowManager.updateViewLayout(bv, bp) }
     }
 
@@ -832,7 +843,7 @@ class FloatingOverlayService : Service() {
             val maxX = (screenWidth - size).coerceAtLeast(0)
             bp.x = bp.x.coerceIn(0, maxX)
             bubbleTucked = false
-            bv.alpha = 1f
+            bv.alpha = AppPreferences.getFloatIconOpacity(this) / 100f
             runCatching { windowManager.updateViewLayout(bv, bp) }
         }
         if (reschedule) scheduleBubbleAutoTuck()
