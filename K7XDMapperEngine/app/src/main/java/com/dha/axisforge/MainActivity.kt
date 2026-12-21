@@ -100,14 +100,15 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private var carouselActionsRow: View? = null
     private var landscapeOptionsOverlay: View? = null
     private var landscapeHeroPane: View? = null
+    private var landscapeOptionsDivider: View? = null
     private var landscapeOptionsPanel: View? = null
     private var heroAppIcon: ImageView? = null
     private var heroAppName: TextView? = null
+    private var heroLaunchBtn: View? = null
     private var optionsGameTitle: TextView? = null
     private var optionsSlotBadge: TextView? = null
     private var optMappings: View? = null
     private var optMappingsLabel: TextView? = null
-    private var optLaunch: View? = null
     private var arcadeOptionViews: List<View> = emptyList()
     private var carouselSnapHelper: LinearSnapHelper? = null
     private var selectedGameIndex = 0
@@ -375,20 +376,21 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             carouselActionsRow = findViewById(R.id.carouselActionsRow)
             landscapeOptionsOverlay = findViewById(R.id.landscapeOptionsOverlay)
             landscapeHeroPane = findViewById(R.id.landscapeHeroPane)
+            landscapeOptionsDivider = findViewById(R.id.landscapeOptionsDivider)
             landscapeOptionsPanel = findViewById(R.id.landscapeOptionsPanel)
             heroAppIcon = findViewById(R.id.heroAppIcon)
             heroAppName = findViewById(R.id.heroAppName)
+            heroLaunchBtn = findViewById(R.id.heroLaunchBtn)
             optionsGameTitle = findViewById(R.id.optionsGameTitle)
             optionsSlotBadge = findViewById(R.id.optionsSlotBadge)
             optMappings = findViewById(R.id.optMappings)
             optMappingsLabel = findViewById(R.id.optMappingsLabel)
-            optLaunch = findViewById(R.id.optLaunch)
 
             val vTexture = findViewById<View>(R.id.optTexture)
             val vColors = findViewById<View>(R.id.optColors)
             val vRes = findViewById<View>(R.id.optResolution)
             val vRemove = findViewById<View>(R.id.optRemove)
-            arcadeOptionViews = listOfNotNull(optLaunch, optMappings, vTexture, vColors, vRes, vRemove)
+            arcadeOptionViews = listOfNotNull(optMappings, vTexture, vColors, vRes, vRemove)
 
             setupLandscapeCarousel()
 
@@ -399,7 +401,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 games.getOrNull(selectedGameIndex)?.let { openLandscapeOptions(it) }
             }
             findViewById<View>(R.id.btnCloseOptions).setOnClickListener { closeLandscapeOptions() }
-            optLaunch?.setOnClickListener {
+            heroLaunchBtn?.setOnClickListener {
                 activeOptionEntry?.let { launchGame(it) }
             }
             optMappings?.setOnClickListener {
@@ -563,6 +565,19 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             .setInterpolator(DecelerateInterpolator())
             .start()
 
+        val divider = landscapeOptionsDivider
+        if (divider != null) {
+            divider.alpha = 0f
+            divider.scaleY = 0.15f
+            divider.animate()
+                .alpha(1f)
+                .scaleY(1f)
+                .setDuration(220L)
+                .setStartDelay(120L)
+                .setInterpolator(DecelerateInterpolator())
+                .start()
+        }
+
         val panelShift = dp(48).toFloat()
         panel.translationX = panelShift
         panel.alpha = 0f
@@ -573,7 +588,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             .setStartDelay(60L)
             .setInterpolator(DecelerateInterpolator())
             .withEndAction {
-                if (optionsOpen) optLaunch?.requestFocus()
+                if (optionsOpen) optMappings?.requestFocus()
             }
             .start()
     }
@@ -589,6 +604,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         carousel.visibility = View.VISIBLE
         carousel.animate().alpha(1f).setDuration(220L).start()
 
+        landscapeOptionsDivider?.animate()?.alpha(0f)?.scaleY(0.15f)?.setDuration(120L)?.start()
         val shiftX = (overlay.width * 0.28f).takeIf { it > 0f } ?: dp(140).toFloat()
         panel.animate().translationX(dp(36).toFloat()).alpha(0f).setDuration(160L).start()
         hero.animate()
@@ -602,6 +618,8 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                     hero.alpha = 1f
                     panel.translationX = 0f
                     panel.alpha = 1f
+                    landscapeOptionsDivider?.alpha = 0f
+                    landscapeOptionsDivider?.scaleY = 1f
                 }
             }.start()
     }

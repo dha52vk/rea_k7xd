@@ -344,13 +344,31 @@
                     android:textColor="@color/af_text"
                     android:textSize="16sp"
                     android:textStyle="bold" />
+
+                <androidx.appcompat.widget.AppCompatButton
+                    android:id="@+id/heroLaunchBtn"
+                    android:layout_width="156dp"
+                    android:layout_height="42dp"
+                    android:layout_marginTop="10dp"
+                    android:background="@drawable/bg_af_btn_primary"
+                    android:insetTop="0dp"
+                    android:insetBottom="0dp"
+                    android:minHeight="42dp"
+                    android:stateListAnimator="@null"
+                    android:text="@string/launch"
+                    android:textAllCaps="false"
+                    android:textColor="@color/af_text"
+                    android:textSize="13sp"
+                    android:textStyle="bold" />
             </LinearLayout>
 
             <View
+                android:id="@+id/landscapeOptionsDivider"
                 android:layout_width="1dp"
                 android:layout_height="match_parent"
                 android:layout_marginTop="8dp"
                 android:layout_marginBottom="8dp"
+                android:alpha="0"
                 android:background="@color/af_stroke" />
 
             <!-- Arcade Options Stack -->
@@ -430,36 +448,6 @@
                         android:layout_width="match_parent"
                         android:layout_height="wrap_content"
                         android:orientation="vertical">
-
-                        <LinearLayout
-                            android:id="@+id/optLaunch"
-                            android:layout_width="match_parent"
-                            android:layout_height="48dp"
-                            android:layout_marginBottom="8dp"
-                            android:background="@drawable/bg_af_arcade_row"
-                            android:clickable="true"
-                            android:focusable="true"
-                            android:gravity="center_vertical"
-                            android:orientation="horizontal"
-                            android:paddingStart="16dp"
-                            android:paddingEnd="14dp">
-
-                            <TextView
-                                android:layout_width="0dp"
-                                android:layout_height="wrap_content"
-                                android:layout_weight="1"
-                                android:text="@string/launch"
-                                android:textColor="@color/af_text"
-                                android:textSize="13sp"
-                                android:textStyle="bold" />
-
-                            <TextView
-                                android:layout_width="wrap_content"
-                                android:layout_height="wrap_content"
-                                android:text="▸"
-                                android:textColor="@color/af_accent"
-                                android:textSize="14sp" />
-                        </LinearLayout>
 
                         <LinearLayout
                             android:id="@+id/optMappings"
