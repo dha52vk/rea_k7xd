@@ -113,6 +113,16 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
     private val crosshairPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         style = Paint.Style.FILL
     }
+    private val fpsIconStrokePaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = Color.WHITE
+        style = Paint.Style.STROKE
+        strokeWidth = 1.6f * density
+        strokeCap = Paint.Cap.ROUND
+    }
+    private val fpsIconDotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
+        color = 0xFFFF9800.toInt()
+        style = Paint.Style.FILL
+    }
 
     private val ovalRect = RectF()
     private val trianglePath = Path()
@@ -162,7 +172,7 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
 
         val w = width.toFloat()
         val h = height.toFloat()
-        val isView = keyLabel.contains("View") || keyLabel.contains("Look")
+        val isView = keyId == "KEY_FPS_LOOK" || keyLabel.contains("View") || keyLabel.contains("Look")
         if (isView) {
             ovalRect.set(0f, 0f, w, h)
             canvas.drawOval(ovalRect, fillPaint)
@@ -201,6 +211,18 @@ class OverlayKeyView(context: Context) : FrameLayout(context) {
             val dotR = w * 0.08f
             canvas.drawCircle(cx, cy, dotR, wasdDotFillPaint)
             canvas.drawCircle(cx, cy, dotR, wasdDotStrokePaint)
+        } else if (isView) {
+            val cx = w / 2f
+            val cy = h / 2f
+            val r = minOf(w, h) * 0.24f
+            canvas.drawCircle(cx, cy, r, fpsIconStrokePaint)
+            val innerTick = r * 0.6f
+            val outerTick = r * 1.38f
+            canvas.drawLine(cx, cy - outerTick, cx, cy - innerTick, fpsIconStrokePaint)
+            canvas.drawLine(cx, cy + innerTick, cx, cy + outerTick, fpsIconStrokePaint)
+            canvas.drawLine(cx - outerTick, cy, cx - innerTick, cy, fpsIconStrokePaint)
+            canvas.drawLine(cx + innerTick, cy, cx + outerTick, cy, fpsIconStrokePaint)
+            canvas.drawCircle(cx, cy, max(2f * density, r * 0.2f), fpsIconDotPaint)
         } else {
             val lines = keyLabel.split("\n")
             val textSize = (h * 0.24f).coerceIn(10f * density, 16f * density)
