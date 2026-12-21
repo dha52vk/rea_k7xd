@@ -316,7 +316,30 @@ static jint native_startGrab(JNIEnv* env, jobject thiz) {
             continue;
         }
 
+        struct input_id id {};
+        if (ioctl(fd, EVIOCGID, &id) < 0 ||
+            (id.bustype != BUS_USB && id.bustype != BUS_BLUETOOTH)) {
+            close(fd);
+            continue;
+        }
+
+        char devName[128] = {};
+        if (ioctl(fd, EVIOCGNAME(sizeof(devName)), devName) >= 0) {
+            for (char* p = devName; *p != '\0'; ++p) {
+                if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + ('a' - 'A'));
+            }
+            if (strstr(devName, "virtual") != nullptr ||
+                strstr(devName, "uinput") != nullptr ||
+                strstr(devName, "gpio") != nullptr ||
+                strstr(devName, "fingerprint") != nullptr ||
+                strstr(devName, "touchscreen") != nullptr) {
+                close(fd);
+                continue;
+            }
+        }
+
         uint8_t evBits[(EV_MAX + 7) / 8] = {};
+        uint8_t absBits[(ABS_MAX + 7) / 8] = {};
         uint8_t relBits[(REL_MAX + 7) / 8] = {};
         uint8_t keyBits[(KEY_MAX + 7) / 8] = {};
 
@@ -324,14 +347,21 @@ static jint native_startGrab(JNIEnv* env, jobject thiz) {
         bool isKeyboard = false;
 
         if (ioctl(fd, EVIOCGBIT(0, sizeof(evBits)), evBits) >= 0) {
-            bool hasRel = test_bit(EV_REL, evBits) && ioctl(fd, EVIOCGBIT(EV_REL, sizeof(relBits)), relBits) >= 0;
-            bool hasKey = test_bit(EV_KEY, evBits) && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) >= 0;
-            bool hasRelXY = hasRel && test_bit(REL_X, relBits) && test_bit(REL_Y, relBits);
+            bool isTouch = test_bit(EV_ABS, evBits) &&
+                ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(absBits)), absBits) >= 0 &&
+                test_bit(ABS_MT_POSITION_X, absBits);
+            if (!isTouch) {
+                bool hasRel = test_bit(EV_REL, evBits) && ioctl(fd, EVIOCGBIT(EV_REL, sizeof(relBits)), relBits) >= 0;
+                bool hasKey = test_bit(EV_KEY, evBits) && ioctl(fd, EVIOCGBIT(EV_KEY, sizeof(keyBits)), keyBits) >= 0;
+                bool hasRelXY = hasRel && test_bit(REL_X, relBits) && test_bit(REL_Y, relBits);
 
-            if (hasRelXY && hasKey && test_bit(BTN_LEFT, keyBits)) {
-                isMouse = true;
-            } else if (hasKey && !hasRelXY && test_bit(KEY_A, keyBits) && test_bit(KEY_Z, keyBits)) {
-                isKeyboard = true;
+                if (hasRelXY && hasKey && test_bit(BTN_LEFT, keyBits)) {
+                    isMouse = true;
+                } else if (hasKey && !hasRelXY &&
+                    test_bit(KEY_A, keyBits) && test_bit(KEY_Z, keyBits) &&
+                    test_bit(KEY_SPACE, keyBits) && test_bit(KEY_ENTER, keyBits)) {
+                    isKeyboard = true;
+                }
             }
         }
 

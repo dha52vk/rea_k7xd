@@ -1362,10 +1362,18 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         inputManager.inputDeviceIds.toList().mapNotNull { inputManager.getInputDevice(it) }.filter { isMouseOrKeyboard(it) }
 
     private fun isMouseOrKeyboard(dev: InputDevice): Boolean {
+        if (dev.isVirtual) return false
+        if (Build.VERSION.SDK_INT >= 29 && !dev.isExternal) return false
         val src = dev.sources
-        val isMouse = (src and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE
-        val isKbd = (src and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD && !dev.isVirtual
-        return (isMouse || isKbd) && !dev.name.contains("gpio", ignoreCase = true)
+        val isTouchscreen = (src and InputDevice.SOURCE_TOUCHSCREEN) == InputDevice.SOURCE_TOUCHSCREEN
+        val isMouse = (src and InputDevice.SOURCE_MOUSE) == InputDevice.SOURCE_MOUSE && !isTouchscreen
+        val isKbd = (src and InputDevice.SOURCE_KEYBOARD) == InputDevice.SOURCE_KEYBOARD &&
+            dev.keyboardType == InputDevice.KEYBOARD_TYPE_ALPHABETIC
+        val name = dev.name.lowercase()
+        val ignored = name.contains("gpio") || name.contains("pwrkey") || name.contains("kpd") ||
+            name.contains("headset") || name.contains("fingerprint") || name.contains("uinput") ||
+            name.contains("virtual")
+        return (isMouse || isKbd) && !ignored
     }
 
     private fun loadAppIcon(pkg: String): Drawable? =
