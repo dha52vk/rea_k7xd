@@ -884,7 +884,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun showPermissionsDialog() {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
+            setBackgroundResource(R.drawable.bg_af_card)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         val header = LinearLayout(this).apply {
@@ -1028,7 +1028,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val v = layoutInflater.inflate(R.layout.inline_cursor_settings, null)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
+            setBackgroundResource(R.drawable.bg_af_card)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
 
@@ -1446,7 +1446,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun showSlotManagerDialog(pkg: String) {
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setBackgroundColor(ContextCompat.getColor(this@MainActivity, R.color.af_bg))
+            setBackgroundResource(R.drawable.bg_af_card)
             setPadding(dp(14), dp(14), dp(14), dp(14))
         }
         val header = LinearLayout(this).apply {
