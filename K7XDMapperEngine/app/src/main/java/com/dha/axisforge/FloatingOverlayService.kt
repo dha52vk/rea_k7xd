@@ -2950,117 +2950,257 @@ class FloatingOverlayService : Service() {
 
     private fun showEngineSettingsDialog() {
         val ctx = dialogContext()
+        val loc = localizedContext()
         val kp = AppPreferences.keyPositionsPrefs(this)
-        val scroll = ScrollView(ctx)
-        val layout = LinearLayout(ctx).apply {
+
+        val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
+            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
         }
-        val swRandom = Switch(ctx).apply {
-            setText(R.string.random_mode)
-            isChecked = AppPreferences.getRandomMode(this@FloatingOverlayService, targetPackage)
+        val dlg = AlertDialog.Builder(ctx).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // Header
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
+            setPadding(dp(12), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
         }
-        val seekJoyRand = SeekBar(ctx).apply {
-            max = 50
-            progress = AppPreferences.getRandomJoystickLevel(this@FloatingOverlayService, targetPackage)
+        header.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.btn_setting)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(ctx).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = loc.getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(header)
+
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+        fun addDivider() {
+            body.addView(View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { topMargin = dp(8); bottomMargin = dp(6) }
+            })
         }
-        val swShift = Switch(ctx).apply {
-            setText(R.string.shift_wasd_mode)
-            isChecked = AppPreferences.getShiftWasdMode(this@FloatingOverlayService, targetPackage)
+
+        fun makeSwitchRow(labelRes: Int, initial: Boolean): Switch = Switch(ctx).apply {
+            text = loc.getString(labelRes)
+            isChecked = initial
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            minHeight = dp(44)
+            setPadding(dp(2), 0, dp(2), 0)
         }
-        val swFps = Switch(ctx).apply {
-            setText(R.string.show_fps)
-            isChecked = AppPreferences.getShowFps(this@FloatingOverlayService, targetPackage)
+
+        fun addSliderRow(
+            labelRes: Int,
+            maxVal: Int,
+            initialProgress: Int,
+            formatVal: (Int) -> String
+        ): SeekBar {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(6) }
+            }
+            val valTv = TextView(ctx).apply {
+                text = formatVal(initialProgress)
+                setTextColor(ACCENT_FORGE)
+                textSize = 12.5f
+                typeface = Typeface.DEFAULT_BOLD
+                fontFeatureSettings = "tnum"
+            }
+            row.addView(TextView(ctx).apply {
+                text = loc.getString(labelRes)
+                setTextColor(Color.WHITE)
+                textSize = 13f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(valTv)
+            body.addView(row)
+            val sb = SeekBar(ctx).apply {
+                max = maxVal
+                progress = initialProgress
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
+                        valTv.text = formatVal(p)
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            }
+            body.addView(sb)
+            return sb
         }
+
+        val swRandom = makeSwitchRow(R.string.random_mode, AppPreferences.getRandomMode(this, targetPackage))
+        val swShift = makeSwitchRow(R.string.shift_wasd_mode, AppPreferences.getShiftWasdMode(this, targetPackage))
+        val swFps = makeSwitchRow(R.string.show_fps, AppPreferences.getShowFps(this, targetPackage))
         val systemPtrOn = runCatching {
             Settings.System.getInt(contentResolver, "pointer_location", 0) != 0
         }.getOrDefault(false)
-        val swPtr = Switch(ctx).apply {
-            setText(R.string.pointer_location)
-            isChecked = systemPtrOn
+        val swPtr = makeSwitchRow(R.string.pointer_location, systemPtrOn)
+        val swArea = makeSwitchRow(R.string.cursor_area_limit, AppPreferences.getCursorAreaLimit(this, targetPackage))
+
+        body.addView(makeSectionHeader(ctx, "Gameplay & Input"))
+        body.addView(swRandom)
+        val seekJoyRand = addSliderRow(
+            R.string.joystick_random_level,
+            50,
+            AppPreferences.getRandomJoystickLevel(this, targetPackage)
+        ) { "$it" }
+        body.addView(swShift)
+
+        addDivider()
+        body.addView(makeSectionHeader(ctx, "Display & Debug"))
+        body.addView(swFps)
+        body.addView(swPtr)
+        body.addView(swArea)
+        val seekOpacity = addSliderRow(
+            R.string.overlay_opacity,
+            100,
+            AppPreferences.getOverlayOpacity(this, targetPackage)
+        ) { "$it%" }
+        val seekSize = addSliderRow(
+            R.string.overlay_size,
+            90,
+            (AppPreferences.getOverlaySize(this, targetPackage) - 10).coerceIn(0, 90)
+        ) { "${10 + it}" }
+
+        addDivider()
+        body.addView(makeSectionHeader(ctx, "Mouse"))
+        val seekSens = addSliderRow(
+            R.string.mouse_sensitivity,
+            99,
+            AppPreferences.getCursorSensitivity(this, targetPackage) - 1
+        ) { "${1 + it}" }
+
+        body.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.mouse_polling_rate)
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            setPadding(0, dp(8), 0, dp(6))
+        })
+        val curPoll = kp.getInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), 250)
+        var selectedPollIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
+        val pollRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(4) }
         }
-        val swArea = Switch(ctx).apply {
-            setText(R.string.cursor_area_limit)
-            isChecked = AppPreferences.getCursorAreaLimit(this@FloatingOverlayService, targetPackage)
-        }
-        val seekOpacity = SeekBar(ctx).apply {
-            max = 100
-            progress = AppPreferences.getOverlayOpacity(this@FloatingOverlayService, targetPackage)
-        }
-        val seekSize = SeekBar(ctx).apply {
-            max = 90
-            progress = (AppPreferences.getOverlaySize(this@FloatingOverlayService, targetPackage) - 10).coerceIn(0, 90)
-        }
-        val seekSens = SeekBar(ctx).apply {
-            max = 99
-            progress = AppPreferences.getCursorSensitivity(this@FloatingOverlayService, targetPackage) - 1
-        }
-        val pollGroup = RadioGroup(ctx).apply {
-            val curPoll = kp.getInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), 250)
-            AppPreferences.POLLING_RATE_VALUES.forEachIndexed { idx, _ ->
-                addView(RadioButton(ctx).apply {
-                    id = 300 + idx
-                    text = AppPreferences.POLLING_RATE_LABELS[idx]
-                })
+        val pollButtons = mutableListOf<Button>()
+        fun refreshPollButtons() {
+            pollButtons.forEachIndexed { idx, btn ->
+                val active = idx == selectedPollIdx
+                btn.background = makeCardBg(
+                    if (active) ACCENT_PRIMARY else BG_ELEVATED,
+                    8,
+                    if (active) ACCENT_FORGE else STROKE_SUBTLE,
+                    1
+                )
             }
-            val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
-            check(300 + selIdx)
         }
-
-        layout.addView(makeSectionHeader(ctx, "Gameplay & Input"))
-        layout.addView(swRandom)
-        layout.addView(TextView(ctx).apply { setText(R.string.joystick_random_level); setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0) })
-        layout.addView(seekJoyRand)
-        layout.addView(swShift)
-        layout.addView(makeSectionHeader(ctx, "Display & Debug"))
-        layout.addView(swFps); layout.addView(swPtr); layout.addView(swArea)
-        layout.addView(TextView(ctx).apply { setText(R.string.overlay_opacity); setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0) })
-        layout.addView(seekOpacity)
-        layout.addView(TextView(ctx).apply { setText(R.string.overlay_size); setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0) })
-        layout.addView(seekSize)
-        layout.addView(makeSectionHeader(ctx, "Mouse"))
-        layout.addView(TextView(ctx).apply { setText(R.string.mouse_sensitivity); setTextColor(Color.WHITE) })
-        layout.addView(seekSens)
-        layout.addView(TextView(ctx).apply { setText(R.string.mouse_polling_rate); setTextColor(Color.WHITE); setPadding(0, dp(6), 0, 0) })
-        layout.addView(pollGroup)
-        scroll.addView(layout)
-
-        val dlg = AlertDialog.Builder(ctx)
-            .setTitle(R.string.btn_setting)
-            .setView(scroll)
-            .setPositiveButton(R.string.save) { _, _ ->
-                val pollIdx = (pollGroup.checkedRadioButtonId - 300).coerceIn(0, AppPreferences.POLLING_RATE_VALUES.lastIndex)
-                val pollHz = AppPreferences.POLLING_RATE_VALUES[pollIdx]
-                AppPreferences.setRandomMode(this, targetPackage, swRandom.isChecked)
-                AppPreferences.setRandomJoystickLevel(this, targetPackage, seekJoyRand.progress)
-                AppPreferences.setShiftWasdMode(this, targetPackage, swShift.isChecked)
-                AppPreferences.setShowFps(this, targetPackage, swFps.isChecked)
-                AppPreferences.setPointerLocation(this, targetPackage, swPtr.isChecked)
-                AppPreferences.setCursorAreaLimit(this, targetPackage, swArea.isChecked)
-                AppPreferences.setOverlayOpacity(this, targetPackage, seekOpacity.progress)
-                AppPreferences.setOverlaySize(this, targetPackage, 10 + seekSize.progress)
-                AppPreferences.setCursorSensitivity(this, targetPackage, 1 + seekSens.progress)
-                kp.edit().putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz).apply()
-
-                runCatching {
-                    val svc = ShizukuServiceManager.service
-                    svc?.setRandomClickSettings(swRandom.isChecked, 12)
-                    svc?.setRandomJoystickSettings(seekJoyRand.progress > 0, seekJoyRand.progress)
-                    svc?.setShiftWasdMode(swShift.isChecked)
-                    svc?.setCursorAreaMode(if (swArea.isChecked) 1 else 0)
-                    svc?.setMouseSensitivity(1 + seekSens.progress)
-                    svc?.setPollingRate(pollHz)
+        AppPreferences.POLLING_RATE_VALUES.forEachIndexed { idx, _ ->
+            val btn = Button(ctx).apply {
+                text = AppPreferences.POLLING_RATE_LABELS[idx]
+                textSize = 11.5f
+                typeface = Typeface.DEFAULT_BOLD
+                isAllCaps = false
+                setTextColor(Color.WHITE)
+                stateListAnimator = null
+                setPadding(0, 0, 0, 0)
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                    if (idx > 0) marginStart = dp(4)
                 }
-                if (swPtr.isChecked != systemPtrOn) {
-                    setSystemPointerLocation(swPtr.isChecked)
+                setOnClickListener {
+                    selectedPollIdx = idx
+                    refreshPollButtons()
                 }
-                setupFpsOverlay()
-                hintsVisible = seekOpacity.progress > 0
-                AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
-                updateHintsOverlay()
             }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
+            pollButtons.add(btn)
+            pollRow.addView(btn)
+        }
+        refreshPollButtons()
+        body.addView(pollRow)
+
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            addView(body)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Footer
+        val footer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        footer.addView(makePillButton(ctx, loc.getString(R.string.cancel), BG_SECONDARY, heightDp = 44) {
+            dlg.dismiss()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        })
+        footer.addView(makePillButton(ctx, loc.getString(R.string.save), ACCENT_PRIMARY, heightDp = 44) {
+            val pollHz = AppPreferences.POLLING_RATE_VALUES[selectedPollIdx.coerceIn(0, AppPreferences.POLLING_RATE_VALUES.lastIndex)]
+            AppPreferences.setRandomMode(this, targetPackage, swRandom.isChecked)
+            AppPreferences.setRandomJoystickLevel(this, targetPackage, seekJoyRand.progress)
+            AppPreferences.setShiftWasdMode(this, targetPackage, swShift.isChecked)
+            AppPreferences.setShowFps(this, targetPackage, swFps.isChecked)
+            AppPreferences.setPointerLocation(this, targetPackage, swPtr.isChecked)
+            AppPreferences.setCursorAreaLimit(this, targetPackage, swArea.isChecked)
+            AppPreferences.setOverlayOpacity(this, targetPackage, seekOpacity.progress)
+            AppPreferences.setOverlaySize(this, targetPackage, 10 + seekSize.progress)
+            AppPreferences.setCursorSensitivity(this, targetPackage, 1 + seekSens.progress)
+            kp.edit().putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz).apply()
+
+            runCatching {
+                val svc = ShizukuServiceManager.service
+                svc?.setRandomClickSettings(swRandom.isChecked, 12)
+                svc?.setRandomJoystickSettings(seekJoyRand.progress > 0, seekJoyRand.progress)
+                svc?.setShiftWasdMode(swShift.isChecked)
+                svc?.setCursorAreaMode(if (swArea.isChecked) 1 else 0)
+                svc?.setMouseSensitivity(1 + seekSens.progress)
+                svc?.setPollingRate(pollHz)
+            }
+            if (swPtr.isChecked != systemPtrOn) {
+                setSystemPointerLocation(swPtr.isChecked)
+            }
+            setupFpsOverlay()
+            hintsVisible = seekOpacity.progress > 0
+            AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
+            updateHintsOverlay()
+            dlg.dismiss()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+        })
+        root.addView(footer)
+
         showManagedDialog(dlg)
     }
 
