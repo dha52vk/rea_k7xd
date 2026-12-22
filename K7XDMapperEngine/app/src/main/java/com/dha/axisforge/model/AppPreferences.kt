@@ -246,7 +246,11 @@ object AppPreferences {
     )
     private val JSON_BOOL_KEYS = setOf("fps_resistance_off", "fps_resistance_off_y", "joy_opposite_cancellation")
     private val JSON_INT_KEYS = setOf("fps_edge_reset_mode", "mouse_polling_rate", "joy_delay")
-    private val SETTINGS_BOOL_KEYS = setOf("shift_wasd_mode", "show_fps", "random_mode")
+    private val SETTINGS_BOOL_KEYS = setOf(
+        "shift_wasd_mode", "show_fps", "random_mode",
+        "bubble_hidden", "hints_visible", "pointer_location", "cursor_area_limit"
+    )
+    private val SETTINGS_FLOAT_KEYS = setOf("bubble_x_ratio", "bubble_y_ratio")
 
     fun keyPositionsJsonKey(slotOrder: Int): String =
         if (slotOrder <= 1) "keyPositions" else "keyPositions$slotOrder"
@@ -422,6 +426,8 @@ object AppPreferences {
             val prefKey = KeyPositionManager.settingKey(base, pkg)
             if (SETTINGS_BOOL_KEYS.contains(base) || v is Boolean) {
                 coerceJsonBoolean(v)?.let { ed.putBoolean(prefKey, it) }
+            } else if (SETTINGS_FLOAT_KEYS.contains(base) || v is Double || v is Float) {
+                coerceJsonFloat(v)?.let { ed.putFloat(prefKey, it) }
             } else {
                 coerceJsonInt(v)?.let { ed.putInt(prefKey, it) }
             }
@@ -724,15 +730,27 @@ object AppPreferences {
         enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("show_fps", pkg), enabled).apply()
     }
 
+    private fun readFloatSafe(prefs: SharedPreferences, key: String, defaultValue: Float): Float {
+        return when (val raw = prefs.all[key]) {
+            is Float -> raw
+            is Number -> {
+                val fixed = raw.toFloat()
+                prefs.edit().putFloat(key, fixed).apply()
+                fixed
+            }
+            else -> defaultValue
+        }
+    }
+
     fun getBubblePosXRatio(context: Context, pkg: String): Float =
-        enginePrefs(context).getFloat(KeyPositionManager.settingKey("bubble_x_ratio", pkg), -1f)
+        readFloatSafe(enginePrefs(context), KeyPositionManager.settingKey("bubble_x_ratio", pkg), -1f)
 
     fun setBubblePosXRatio(context: Context, pkg: String, ratio: Float) {
         enginePrefs(context).edit().putFloat(KeyPositionManager.settingKey("bubble_x_ratio", pkg), ratio.coerceIn(0f, 1f)).apply()
     }
 
     fun getBubblePosYRatio(context: Context, pkg: String): Float =
-        enginePrefs(context).getFloat(KeyPositionManager.settingKey("bubble_y_ratio", pkg), -1f)
+        readFloatSafe(enginePrefs(context), KeyPositionManager.settingKey("bubble_y_ratio", pkg), -1f)
 
     fun setBubblePosYRatio(context: Context, pkg: String, ratio: Float) {
         enginePrefs(context).edit().putFloat(KeyPositionManager.settingKey("bubble_y_ratio", pkg), ratio.coerceIn(0f, 1f)).apply()
