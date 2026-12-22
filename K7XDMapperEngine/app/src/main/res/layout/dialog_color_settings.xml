@@ -1,22 +1,198 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14.0dp" android:paddingEnd="14.0dp"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <LinearLayout android:gravity="center_vertical" android:orientation="horizontal" android:layout_width="match_parent" android:layout_height="wrap_content">
-        <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="wrap_content" android:layout_height="wrap_content" android:text="@string/game_color_settings" />
-        <androidx.appcompat.widget.SwitchCompat android:id="@+id/switchColorEnabled" android:layout_width="wrap_content" android:layout_height="wrap_content" android:layout_marginStart="4.0dp" />
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:fillViewport="false"
+    android:scrollbars="none">
+
+    <LinearLayout
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:background="@drawable/bg_af_card"
+        android:orientation="vertical"
+        android:padding="14dp">
+
+        <!-- Cobalt Header with Master Toggle -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="44dp"
+            android:background="@drawable/bg_af_arcade_header"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="14dp"
+            android:paddingEnd="8dp">
+
+            <TextView
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/game_color_settings"
+                android:textColor="@color/af_text"
+                android:textSize="14sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.SwitchCompat
+                android:id="@+id/switchColorEnabled"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content" />
+        </LinearLayout>
+
+        <!-- Saturation -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvColorSaturationTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/color_saturation"
+                android:textColor="@color/af_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvColorSaturationValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/af_accent"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekColorSaturation"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:max="200"
+            android:progressTint="@color/af_accent"
+            android:thumbTint="@color/af_accent" />
+
+        <!-- Hue -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvColorHueTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/color_hue"
+                android:textColor="@color/af_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvColorHueValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/af_accent"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekColorHue"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:max="360"
+            android:progressTint="@color/af_accent"
+            android:thumbTint="@color/af_accent" />
+
+        <!-- Contrast -->
+        <LinearLayout
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
+
+            <TextView
+                android:id="@+id/tvColorContrastTitle"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:text="@string/color_contrast"
+                android:textColor="@color/af_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <TextView
+                android:id="@+id/tvColorContrastValue"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:fontFeatureSettings="tnum"
+                android:textColor="@color/af_accent"
+                android:textSize="12.5sp"
+                android:textStyle="bold" />
+        </LinearLayout>
+
+        <SeekBar
+            android:id="@+id/seekColorContrast"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="2dp"
+            android:max="100"
+            android:progressTint="@color/af_accent"
+            android:thumbTint="@color/af_accent" />
+
+        <View
+            android:layout_width="match_parent"
+            android:layout_height="1dp"
+            android:layout_marginTop="12dp"
+            android:background="@color/af_stroke" />
+
+        <LinearLayout
+            android:id="@+id/colorActions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="12dp"
+            android:orientation="horizontal">
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnCancel"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_af_btn"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:stateListAnimator="@null"
+                android:text="@string/cancel"
+                android:textAllCaps="false"
+                android:textColor="@color/af_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+
+            <androidx.appcompat.widget.AppCompatButton
+                android:id="@+id/btnSave"
+                android:layout_width="0dp"
+                android:layout_height="44dp"
+                android:layout_marginStart="8dp"
+                android:layout_weight="1"
+                android:background="@drawable/bg_af_btn_primary"
+                android:insetTop="0dp"
+                android:insetBottom="0dp"
+                android:minHeight="44dp"
+                android:stateListAnimator="@null"
+                android:text="@string/save"
+                android:textAllCaps="false"
+                android:textColor="@color/af_text"
+                android:textSize="13sp"
+                android:textStyle="bold" />
+        </LinearLayout>
     </LinearLayout>
-    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@+id/tvColorSaturationTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp" android:text="@string/color_saturation" />
-    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@+id/tvColorSaturationValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <SeekBar android:id="@+id/seekColorSaturation" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="200" />
-    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@+id/tvColorHueTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/color_hue" />
-    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@+id/tvColorHueValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <SeekBar android:id="@+id/seekColorHue" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="360" />
-    <TextView android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:id="@+id/tvColorContrastTitle" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="4.0dp" android:text="@string/color_contrast" />
-    <TextView android:textSize="12.0sp" android:textColor="@color/vdm_text" android:gravity="end" android:id="@+id/tvColorContrastValue" android:layout_width="match_parent" android:layout_height="wrap_content" />
-    <SeekBar android:id="@+id/seekColorContrast" android:layout_width="match_parent" android:layout_height="wrap_content" android:max="100" />
-    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="10.0dp" />
-    <LinearLayout android:orientation="horizontal" android:id="@+id/colorActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnCancel" android:layout_width="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" style="@style/ResolutionSecondaryButton" />
-        <androidx.appcompat.widget.AppCompatButton android:id="@+id/btnSave" android:layout_width="wrap_content" android:text="@string/save" android:layout_marginStart="10.0dp" style="@style/ResolutionPrimaryButton" />
-    </LinearLayout>
-</LinearLayout>
+</ScrollView>
