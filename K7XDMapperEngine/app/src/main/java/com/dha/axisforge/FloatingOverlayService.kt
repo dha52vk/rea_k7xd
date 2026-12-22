@@ -3206,29 +3206,149 @@ class FloatingOverlayService : Service() {
 
     private fun showCrosshairDialog() {
         val ctx = dialogContext()
+        val loc = localizedContext()
         val cur = AppPreferences.loadCrosshair(this, targetPackage)
+        var dotOn = cur.dotEnabled
+        var lineOn = cur.lineEnabled
+        var outOn = cur.outlineEnabled
         var chosenColor = cur.color
-        val scroll = ScrollView(ctx)
-        val layout = LinearLayout(ctx).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
-        }
-        val cbDot = CheckBox(ctx).apply { setText(R.string.crosshair_dot); isChecked = cur.dotEnabled }
-        val cbLine = CheckBox(ctx).apply { setText(R.string.crosshair_line); isChecked = cur.lineEnabled }
-        val cbOut = CheckBox(ctx).apply { setText(R.string.crosshair_outline); isChecked = cur.outlineEnabled }
-        val cbCustom = CheckBox(ctx).apply { setText(R.string.crosshair_custom_position); isChecked = cur.customPosition }
-        val seekThick = SeekBar(ctx).apply { max = 29; progress = (cur.thickness - 1).coerceIn(0, 29) }
-        val seekSize = SeekBar(ctx).apply { max = 99; progress = (cur.lineSize - 1).coerceIn(0, 99) }
-        val seekOff = SeekBar(ctx).apply { max = 100; progress = cur.lineOffset.coerceIn(0, 100) }
-        val seekOuter = SeekBar(ctx).apply { max = 199; progress = (cur.outerSize - 1).coerceIn(0, 199) }
-        val etPosX = EditText(ctx).apply { hint = "Pos X (0.0 - 1.0)"; setText(cur.posX.toString()) }
-        val etPosY = EditText(ctx).apply { hint = "Pos Y (0.0 - 1.0)"; setText(cur.posY.toString()) }
+        var thickVal = cur.thickness.coerceIn(1, 30)
+        var sizeVal = cur.lineSize.coerceIn(1, 100)
+        var offVal = cur.lineOffset.coerceIn(0, 100)
+        var outerVal = cur.outerSize.coerceIn(1, 200)
 
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+        }
+        val dlg = AlertDialog.Builder(ctx).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // Header
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
+            setPadding(dp(12), 0, dp(6), 0)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { bottomMargin = dp(10) }
+        }
+        header.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.btn_crosshair)
+            setTextColor(Color.WHITE)
+            textSize = 14f
+            typeface = Typeface.DEFAULT_BOLD
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(TextView(ctx).apply {
+            text = "✕"
+            textSize = 15f
+            setTextColor(Color.WHITE)
+            gravity = Gravity.CENTER
+            contentDescription = loc.getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(header)
+
+        // Live preview canvas
+        val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+        val previewBox = object : View(ctx) {
+            override fun onDraw(canvas: Canvas) {
+                super.onDraw(canvas)
+                val cx = width / 2f
+                val cy = height / 2f
+                val d = resources.displayMetrics.density
+                previewPaint.color = chosenColor
+                if (outOn) {
+                    previewPaint.style = Paint.Style.STROKE
+                    previewPaint.strokeWidth = (thickVal * d * 0.5f).coerceAtLeast(1.5f)
+                    canvas.drawCircle(cx, cy, (outerVal * d * 0.22f).coerceAtLeast(4f), previewPaint)
+                }
+                if (lineOn) {
+                    previewPaint.style = Paint.Style.STROKE
+                    previewPaint.strokeWidth = (thickVal * d * 0.5f).coerceAtLeast(1.5f)
+                    val gap = offVal * d * 0.22f
+                    val len = (sizeVal * d * 0.22f).coerceAtLeast(2f)
+                    canvas.drawLine(cx - gap - len, cy, cx - gap, cy, previewPaint)
+                    canvas.drawLine(cx + gap, cy, cx + gap + len, cy, previewPaint)
+                    canvas.drawLine(cx, cy - gap - len, cx, cy - gap, previewPaint)
+                    canvas.drawLine(cx, cy + gap, cx, cy + gap + len, previewPaint)
+                }
+                if (dotOn) {
+                    previewPaint.style = Paint.Style.FILL
+                    canvas.drawCircle(cx, cy, (thickVal * d * 0.35f).coerceAtLeast(2f), previewPaint)
+                }
+            }
+        }.apply {
+            background = makeCardBg(0xFF050914.toInt(), 10, STROKE_SUBTLE, 1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(88)
+            ).apply { bottomMargin = dp(10) }
+        }
+        root.addView(previewBox)
+
+        val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
+
+        // Style 3-pill toggle row (Dot · Line · Outline)
+        body.addView(makeSectionHeader(ctx, "Style"))
+        val styleRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { bottomMargin = dp(8) }
+        }
+        lateinit var btnDot: Button
+        lateinit var btnLine: Button
+        lateinit var btnOut: Button
+        fun refreshStyleButtons() {
+            listOf(btnDot to dotOn, btnLine to lineOn, btnOut to outOn).forEach { (b, active) ->
+                b.background = makeCardBg(
+                    if (active) ACCENT_PRIMARY else BG_ELEVATED,
+                    8,
+                    if (active) ACCENT_FORGE else STROKE_SUBTLE,
+                    1
+                )
+            }
+        }
+        fun makeStylePill(labelRes: Int, marginStartDp: Int, onToggle: () -> Unit): Button = Button(ctx).apply {
+            text = loc.getString(labelRes)
+            textSize = 12f
+            typeface = Typeface.DEFAULT_BOLD
+            isAllCaps = false
+            setTextColor(Color.WHITE)
+            stateListAnimator = null
+            setPadding(0, 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
+                if (marginStartDp > 0) marginStart = dp(marginStartDp)
+            }
+            setOnClickListener {
+                onToggle()
+                refreshStyleButtons()
+                previewBox.invalidate()
+            }
+        }
+        btnDot = makeStylePill(R.string.crosshair_dot, 0) { dotOn = !dotOn }
+        btnLine = makeStylePill(R.string.crosshair_line, 6) { lineOn = !lineOn }
+        btnOut = makeStylePill(R.string.crosshair_outline, 6) { outOn = !outOn }
+        refreshStyleButtons()
+        styleRow.addView(btnDot)
+        styleRow.addView(btnLine)
+        styleRow.addView(btnOut)
+        body.addView(styleRow)
+
+        // Color swatches
+        body.addView(makeSectionHeader(ctx, "Color"))
         val palette = intArrayOf(Color.WHITE, Color.GREEN, Color.RED, Color.CYAN, Color.YELLOW, Color.MAGENTA)
         val swatchViews = mutableListOf<Pair<Int, View>>()
         val colorRow = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(0, dp(6), 0, dp(6))
+            setPadding(0, dp(4), 0, dp(8))
         }
         fun refreshSwatches() {
             swatchViews.forEach { (c, v) ->
@@ -3245,55 +3365,146 @@ class FloatingOverlayService : Service() {
                 setOnClickListener {
                     chosenColor = c
                     refreshSwatches()
+                    previewBox.invalidate()
                 }
             }
             swatchViews.add(c to v)
             colorRow.addView(v)
         }
         refreshSwatches()
+        body.addView(colorRow)
 
-        layout.addView(makeSectionHeader(ctx, "Style"))
-        layout.addView(cbDot); layout.addView(cbLine); layout.addView(cbOut)
-        layout.addView(makeSectionHeader(ctx, "Color"))
-        layout.addView(colorRow)
-        layout.addView(makeSectionHeader(ctx, "Dimensions"))
-        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_thickness); setTextColor(Color.WHITE) })
-        layout.addView(seekThick)
-        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_line_size); setTextColor(Color.WHITE) })
-        layout.addView(seekSize)
-        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_line_offset); setTextColor(Color.WHITE) })
-        layout.addView(seekOff)
-        layout.addView(TextView(ctx).apply { setText(R.string.crosshair_outline_size); setTextColor(Color.WHITE) })
-        layout.addView(seekOuter)
-        layout.addView(makeSectionHeader(ctx, "Position"))
-        layout.addView(cbCustom)
-        layout.addView(etPosX); layout.addView(etPosY)
-        scroll.addView(layout)
-
-        val dlg = AlertDialog.Builder(ctx)
-            .setTitle(R.string.btn_crosshair)
-            .setView(scroll)
-            .setPositiveButton(R.string.save) { _, _ ->
-                AppPreferences.saveCrosshair(
-                    this, targetPackage,
-                    cur.copy(
-                        dotEnabled = cbDot.isChecked,
-                        lineEnabled = cbLine.isChecked,
-                        outlineEnabled = cbOut.isChecked,
-                        color = chosenColor,
-                        thickness = 1 + seekThick.progress,
-                        lineSize = 1 + seekSize.progress,
-                        lineOffset = seekOff.progress,
-                        outerSize = 1 + seekOuter.progress,
-                        customPosition = cbCustom.isChecked,
-                        posX = (etPosX.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f),
-                        posY = (etPosY.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f)
-                    )
-                )
-                setupCrosshairOverlay()
+        // Dimensions sliders with live readouts
+        fun addDimSlider(labelRes: Int, maxVal: Int, initialProgress: Int, format: (Int) -> String, onUpdate: (Int) -> Unit) {
+            val row = LinearLayout(ctx).apply {
+                orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
             }
-            .setNegativeButton(R.string.cancel, null)
-            .create()
+            val valTv = TextView(ctx).apply {
+                text = format(initialProgress)
+                setTextColor(ACCENT_FORGE)
+                textSize = 12f
+                typeface = Typeface.DEFAULT_BOLD
+                fontFeatureSettings = "tnum"
+            }
+            row.addView(TextView(ctx).apply {
+                text = loc.getString(labelRes)
+                setTextColor(Color.WHITE)
+                textSize = 12.5f
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+            })
+            row.addView(valTv)
+            body.addView(row)
+            body.addView(SeekBar(ctx).apply {
+                max = maxVal
+                progress = initialProgress
+                setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+                    override fun onProgressChanged(seekBar: SeekBar?, p: Int, fromUser: Boolean) {
+                        valTv.text = format(p)
+                        onUpdate(p)
+                        previewBox.invalidate()
+                    }
+                    override fun onStartTrackingTouch(seekBar: SeekBar?) {}
+                    override fun onStopTrackingTouch(seekBar: SeekBar?) {}
+                })
+            })
+        }
+
+        body.addView(makeSectionHeader(ctx, "Dimensions"))
+        addDimSlider(R.string.crosshair_thickness, 29, (thickVal - 1).coerceIn(0, 29), { "${1 + it}" }) { thickVal = 1 + it }
+        addDimSlider(R.string.crosshair_line_size, 99, (sizeVal - 1).coerceIn(0, 99), { "${1 + it}" }) { sizeVal = 1 + it }
+        addDimSlider(R.string.crosshair_line_offset, 100, offVal.coerceIn(0, 100), { "$it" }) { offVal = it }
+        addDimSlider(R.string.crosshair_outline_size, 199, (outerVal - 1).coerceIn(0, 199), { "${1 + it}" }) { outerVal = 1 + it }
+
+        // Position
+        body.addView(makeSectionHeader(ctx, "Position"))
+        val posInputsRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            visibility = if (cur.customPosition) View.VISIBLE else View.GONE
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(4) }
+        }
+        val etPosX = makeStyledInput(
+            ctx,
+            cur.posX.toString(),
+            "X (0.0 – 1.0)",
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginEnd = dp(6) }
+        }
+        val etPosY = makeStyledInput(
+            ctx,
+            cur.posY.toString(),
+            "Y (0.0 – 1.0)",
+            InputType.TYPE_CLASS_NUMBER or InputType.TYPE_NUMBER_FLAG_DECIMAL
+        ).apply {
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f).apply { marginStart = dp(6) }
+        }
+        posInputsRow.addView(etPosX)
+        posInputsRow.addView(etPosY)
+
+        val swCustom = Switch(ctx).apply {
+            text = loc.getString(R.string.crosshair_custom_position)
+            isChecked = cur.customPosition
+            setTextColor(Color.WHITE)
+            textSize = 13f
+            minHeight = dp(44)
+            setOnCheckedChangeListener { _, checked ->
+                posInputsRow.visibility = if (checked) View.VISIBLE else View.GONE
+            }
+        }
+        body.addView(swCustom)
+        body.addView(posInputsRow)
+
+        val scroll = ScrollView(ctx).apply {
+            isVerticalScrollBarEnabled = false
+            addView(body)
+        }
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, 0, 1f))
+
+        // Footer
+        val footer = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply { topMargin = dp(12) }
+        }
+        footer.addView(makePillButton(ctx, loc.getString(R.string.cancel), BG_SECONDARY, heightDp = 44) {
+            dlg.dismiss()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+        })
+        footer.addView(makePillButton(ctx, loc.getString(R.string.save), ACCENT_PRIMARY, heightDp = 44) {
+            AppPreferences.saveCrosshair(
+                this, targetPackage,
+                cur.copy(
+                    dotEnabled = dotOn,
+                    lineEnabled = lineOn,
+                    outlineEnabled = outOn,
+                    color = chosenColor,
+                    thickness = thickVal,
+                    lineSize = sizeVal,
+                    lineOffset = offVal,
+                    outerSize = outerVal,
+                    customPosition = swCustom.isChecked,
+                    posX = (etPosX.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f),
+                    posY = (etPosY.text.toString().toFloatOrNull() ?: 0.5f).coerceIn(0f, 1f)
+                )
+            )
+            setupCrosshairOverlay()
+            dlg.dismiss()
+        }.apply {
+            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+        })
+        root.addView(footer)
+
         showManagedDialog(dlg)
     }
 
