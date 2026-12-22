@@ -1775,6 +1775,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun showAppPickerDialog() {
         val v = layoutInflater.inflate(R.layout.dialog_app_picker, null)
         val dialog = AlertDialog.Builder(this).setView(v).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
         val list = v.findViewById<ListView>(R.id.pickerList)
         val search = v.findViewById<EditText>(R.id.pickerSearch)
         val empty = v.findViewById<TextView>(R.id.pickerEmpty)
