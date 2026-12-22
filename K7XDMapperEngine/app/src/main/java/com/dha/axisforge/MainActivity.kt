@@ -1234,7 +1234,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             val isSelected = selectedPath == null && idx == selectedSkin
             val cell: View = if (idx == 0) {
                 ImageView(this).apply {
-                    setImageResource(R.drawable.mouse_cursor)
+                    setImageResource(R.drawable.cursor_default)
                     scaleType = ImageView.ScaleType.CENTER_INSIDE
                     setPadding(dp(10), dp(10), dp(10), dp(10))
                 }

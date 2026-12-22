@@ -3176,7 +3176,7 @@ class FloatingOverlayService : Service() {
             if (customBmp != null) {
                 setImageBitmap(customBmp)
             } else if (skinIdx == 0) {
-                setImageResource(R.drawable.mouse_cursor)
+                setImageResource(R.drawable.cursor_default)
             } else {
                 setImageBitmap(renderBuiltInCursor(skinIdx, sz))
             }
