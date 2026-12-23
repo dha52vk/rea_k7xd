@@ -5,8 +5,8 @@
     android:background="@drawable/bg_af_arcade_row"
     android:gravity="center_vertical"
     android:orientation="horizontal"
-    android:paddingStart="10dp"
-    android:paddingEnd="14dp">
+    android:paddingStart="12dp"
+    android:paddingEnd="12dp">
 
     <ImageView
         android:id="@+id/appIcon"
@@ -21,17 +21,16 @@
         android:layout_marginStart="12dp"
         android:layout_weight="1"
         android:ellipsize="end"
+        android:fontFamily="sans-serif-medium"
         android:singleLine="true"
         android:textColor="@color/af_text"
-        android:textSize="13.5sp"
-        android:textStyle="bold" />
+        android:textSize="14sp" />
 
-    <TextView
-        android:layout_width="wrap_content"
-        android:layout_height="wrap_content"
+    <ImageView
+        android:layout_width="16dp"
+        android:layout_height="16dp"
         android:layout_marginStart="8dp"
-        android:text="›"
-        android:textColor="@color/af_text_muted"
-        android:textSize="18sp"
-        android:textStyle="bold" />
+        android:contentDescription="@null"
+        android:src="@drawable/ic_af_chevron_right"
+        android:tint="@color/af_text_muted" />
 </LinearLayout>

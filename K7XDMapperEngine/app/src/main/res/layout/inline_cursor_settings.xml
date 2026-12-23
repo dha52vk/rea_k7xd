@@ -8,18 +8,18 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="12dp"
         android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/theme_title"
-            android:textColor="@color/af_accent"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
 
         <RadioGroup
             android:id="@+id/themeMode"
@@ -37,7 +37,7 @@
                 android:maxLines="1"
                 android:text="@string/follow_system"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/themeDark"
@@ -48,7 +48,7 @@
                 android:maxLines="1"
                 android:text="@string/theme_dark"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/themeLight"
@@ -59,23 +59,23 @@
                 android:maxLines="1"
                 android:text="@string/theme_light"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
         </RadioGroup>
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="12dp"
             android:background="@color/af_stroke" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/orientation_title"
-            android:textColor="@color/af_accent"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
 
         <RadioGroup
             android:id="@+id/orientationMode"
@@ -93,7 +93,7 @@
                 android:maxLines="1"
                 android:text="@string/follow_system"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/orientationPortrait"
@@ -104,7 +104,7 @@
                 android:maxLines="1"
                 android:text="@string/orientation_portrait"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
 
             <androidx.appcompat.widget.AppCompatRadioButton
                 android:id="@+id/orientationLandscape"
@@ -115,23 +115,23 @@
                 android:maxLines="1"
                 android:text="@string/orientation_landscape"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
         </RadioGroup>
 
         <View
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="8dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="12dp"
             android:background="@color/af_stroke" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/language_title"
-            android:textColor="@color/af_accent"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
 
         <LinearLayout
             android:id="@+id/languageMode"
@@ -148,7 +148,7 @@
                 android:maxLines="1"
                 android:text="@string/follow_system"
                 android:textColor="@color/af_text"
-                android:textSize="12.5sp" />
+                android:textSize="13sp" />
 
             <GridLayout
                 android:layout_width="match_parent"
@@ -231,18 +231,18 @@
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="10dp"
+        android:layout_marginBottom="12dp"
         android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/cursor_title"
-            android:textColor="@color/af_accent"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -251,57 +251,49 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnSizeMinus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="−"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_minus"
+                android:tint="@color/af_text" />
 
             <TextView
                 android:id="@+id/sizeLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:textColor="@color/af_text"
-                android:textSize="13.5sp"
-                android:textStyle="bold" />
+                android:textSize="14sp" />
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnSizePlus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="+"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_plus"
+                android:tint="@color/af_text" />
         </LinearLayout>
 
         <GridLayout
             android:id="@+id/cursorLibrary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:alignmentMode="alignMargins"
             android:columnCount="5"
             android:orientation="horizontal"
@@ -311,16 +303,16 @@
             android:layout_width="match_parent"
             android:layout_height="1dp"
             android:layout_marginTop="12dp"
-            android:layout_marginBottom="10dp"
+            android:layout_marginBottom="12dp"
             android:background="@color/af_stroke" />
 
         <TextView
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/float_icon_title"
-            android:textColor="@color/af_accent"
-            android:textSize="12.5sp"
-            android:textStyle="bold" />
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
 
         <LinearLayout
             android:layout_width="match_parent"
@@ -329,50 +321,42 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnFloatSizeMinus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="−"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_minus"
+                android:tint="@color/af_text" />
 
             <TextView
                 android:id="@+id/floatSizeLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:textColor="@color/af_text"
-                android:textSize="13.5sp"
-                android:textStyle="bold" />
+                android:textSize="14sp" />
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnFloatSizePlus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="+"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_plus"
+                android:tint="@color/af_text" />
         </LinearLayout>
 
         <LinearLayout
@@ -382,57 +366,49 @@
             android:gravity="center_vertical"
             android:orientation="horizontal">
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnFloatOpacityMinus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="−"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_minus"
+                android:tint="@color/af_text" />
 
             <TextView
                 android:id="@+id/floatOpacityLabel"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="10dp"
-                android:layout_marginEnd="10dp"
+                android:layout_marginStart="12dp"
+                android:layout_marginEnd="12dp"
                 android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:gravity="center"
                 android:textColor="@color/af_text"
-                android:textSize="13.5sp"
-                android:textStyle="bold" />
+                android:textSize="14sp" />
 
-            <androidx.appcompat.widget.AppCompatButton
+            <ImageView
                 android:id="@+id/btnFloatOpacityPlus"
-                android:layout_width="44dp"
-                android:layout_height="44dp"
+                android:layout_width="40dp"
+                android:layout_height="40dp"
                 android:background="@drawable/bg_af_btn"
-                android:insetTop="0dp"
-                android:insetBottom="0dp"
-                android:minWidth="0dp"
-                android:minHeight="0dp"
-                android:padding="0dp"
-                android:stateListAnimator="@null"
-                android:text="+"
-                android:textColor="@color/af_text"
-                android:textSize="18sp"
-                android:textStyle="bold" />
+                android:clickable="true"
+                android:contentDescription="@null"
+                android:focusable="true"
+                android:padding="10dp"
+                android:src="@drawable/ic_af_plus"
+                android:tint="@color/af_text" />
         </LinearLayout>
 
         <GridLayout
             android:id="@+id/floatIconLibrary"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
-            android:layout_marginTop="10dp"
+            android:layout_marginTop="12dp"
             android:alignmentMode="alignMargins"
             android:columnCount="5"
             android:orientation="horizontal"
@@ -445,16 +421,16 @@
         android:layout_height="wrap_content"
         android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="14dp">
+        android:padding="16dp">
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/debugModeSwitch"
             android:layout_width="match_parent"
             android:layout_height="44dp"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/debug_mode"
             android:textColor="@color/af_text"
-            android:textSize="13.5sp"
-            android:textStyle="bold" />
+            android:textSize="14sp" />
 
         <TextView
             android:layout_width="match_parent"
@@ -470,23 +446,23 @@
             android:layout_marginTop="4dp"
             android:text="@string/debug_mode_warning"
             android:textColor="@color/af_warn"
-            android:textSize="11.5sp" />
+            android:textSize="12sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnExportDebug"
             android:layout_width="match_parent"
-            android:layout_height="44dp"
-            android:layout_marginTop="10dp"
+            android:layout_height="40dp"
+            android:layout_marginTop="12dp"
             android:background="@drawable/bg_af_btn"
+            android:fontFamily="sans-serif-medium"
             android:insetTop="0dp"
             android:insetBottom="0dp"
             android:minWidth="0dp"
-            android:minHeight="44dp"
+            android:minHeight="40dp"
             android:stateListAnimator="@null"
             android:text="@string/export_debug"
             android:textAllCaps="false"
             android:textColor="@color/af_text"
-            android:textSize="13sp"
-            android:textStyle="bold" />
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>

@@ -1,15 +1,124 @@
 <?xml version="1.0" encoding="utf-8"?>
-<LinearLayout android:orientation="vertical" android:background="@drawable/bg_popup_panel" android:paddingTop="14.0dp" android:paddingBottom="12.0dp" android:layout_width="match_parent" android:layout_height="wrap_content" android:paddingStart="14.0dp" android:paddingEnd="14.0dp"
-  xmlns:android="http://schemas.android.com/apk/res/android">
-    <TextView android:textSize="16.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:layout_width="match_parent" android:layout_height="wrap_content" android:text="@string/select_resolution" android:letterSpacing="0.04" />
-    <ScrollView android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="8.0dp" android:maxHeight="280.0dp" android:overScrollMode="ifContentScrolls">
-        <RadioGroup android:orientation="vertical" android:id="@+id/resolutionOptions" android:layout_width="match_parent" android:layout_height="wrap_content" />
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:background="@drawable/bg_popup_panel"
+    android:orientation="vertical"
+    android:padding="16dp">
+
+    <TextView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:fontFamily="sans-serif-medium"
+        android:text="@string/select_resolution"
+        android:textColor="@color/af_text"
+        android:textSize="16sp" />
+
+    <ScrollView
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:maxHeight="280dp"
+        android:overScrollMode="ifContentScrolls">
+
+        <RadioGroup
+            android:id="@+id/resolutionOptions"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:orientation="vertical" />
     </ScrollView>
-    <View android:background="@drawable/bg_popup_divider" android:layout_width="match_parent" android:layout_height="1.0dp" android:layout_marginTop="8.0dp" />
-    <LinearLayout android:orientation="horizontal" android:id="@+id/resolutionPickerActions" android:layout_width="match_parent" android:layout_height="wrap_content" android:layout_marginTop="12.0dp">
-        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center" android:id="@+id/btnCancel" android:background="@drawable/bg_pill_ghost" android:layout_width="0.0dp" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/cancel" android:layout_weight="1.0" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="14.0dp" android:paddingEnd="14.0dp" android:stateListAnimator="@null" />
-        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_text" android:gravity="center" android:id="@+id/btnAdd" android:background="@drawable/bg_pill_ghost" android:layout_width="wrap_content" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/add_custom_resolution" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="18.0dp" android:paddingEnd="18.0dp" android:layout_marginStart="10.0dp" android:stateListAnimator="@null" />
-        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@+id/btnDelete" android:background="@drawable/bg_pill_danger" android:layout_width="wrap_content" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/remove" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="20.0dp" android:paddingEnd="20.0dp" android:layout_marginStart="10.0dp" android:stateListAnimator="@null" />
-        <androidx.appcompat.widget.AppCompatButton android:textSize="13.0sp" android:textStyle="bold" android:textColor="@color/vdm_on_accent" android:gravity="center" android:id="@+id/btnSave" android:background="@drawable/bg_pill_accent" android:layout_width="wrap_content" android:layout_height="40.0dp" android:minWidth="0.0dp" android:minHeight="0.0dp" android:text="@string/save" android:insetTop="0.0dp" android:insetBottom="0.0dp" android:paddingStart="24.0dp" android:paddingEnd="24.0dp" android:layout_marginStart="10.0dp" android:stateListAnimator="@null" />
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_popup_divider" />
+
+    <LinearLayout
+        android:id="@+id/resolutionPickerActions"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="12dp"
+        android:orientation="horizontal">
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnCancel"
+            android:layout_width="0dp"
+            android:layout_height="40dp"
+            android:layout_weight="1"
+            android:background="@drawable/bg_af_btn"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="12dp"
+            android:paddingEnd="12dp"
+            android:stateListAnimator="@null"
+            android:text="@string/cancel"
+            android:textAllCaps="false"
+            android:textColor="@color/af_text"
+            android:textSize="13sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnAdd"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_af_btn"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:stateListAnimator="@null"
+            android:text="@string/add_custom_resolution"
+            android:textAllCaps="false"
+            android:textColor="@color/af_text"
+            android:textSize="13sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnDelete"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_af_btn_danger"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="16dp"
+            android:paddingEnd="16dp"
+            android:stateListAnimator="@null"
+            android:text="@string/remove"
+            android:textAllCaps="false"
+            android:textColor="@color/af_danger"
+            android:textSize="13sp" />
+
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnSave"
+            android:layout_width="wrap_content"
+            android:layout_height="40dp"
+            android:layout_marginStart="8dp"
+            android:background="@drawable/bg_af_btn_primary"
+            android:fontFamily="sans-serif-medium"
+            android:gravity="center"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp"
+            android:stateListAnimator="@null"
+            android:text="@string/save"
+            android:textAllCaps="false"
+            android:textColor="@color/vdm_on_accent"
+            android:textSize="13sp" />
     </LinearLayout>
 </LinearLayout>
