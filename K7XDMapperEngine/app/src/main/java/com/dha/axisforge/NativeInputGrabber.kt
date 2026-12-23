@@ -10,6 +10,7 @@ class NativeInputGrabber(
         fun onMouseDeltaBatch(dx: Int, dy: Int, count: Int)
         fun onDeviceStateEvent(active: Boolean)
         fun onKeepAlive()
+        fun onPhysicalTouchChanged(touching: Boolean) {}
     }
 
     companion object {
@@ -76,6 +77,7 @@ class NativeInputGrabber(
             }
             3 -> listener.onDeviceStateEvent(p4 != 0)
             4 -> listener.onKeepAlive()
+            5 -> listener.onPhysicalTouchChanged(p4 != 0)
         }
     }
 }

@@ -151,6 +151,10 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         val restoredFpsAfter: Boolean
     )
 
+    private val resumeAfterTouchRunnable = Runnable {
+        resumeHeldInputsAfterPhysicalTouch()
+    }
+
     private val regrabRunnable = Runnable {
         if (!active) return@Runnable
         releaseAllHeldInputs()
@@ -703,6 +707,40 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun onKeepAlive() {
         // Keep-alive signal from native reader thread
+    }
+
+    override fun onPhysicalTouchChanged(touching: Boolean) {
+        if (!active || paused || inputDisabled) return
+        if (touching) {
+            handler.removeCallbacks(resumeAfterTouchRunnable)
+            injector.cancelAll()
+            aimDown = false
+            synchronized(joystickLock) {
+                joyInterpRunnable?.let { handler.removeCallbacks(it) }
+                joyInterpRunnable = null
+                joyTouchDown = false
+            }
+            mouseDown = false
+        } else {
+            handler.removeCallbacks(resumeAfterTouchRunnable)
+            handler.postDelayed(resumeAfterTouchRunnable, 30L)
+        }
+    }
+
+    private fun resumeHeldInputsAfterPhysicalTouch() {
+        if (!active || paused || inputDisabled) return
+        activeKeyPointers.forEach { (ptrId, pos) ->
+            injector.down(ptrId, pos.first, pos.second)
+        }
+        val joyHeld = synchronized(joystickLock) {
+            profile.joystick.enabled && (joyUpPressed || joyDownPressed || joyLeftPressed || joyRightPressed)
+        }
+        if (joyHeld) {
+            updateJoystickTouch()
+        }
+        if (fpsMode && profile.fpsCamera.enabled) {
+            ensureAimDown()
+        }
     }
 
     // --- Key Dispatch ---
