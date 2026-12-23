@@ -86,15 +86,16 @@ class FloatingOverlayService : Service() {
         private const val FG_POLL_INTERVAL_MS = 650L
         private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
-        // Midnight Cobalt & Titanium Cyan overlay design tokens
-        private const val BG_SURFACE = 0xF00B1428.toInt()
-        private const val BG_ELEVATED = 0xFF0E1D3D.toInt()
-        private const val BG_SECONDARY = 0xFF13264D.toInt()
-        private const val STROKE_SUBTLE = 0xFF233B6B.toInt()
+        // Unified Graphite/Ink neutral ramp for overlay
+        private const val BG_SURFACE = 0xF2141619.toInt()
+        private const val BG_ELEVATED = 0xFF1C1E22.toInt()
+        private const val BG_SECONDARY = 0xFF25282E.toInt()
+        private const val STROKE_SUBTLE = 0x1FEDEDED.toInt()
         private const val ACCENT_PRIMARY = 0xFF2563EB.toInt()
-        private const val ACCENT_FORGE = 0xFF38BDF8.toInt()
-        private const val ACCENT_DANGER = 0xFFEF4444.toInt()
-        private const val TEXT_MUTED = 0xFF8FA3C7.toInt()
+        private const val ACCENT_FORGE = 0xFF60A5FA.toInt()
+        private const val ACCENT_DANGER = 0xFFE5484D.toInt()
+        private const val TEXT_PRIMARY = 0xFFEDEDED.toInt()
+        private const val TEXT_MUTED = 0xFF85858B.toInt()
     }
 
     private lateinit var windowManager: WindowManager
@@ -894,14 +895,14 @@ class FloatingOverlayService : Service() {
         label: String,
         bgColor: Int = BG_ELEVATED,
         heightDp: Int = 44,
-        radiusDp: Int = 10,
+        radiusDp: Int = 8,
         strokeColor: Int = STROKE_SUBTLE,
         onClick: () -> Unit
     ): Button = Button(ctx).apply {
         text = label
-        setTextColor(Color.WHITE)
-        textSize = 12.5f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(if (bgColor == ACCENT_PRIMARY) Color.WHITE else TEXT_PRIMARY)
+        textSize = 13f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         isAllCaps = false
         includeFontPadding = false
         minWidth = 0
@@ -915,9 +916,9 @@ class FloatingOverlayService : Service() {
     }
 
     private fun makeSectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
-        text = title.uppercase()
-        textSize = 11f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        text = title
+        textSize = 12f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         setTextColor(TEXT_MUTED)
         setPadding(0, dp(12), 0, dp(4))
     }
@@ -930,13 +931,13 @@ class FloatingOverlayService : Service() {
     ): EditText = EditText(ctx).apply {
         setText(value)
         hint = hintText
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT_PRIMARY)
         setHintTextColor(TEXT_MUTED)
-        textSize = 13.5f
+        textSize = 14f
         inputType = inputTypeFlags
         minHeight = dp(44)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = makeCardBg(BG_ELEVATED, 10)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = makeCardBg(BG_ELEVATED, 8)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -956,7 +957,7 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
             elevation = dp(12).toFloat()
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
         // Header row: active slot + AxisForge subtitle | Close button
@@ -966,7 +967,7 @@ class FloatingOverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -974,9 +975,9 @@ class FloatingOverlayService : Service() {
         }
         titleCol.addView(TextView(this).apply {
             text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             textSize = 15f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
@@ -984,16 +985,14 @@ class FloatingOverlayService : Service() {
             text = "AxisForge"
             setTextColor(TEXT_MUTED)
             textSize = 11f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.cancel)
-            background = makeCardBg(BG_ELEVATED, 20)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            background = makeCardBg(BG_ELEVATED, 8)
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
             setOnClickListener { toggleMenu() }
         }
         header.addView(titleCol)
@@ -1042,7 +1041,7 @@ class FloatingOverlayService : Service() {
         addGridBtn(
             if (hintsVisible) "Hints: On" else "Hints: Off",
             1, 1,
-            bg = if (hintsVisible) 0xFF1E3A8A.toInt() else BG_ELEVATED
+            bg = if (hintsVisible) 0x243B82F6.toInt() else BG_ELEVATED
         ) {
             toggleMenu()
             hintsVisible = !hintsVisible
@@ -1060,7 +1059,25 @@ class FloatingOverlayService : Service() {
             applyOverlayVisibility()
             showOverlayToast("Hidden — tap notification to show")
         }
-        addGridBtn(getString(R.string.exit_app), 2, 1, bg = ACCENT_DANGER) { stopSelf() }
+        val exitBtn = makePillButton(
+            this,
+            getString(R.string.exit_app),
+            bgColor = 0x1FE5484D.toInt(),
+            heightDp = 44,
+            radiusDp = 8,
+            strokeColor = 0x4DE5484D.toInt()
+        ) { stopSelf() }.apply {
+            setTextColor(ACCENT_DANGER)
+            layoutParams = GridLayout.LayoutParams(
+                GridLayout.spec(2),
+                GridLayout.spec(1, 1f)
+            ).apply {
+                width = 0
+                height = dp(44)
+                setMargins(gap / 2, gap, 0, 0)
+            }
+        }
+        grid.addView(exitBtn)
         panel.addView(grid)
 
         val params = baseOverlayParams(
@@ -1466,7 +1483,7 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
             elevation = dp(12).toFloat()
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
         // Compute initial/clamped position
@@ -1507,9 +1524,9 @@ class FloatingOverlayService : Service() {
             })
             addView(TextView(this@FloatingOverlayService).apply {
                 text = loc.getString(R.string.palette_title)
-                setTextColor(Color.WHITE)
-                textSize = 13.5f
-                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(TEXT_PRIMARY)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -1577,12 +1594,12 @@ class FloatingOverlayService : Service() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             }
-            val gap = dp(6)
+            val gap = dp(8)
             fun addTile(
                 iconKind: String,
                 titleRes: Int,
                 descRes: Int,
-                accentColor: Int,
+                @Suppress("UNUSED_PARAMETER") accentColor: Int,
                 row: Int,
                 col: Int,
                 colSpan: Int = 1,
@@ -1596,10 +1613,10 @@ class FloatingOverlayService : Service() {
                     isClickable = true
                     isFocusable = true
                     contentDescription = "$titleText — $descText"
-                    background = makeCardBg(BG_ELEVATED, 10)
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
-                    addView(ToolIconView(this@FloatingOverlayService, iconKind, accentColor).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
+                    background = makeCardBg(BG_ELEVATED, 8)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    addView(ToolIconView(this@FloatingOverlayService, iconKind, TEXT_PRIMARY).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
                     })
                     addView(LinearLayout(this@FloatingOverlayService).apply {
                         orientation = LinearLayout.VERTICAL
@@ -1607,15 +1624,15 @@ class FloatingOverlayService : Service() {
                         addView(TextView(this@FloatingOverlayService).apply {
                             text = titleText
                             textSize = 12f
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(Color.WHITE)
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            setTextColor(TEXT_PRIMARY)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                             includeFontPadding = false
                         })
                         addView(TextView(this@FloatingOverlayService).apply {
                             text = descText
-                            textSize = 10.5f
+                            textSize = 11f
                             setTextColor(TEXT_MUTED)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
@@ -2563,8 +2580,8 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
         val dlg = AlertDialog.Builder(ctx)
@@ -2576,18 +2593,18 @@ class FloatingOverlayService : Service() {
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
+            setPadding(dp(16), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.macro_editor)
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -2964,8 +2981,8 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -2974,18 +2991,18 @@ class FloatingOverlayService : Service() {
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
+            setPadding(dp(16), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_setting)
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(TextView(ctx).apply {
@@ -3228,8 +3245,8 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
@@ -3238,18 +3255,18 @@ class FloatingOverlayService : Service() {
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
+            setPadding(dp(16), 0, dp(8), 0)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_crosshair)
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
         header.addView(TextView(ctx).apply {
