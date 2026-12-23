@@ -1,19 +1,46 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <color name="vdm_bg">#fff5f6f8</color>
-    <color name="vdm_border">#ff747982</color>
-    <color name="vdm_circle">#ff727780</color>
-    <color name="vdm_danger">#ffd32f2f</color>
-    <color name="vdm_divider">#26000000</color>
-    <color name="vdm_field">#ffeceef2</color>
-    <color name="vdm_off">#ff9aa0a8</color>
-    <color name="vdm_ok">#ff4f8500</color>
-    <color name="vdm_ring">#66000000</color>
-    <color name="vdm_scroll_thumb">#ff858b94</color>
-    <color name="vdm_scroll_track">#ffd9dce2</color>
-    <color name="vdm_stroke">#ffd9dce2</color>
+    <!-- Unified Graphite/Ink neutral ramp (Light) -->
+    <color name="vdm_bg">#fff6f7f9</color>
     <color name="vdm_surface">#ffffffff</color>
-    <color name="vdm_text">#ff17191c</color>
-    <color name="vdm_text_dim">#ff686d75</color>
-    <color name="vdm_warn">#ffe37800</color>
+    <color name="vdm_field">#ffeff1f5</color>
+    <color name="vdm_off">#ffd4d8e0</color>
+    <color name="vdm_border">#18171717</color>
+    <color name="vdm_stroke">#18171717</color>
+    <color name="vdm_divider">#14171717</color>
+    <color name="vdm_ring">#1f171717</color>
+    <color name="vdm_text">#ff171717</color>
+    <color name="vdm_text_dim">#ff71717a</color>
+    <color name="vdm_circle">#ff71717a</color>
+    <color name="vdm_accent">#ff2563eb</color>
+    <color name="vdm_on_accent">#ffffffff</color>
+    <color name="vdm_ok">#ff16a34a</color>
+    <color name="vdm_warn">#ffd97706</color>
+    <color name="vdm_danger">#ffdc2626</color>
+    <color name="vdm_scroll_thumb">#ffc4c7ce</color>
+    <color name="vdm_scroll_track">#ffeceef2</color>
+
+    <color name="af_bg">#fff6f7f9</color>
+    <color name="af_surface">#ffffffff</color>
+    <color name="af_drawer">#ffeff1f5</color>
+    <color name="af_surface_hi">#ffe6e9ef</color>
+    <color name="af_stroke">#18171717</color>
+    <color name="af_text">#ff171717</color>
+    <color name="af_text_secondary">#ff52525b</color>
+    <color name="af_text_muted">#ff71717a</color>
+    <color name="af_accent">#ff1d4ed8</color>
+    <color name="af_accent_surface">#142563eb</color>
+    <color name="af_cobalt">#ff2563eb</color>
+    <color name="af_ok">#ff16a34a</color>
+    <color name="af_ok_surface">#1416a34a</color>
+    <color name="af_ok_stroke">#4016a34a</color>
+    <color name="af_warn">#ffd97706</color>
+    <color name="af_warn_surface">#14d97706</color>
+    <color name="af_warn_stroke">#40d97706</color>
+    <color name="af_danger">#ffdc2626</color>
+    <color name="af_danger_surface">#14dc2626</color>
+    <color name="af_danger_stroke">#40dc2626</color>
+    <color name="af_keycap_bg">#ffeff1f5</color>
+    <color name="af_keycap_stroke">#24171717</color>
+    <color name="ic_launcher_background">#fff6f7f9</color>
 </resources>
