@@ -60,6 +60,9 @@
     <string name="flow_cursor">CON TRỎ</string>
     <string name="flow_mapping">VỊ TRÍ MAP</string>
     <string name="follow_system">Theo hệ thống</string>
+    <string name="fps_cursor_restore_center">Trung tâm màn hình</string>
+    <string name="fps_cursor_restore_last">Vị trí cuối cùng</string>
+    <string name="fps_cursor_restore_title">Vị trí hiện lại chuột</string>
     <string name="game_color_settings">Chỉnh màu</string>
     <string name="game_remove_confirm">Xóa \"%1$s\"?</string>
     <string name="guides">Hướng dẫn</string>

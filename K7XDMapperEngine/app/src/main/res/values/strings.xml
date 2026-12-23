@@ -65,6 +65,9 @@
     <string name="flow_cursor">FLOW CURSOR</string>
     <string name="flow_mapping">FLOW MAPPING</string>
     <string name="follow_system">System</string>
+    <string name="fps_cursor_restore_center">Screen center</string>
+    <string name="fps_cursor_restore_last">Last hidden position</string>
+    <string name="fps_cursor_restore_title">Cursor reappear position</string>
     <string name="game_color_settings">Game colors</string>
     <string name="game_remove_confirm">Remove \"%1$s\"?</string>
     <string name="guides">Guides</string>

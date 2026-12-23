@@ -2318,11 +2318,17 @@ class FloatingOverlayService : Service() {
             val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
             check(300 + selIdx)
         }
+        val loc = localizedContext()
         val edgeGroup = RadioGroup(ctx).apply {
             addView(RadioButton(ctx).apply { id = 200; setText(R.string.edge_off); setTextColor(Color.WHITE) })
             addView(RadioButton(ctx).apply { id = 201; setText(R.string.edge_full_screen); setTextColor(Color.WHITE) })
             addView(RadioButton(ctx).apply { id = 202; setText(R.string.edge_right_screen); setTextColor(Color.WHITE) })
             check(200 + kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), 0).coerceIn(0, 2))
+        }
+        val restoreGroup = RadioGroup(ctx).apply {
+            addView(RadioButton(ctx).apply { id = 400; text = loc.getString(R.string.fps_cursor_restore_center); setTextColor(Color.WHITE) })
+            addView(RadioButton(ctx).apply { id = 401; text = loc.getString(R.string.fps_cursor_restore_last); setTextColor(Color.WHITE) })
+            check(400 + kp.getInt(KeyPositionManager.fpsCursorRestoreModeKey(targetPackage, activeSlot), 0).coerceIn(0, 1))
         }
 
         layout.addView(makeSectionHeader(ctx, "Trigger & Size"))
@@ -2344,6 +2350,8 @@ class FloatingOverlayService : Service() {
         layout.addView(pollGroup)
         layout.addView(makeSectionHeader(ctx, "Edge Reset"))
         layout.addView(edgeGroup)
+        layout.addView(makeSectionHeader(ctx, loc.getString(R.string.fps_cursor_restore_title)))
+        layout.addView(restoreGroup)
         scroll.addView(layout)
 
         val dlg = AlertDialog.Builder(ctx)
@@ -2366,6 +2374,7 @@ class FloatingOverlayService : Service() {
                     .putFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), etResY.text.toString().toFloatOrNull() ?: 50.0f)
                     .putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz)
                     .putInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), (edgeGroup.checkedRadioButtonId - 200).coerceIn(0, 2))
+                    .putInt(KeyPositionManager.fpsCursorRestoreModeKey(targetPackage, activeSlot), (restoreGroup.checkedRadioButtonId - 400).coerceIn(0, 1))
                     .apply()
                 runCatching { ShizukuServiceManager.service?.setPollingRate(pollHz) }
                 pushProfileToEngine()

@@ -552,6 +552,10 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         fpsMode = enabled
         if (!fpsMode) {
             liftAimPointer()
+            if (profile.fpsCamera.cursorRestoreMode == 0) {
+                mouseX = screenWidth / 2f
+                mouseY = screenHeight / 2f
+            }
         } else if (profile.fpsCamera.enabled) {
             ensureAimDown()
         }

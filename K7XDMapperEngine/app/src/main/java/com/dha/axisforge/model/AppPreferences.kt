@@ -169,7 +169,7 @@ object AppPreferences {
             "positions", "auto_taps", "macros", "radials", "release_taps",
             "fps_trigger", "fps_sens_x", "fps_sens_y", "fps_resistance",
             "fps_resistance_off", "fps_resistance_y", "fps_resistance_off_y",
-            "fps_edge_reset_mode", "mouse_polling_rate", "joy_delay",
+            "fps_edge_reset_mode", "fps_cursor_restore_mode", "mouse_polling_rate", "joy_delay",
             "joy_key_up", "joy_key_down", "joy_key_left", "joy_key_right",
             "joy_opposite_cancellation", "hide_overlay_key", "hide_overlay_posx",
             "hide_overlay_posy", "mapper_toggle_key"
@@ -204,7 +204,7 @@ object AppPreferences {
             "positions", "auto_taps", "macros", "radials", "release_taps",
             "fps_trigger", "fps_sens_x", "fps_sens_y", "fps_resistance",
             "fps_resistance_off", "fps_resistance_y", "fps_resistance_off_y",
-            "fps_edge_reset_mode", "mouse_polling_rate", "joy_delay",
+            "fps_edge_reset_mode", "fps_cursor_restore_mode", "mouse_polling_rate", "joy_delay",
             "joy_key_up", "joy_key_down", "joy_key_left", "joy_key_right",
             "joy_opposite_cancellation", "hide_overlay_key", "hide_overlay_posx",
             "hide_overlay_posy", "mapper_toggle_key", "slot_name"
@@ -245,7 +245,7 @@ object AppPreferences {
         "hide_overlay_posx", "hide_overlay_posy"
     )
     private val JSON_BOOL_KEYS = setOf("fps_resistance_off", "fps_resistance_off_y", "joy_opposite_cancellation")
-    private val JSON_INT_KEYS = setOf("fps_edge_reset_mode", "mouse_polling_rate", "joy_delay")
+    private val JSON_INT_KEYS = setOf("fps_edge_reset_mode", "fps_cursor_restore_mode", "mouse_polling_rate", "joy_delay")
     private val SETTINGS_BOOL_KEYS = setOf(
         "shift_wasd_mode", "show_fps", "random_mode",
         "bubble_hidden", "hints_visible", "pointer_location", "cursor_area_limit"
@@ -357,6 +357,7 @@ object AppPreferences {
             if (!slotObj.has("fps_resistance")) slotObj.put("fps_resistance", kp.getFloat(KeyPositionManager.fpsResistanceKey(pkg, slot), 0.5f).toDouble())
             if (!slotObj.has("fps_resistance_y")) slotObj.put("fps_resistance_y", kp.getFloat(KeyPositionManager.fpsResistanceYKey(pkg, slot), 50.0f).toDouble())
             if (!slotObj.has("fps_edge_reset_mode")) slotObj.put("fps_edge_reset_mode", kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(pkg, slot), 0))
+            if (!slotObj.has("fps_cursor_restore_mode")) slotObj.put("fps_cursor_restore_mode", kp.getInt(KeyPositionManager.fpsCursorRestoreModeKey(pkg, slot), 0))
             if (!slotObj.has("mouse_polling_rate")) slotObj.put("mouse_polling_rate", kp.getInt(KeyPositionManager.mousePollingRateKey(pkg, slot), 250))
             if (!slotObj.has("joy_delay")) slotObj.put("joy_delay", kp.getInt(KeyPositionManager.joyDelayKey(pkg, slot), 10))
             if (!slotObj.has("joy_key_up")) slotObj.put("joy_key_up", kp.getString(KeyPositionManager.joyKeyUp(pkg, slot), "KEY_W"))
@@ -990,7 +991,8 @@ object AppPreferences {
             resistanceRatio = resistX,
             edgeResetMode = kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(pkg, slot), 0),
             mousePollingRate = kp.getInt(KeyPositionManager.mousePollingRateKey(pkg, slot), 250),
-            resistanceRatioY = resistY
+            resistanceRatioY = resistY,
+            cursorRestoreMode = kp.getInt(KeyPositionManager.fpsCursorRestoreModeKey(pkg, slot), 0).coerceIn(0, 1)
         )
 
         val joyCfg = JoystickConfig(
