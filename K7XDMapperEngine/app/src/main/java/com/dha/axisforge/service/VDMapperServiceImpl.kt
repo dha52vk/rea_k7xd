@@ -94,6 +94,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     @Volatile private var mouseSensScale = 1.0f
     @Volatile private var cursorAreaMode = 0
 
+    @Volatile private var physicalTouching = false
     private var aimDown = false
     private var aimX = 0f
     private var aimY = 0f
@@ -245,6 +246,8 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun stopService() {
         active = false
+        physicalTouching = false
+        handler.removeCallbacks(resumeAfterTouchRunnable)
         handler.removeCallbacks(regrabRunnable)
         handler.removeCallbacks(imeCheckRunnable)
         macroEngine.stopAll()
@@ -688,6 +691,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             return
         }
 
+        if (physicalTouching) return
         val cfg = profile.fpsCamera
         if (fpsMode && cfg.enabled) {
             handleFpsMouseDelta(dx, dy, count)
@@ -715,10 +719,13 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     override fun onPhysicalTouchChanged(touching: Boolean) {
         if (!active || paused || inputDisabled) return
+        physicalTouching = touching
         if (touching) {
             handler.removeCallbacks(resumeAfterTouchRunnable)
             injector.cancelAll()
             aimDown = false
+            lastMouseNs = 0L
+            lastMouseYNs = 0L
             synchronized(joystickLock) {
                 joyInterpRunnable?.let { handler.removeCallbacks(it) }
                 joyInterpRunnable = null
@@ -732,7 +739,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     private fun resumeHeldInputsAfterPhysicalTouch() {
-        if (!active || paused || inputDisabled) return
+        if (!active || paused || inputDisabled || physicalTouching) return
         activeKeyPointers.forEach { (ptrId, pos) ->
             injector.down(ptrId, pos.first, pos.second)
         }
@@ -743,6 +750,10 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             updateJoystickTouch()
         }
         if (fpsMode && profile.fpsCamera.enabled) {
+            liftAimPointer()
+            aimDown = false
+            lastMouseNs = 0L
+            lastMouseYNs = 0L
             ensureAimDown()
         }
     }
