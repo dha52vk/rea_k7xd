@@ -1015,11 +1015,18 @@ class FloatingOverlayService : Service() {
         val grid = GridLayout(this).apply {
             columnCount = 2
             useDefaultMargins = false
-            layoutParams = LinearLayout.LayoutParams(dp(232), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val gap = dp(8)
         fun addGridBtn(label: String, row: Int, col: Int, bg: Int = BG_ELEVATED, onClick: () -> Unit) {
-            val btn = makePillButton(this, label, bg, heightDp = 44, onClick = onClick)
+            val btn = makePillButton(this, label, bg, heightDp = 44, onClick = onClick).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(8), 0, dp(8), 0)
+            }
             val lp = GridLayout.LayoutParams(
                 GridLayout.spec(row),
                 GridLayout.spec(col, 1f)
@@ -1068,6 +1075,9 @@ class FloatingOverlayService : Service() {
             strokeColor = 0x4DE5484D.toInt()
         ) { stopSelf() }.apply {
             setTextColor(ACCENT_DANGER)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), 0)
             layoutParams = GridLayout.LayoutParams(
                 GridLayout.spec(2),
                 GridLayout.spec(1, 1f)
@@ -1080,8 +1090,9 @@ class FloatingOverlayService : Service() {
         grid.addView(exitBtn)
         panel.addView(grid)
 
+        val menuW = dp(272).coerceAtMost((screenWidth - dp(32)).coerceAtLeast(dp(220)))
         val params = baseOverlayParams(
-            dp(260),
+            menuW,
             WindowManager.LayoutParams.WRAP_CONTENT,
             notFocusable = true
         ).apply {
