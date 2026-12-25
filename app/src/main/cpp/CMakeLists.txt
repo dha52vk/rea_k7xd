@@ -7,6 +7,7 @@ add_library(axisforge_input SHARED
 )
 
 target_compile_options(axisforge_input PRIVATE -O3 -Wall -Wextra -Wno-unused-parameter)
+target_link_options(axisforge_input PRIVATE "-Wl,-z,max-page-size=16384" "-Wl,-z,common-page-size=16384")
 
 find_library(log-lib log)
 target_link_libraries(axisforge_input
