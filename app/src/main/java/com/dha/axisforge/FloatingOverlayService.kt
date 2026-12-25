@@ -158,7 +158,7 @@ class FloatingOverlayService : Service() {
     private var lastEditorBgTapY = 0f
     private var editorPaletteX = -1
     private var editorPaletteY = -1
-    private var editorPaletteCollapsed = false
+    private var editorPaletteCollapsed = true
     private var fpsMonitoring = false
     private var selectedWidgetTag: String? = null
     private var topWindowSeq = 0L
@@ -1295,7 +1295,7 @@ class FloatingOverlayService : Service() {
         // Entering Edit Mode
         editorPaletteX = -1
         editorPaletteY = -1
-        editorPaletteCollapsed = false
+        editorPaletteCollapsed = true
         updateDisplayMetrics()
         removeViewSafe(menuView); menuView = null
         removeViewSafe(hintsOverlay); hintsOverlay = null
