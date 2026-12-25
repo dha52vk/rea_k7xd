@@ -909,6 +909,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             KeyActionType.SWIPE -> {
                 if (pressed) {
                     swipePoints(
+                        ptrId,
                         listOf(mk.x.toFloat() to mk.y.toFloat(), mk.swipeEndX.toFloat() to mk.swipeEndY.toFloat()),
                         120L
                     )
