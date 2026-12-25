@@ -2,21 +2,24 @@
 <LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="wrap_content"
-    android:layout_marginBottom="12dp"
-    android:background="@drawable/bg_af_card"
-    android:orientation="vertical"
-    android:padding="16dp">
+    android:background="@color/af_surface"
+    android:orientation="vertical">
 
+    <!-- Top Band: Icon + Name/Meta + Primary Launch -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:gravity="center_vertical"
-        android:orientation="horizontal">
+        android:orientation="horizontal"
+        android:paddingStart="16dp"
+        android:paddingTop="12dp"
+        android:paddingEnd="16dp"
+        android:paddingBottom="12dp">
 
         <ImageView
             android:id="@+id/appIcon"
-            android:layout_width="48dp"
-            android:layout_height="48dp"
+            android:layout_width="44dp"
+            android:layout_height="44dp"
             android:contentDescription="@string/section_game_title"
             android:scaleType="fitCenter" />
 
@@ -69,19 +72,23 @@
             android:textSize="13sp" />
     </LinearLayout>
 
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/af_stroke" />
+
+    <!-- Flat Action Strip parted by vertical hairlines -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="36dp"
-        android:layout_marginTop="12dp"
         android:orientation="horizontal">
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnMappings"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_af_btn"
+            android:background="@android:color/transparent"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:insetTop="0dp"
@@ -95,13 +102,17 @@
             android:textColor="@color/af_text_secondary"
             android:textSize="12sp" />
 
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/af_stroke" />
+
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/btnGraphics"
             android:layout_width="0dp"
             android:layout_height="match_parent"
-            android:layout_marginEnd="8dp"
             android:layout_weight="1"
-            android:background="@drawable/bg_af_btn"
+            android:background="@android:color/transparent"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
             android:insetTop="0dp"
@@ -115,16 +126,27 @@
             android:textColor="@color/af_text_secondary"
             android:textSize="12sp" />
 
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/af_stroke" />
+
         <ImageView
             android:id="@+id/removeButton"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_af_btn_danger"
+            android:layout_width="44dp"
+            android:layout_height="match_parent"
+            android:background="@android:color/transparent"
             android:clickable="true"
             android:contentDescription="@string/remove"
             android:focusable="true"
-            android:padding="9dp"
+            android:padding="10dp"
             android:src="@drawable/ic_af_trash"
             android:tint="@color/af_danger" />
     </LinearLayout>
+
+    <!-- Row separator -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/af_stroke" />
 </LinearLayout>

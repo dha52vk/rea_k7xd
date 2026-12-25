@@ -41,13 +41,13 @@
             android:layout_width="wrap_content"
             android:layout_height="32dp"
             android:layout_marginEnd="8dp"
-            android:background="@drawable/bg_af_btn"
+            android:background="@android:color/transparent"
             android:clickable="true"
             android:focusable="true"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="12dp"
-            android:paddingEnd="12dp">
+            android:paddingStart="8dp"
+            android:paddingEnd="8dp">
 
             <TextView
                 android:id="@+id/inputDeviceStatus"
@@ -60,6 +60,12 @@
                 android:textColor="@color/af_text_secondary"
                 android:textSize="12sp" />
         </LinearLayout>
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="20dp"
+            android:layout_marginEnd="8dp"
+            android:background="@color/af_stroke" />
 
         <LinearLayout
             android:id="@+id/btnPermissions"
@@ -182,6 +188,12 @@
             android:src="@drawable/ic_af_info"
             android:tint="@color/af_text_secondary" />
     </LinearLayout>
+
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:layout_marginTop="8dp"
+        android:background="@color/af_stroke" />
 
     <!-- Main Landscape Stage -->
     <FrameLayout
