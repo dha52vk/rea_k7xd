@@ -95,6 +95,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     @Volatile private var cursorAreaMode = 0
 
     @Volatile private var physicalTouching = false
+    @Volatile private var touchWarningActive = false
     private var aimDown = false
     private var aimX = 0f
     private var aimY = 0f
@@ -134,7 +135,6 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private var evOverlayToggle = false
     private var evMouseClick = false
     private var evSecondary = false
-    private var evPhysicalTouchTriggered = false
     private var evMappingTarget = 0
 
     // Key & loop tracking
@@ -248,6 +248,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     override fun stopService() {
         active = false
         physicalTouching = false
+        touchWarningActive = false
         handler.removeCallbacks(resumeAfterTouchRunnable)
         handler.removeCallbacks(regrabRunnable)
         handler.removeCallbacks(imeCheckRunnable)
@@ -510,13 +511,11 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         if (evOverlayToggle) packed = packed or 1L
         if (evMouseClick) packed = packed or 2L
         if (evSecondary) packed = packed or 4L
-        if (physicalTouching) packed = packed or 8L
-        if (evPhysicalTouchTriggered) packed = packed or 16L
+        if (physicalTouching || touchWarningActive) packed = packed or 8L
         packed = packed or ((evMappingTarget.toLong() and 0xffffffffL) shl 32)
         evOverlayToggle = false
         evMouseClick = false
         evSecondary = false
-        evPhysicalTouchTriggered = false
         evMappingTarget = 0
         packed
     }
@@ -723,10 +722,14 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     override fun onPhysicalTouchChanged(touching: Boolean) {
-        if (!active || paused || inputDisabled) return
+        if (!active || paused || inputDisabled) {
+            physicalTouching = false
+            touchWarningActive = false
+            return
+        }
         physicalTouching = touching
         if (touching) {
-            synchronized(this) { evPhysicalTouchTriggered = true }
+            touchWarningActive = true
             handler.removeCallbacks(resumeAfterTouchRunnable)
             injector.cancelAll()
             aimDown = false
@@ -745,7 +748,11 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     private fun resumeHeldInputsAfterPhysicalTouch() {
-        if (!active || paused || inputDisabled || physicalTouching) return
+        if (physicalTouching) return
+        if (!active || paused || inputDisabled) {
+            touchWarningActive = false
+            return
+        }
         activeKeyPointers.forEach { (ptrId, pos) ->
             injector.down(ptrId, pos.first, pos.second)
         }
@@ -762,6 +769,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
             lastMouseYNs = 0L
             ensureAimDown()
         }
+        touchWarningActive = false
     }
 
     // --- Key Dispatch ---

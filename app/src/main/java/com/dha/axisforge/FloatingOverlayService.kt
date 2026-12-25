@@ -144,7 +144,6 @@ class FloatingOverlayService : Service() {
     private var touchWarningView: LinearLayout? = null
     private var touchWarningVisible = false
     private val touchWarningInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
-    private val touchWarningHideRunnable = Runnable { animateHideTouchWarning() }
     private var activeDialog: AlertDialog? = null
     private var keyCaptureDialog: AlertDialog? = null
 
@@ -321,13 +320,12 @@ class FloatingOverlayService : Service() {
                             val target = (ctrlPacked ushr 32).toInt()
                             switchSlot(if (target > 0) target else nextSlot())
                         }
-                        val isPhysicalTouching = (ctrlPacked and 8L) != 0L
-                        val physicalTouchTriggered = (ctrlPacked and 16L) != 0L
+                        val touchBlocked = (ctrlPacked and 8L) != 0L
                         if (!editMode && menuView == null) {
-                            when {
-                                isPhysicalTouching -> showTouchWarning(holdIndefinitely = true)
-                                physicalTouchTriggered -> showTouchWarning(holdIndefinitely = false)
-                                touchWarningVisible -> scheduleTouchWarningHide()
+                            if (touchBlocked) {
+                                showTouchWarning()
+                            } else if (touchWarningVisible) {
+                                animateHideTouchWarning()
                             }
                         } else if (touchWarningVisible) {
                             hideTouchWarningImmediate()
@@ -696,7 +694,6 @@ class FloatingOverlayService : Service() {
         toastView = null
         touchWarningView = null
         touchWarningVisible = false
-        mainHandler.removeCallbacks(touchWarningHideRunnable)
         topWindowSeq = 0L
         cursorWindowSeq = -1L
         cursorElevateScheduled = false
@@ -4134,9 +4131,8 @@ class FloatingOverlayService : Service() {
         return container
     }
 
-    private fun showTouchWarning(holdIndefinitely: Boolean) {
+    private fun showTouchWarning() {
         val view = ensureTouchWarningView() ?: return
-        mainHandler.removeCallbacks(touchWarningHideRunnable)
         if (!touchWarningVisible) {
             touchWarningVisible = true
             view.animate().cancel()
@@ -4151,15 +4147,6 @@ class FloatingOverlayService : Service() {
                 .withEndAction(null)
                 .start()
         }
-        if (!holdIndefinitely) {
-            mainHandler.postDelayed(touchWarningHideRunnable, 360L)
-        }
-    }
-
-    private fun scheduleTouchWarningHide() {
-        if (!touchWarningVisible) return
-        mainHandler.removeCallbacks(touchWarningHideRunnable)
-        mainHandler.postDelayed(touchWarningHideRunnable, 320L)
     }
 
     private fun animateHideTouchWarning() {
@@ -4172,7 +4159,7 @@ class FloatingOverlayService : Service() {
         view.animate()
             .alpha(0f)
             .translationY(-dp(8).toFloat())
-            .setDuration(160L)
+            .setDuration(140L)
             .setInterpolator(touchWarningInterpolator)
             .withEndAction {
                 if (!touchWarningVisible) {
@@ -4183,7 +4170,6 @@ class FloatingOverlayService : Service() {
     }
 
     private fun hideTouchWarningImmediate() {
-        mainHandler.removeCallbacks(touchWarningHideRunnable)
         touchWarningVisible = false
         touchWarningView?.let { v ->
             v.animate().cancel()
