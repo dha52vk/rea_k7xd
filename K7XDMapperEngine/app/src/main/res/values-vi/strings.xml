@@ -213,6 +213,7 @@ Cao: Nặng hơn"</string>
     <string name="shizuku_not_connected">Không thể kết nối với Shizuku Input</string>
     <string name="shizuku_not_installed">Shizuku chưa được cài đặt</string>
     <string name="show_fps">Hiện FPS</string>
+    <string name="show_mapping_name">Hiện tên mapping</string>
     <string name="size_format">Kích thước con trỏ: %d px</string>
     <string name="texture_detail_extremely_low">Cực thấp</string>
     <string name="texture_detail_light">Nhẹ</string>

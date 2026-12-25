@@ -247,7 +247,7 @@ object AppPreferences {
     private val JSON_BOOL_KEYS = setOf("fps_resistance_off", "fps_resistance_off_y", "joy_opposite_cancellation")
     private val JSON_INT_KEYS = setOf("fps_edge_reset_mode", "fps_cursor_restore_mode", "mouse_polling_rate", "joy_delay")
     private val SETTINGS_BOOL_KEYS = setOf(
-        "shift_wasd_mode", "show_fps", "random_mode",
+        "shift_wasd_mode", "show_fps", "show_mapping_name", "random_mode",
         "bubble_hidden", "hints_visible", "pointer_location", "cursor_area_limit"
     )
     private val SETTINGS_FLOAT_KEYS = setOf("bubble_x_ratio", "bubble_y_ratio")
@@ -313,6 +313,7 @@ object AppPreferences {
             put("overlay_size", getOverlaySize(context, pkg))
             put("random_mode", getRandomMode(context, pkg))
             put("show_fps", getShowFps(context, pkg))
+            put("show_mapping_name", getShowMappingName(context, pkg))
         }
         val ep = enginePrefs(context)
         val pkgSuffix = "_$pkg"
@@ -729,6 +730,13 @@ object AppPreferences {
 
     fun setShowFps(context: Context, pkg: String, enabled: Boolean) {
         enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("show_fps", pkg), enabled).apply()
+    }
+
+    fun getShowMappingName(context: Context, pkg: String): Boolean =
+        enginePrefs(context).getBoolean(KeyPositionManager.settingKey("show_mapping_name", pkg), false)
+
+    fun setShowMappingName(context: Context, pkg: String, enabled: Boolean) {
+        enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("show_mapping_name", pkg), enabled).apply()
     }
 
     private fun readFloatSafe(prefs: SharedPreferences, key: String, defaultValue: Float): Float {

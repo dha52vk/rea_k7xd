@@ -231,6 +231,7 @@ Higher = Heavier Response"</string>
     <string name="shizuku_not_connected">Cannot connect to Shizuku input</string>
     <string name="shizuku_not_installed">Shizuku not installed</string>
     <string name="show_fps">Show FPS</string>
+    <string name="show_mapping_name">Show mapping name</string>
     <string name="size_format">Cursor size: %d px</string>
     <string name="texture_detail_extremely_low">Extremely low</string>
     <string name="texture_detail_light">Light</string>
