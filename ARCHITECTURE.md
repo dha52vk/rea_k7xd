@@ -1,6 +1,6 @@
 # AxisForge System Architecture
 
-This document describes the two-process architecture, core runtime data flows, and class responsibilities of **AxisForge** (`com.dha.axisforge`, v1.0.1).
+This document describes the two-process architecture, core runtime data flows, and class responsibilities of **AxisForge** (`com.dha.axisforge`, v1.1.0).
 
 ---
 

@@ -2,7 +2,7 @@
 
 Rootless keyboard and mouse keymapping engine for Android 12+ games, powered by Shizuku and Linux `evdev`.
 
-**AxisForge** (`com.dha.axisforge`, v1.0.1) runs a privileged Shizuku `UserService` alongside a native C++17 `evdev` reader (`libaxisforge_input.so`) to capture USB OTG and Bluetooth peripherals directly and inject low-latency multi-touch events into Android games.
+**AxisForge** (`com.dha.axisforge`, v1.1.0) runs a privileged Root (`libsu`) or Shizuku `UserService` alongside a native C++17 `evdev` reader (`libaxisforge_input.so`) to capture USB OTG and Bluetooth peripherals directly and inject low-latency multi-touch events into Android games.
 
 ## Features
 
