@@ -86,16 +86,17 @@ class FloatingOverlayService : Service() {
         private const val FG_POLL_INTERVAL_MS = 650L
         private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
-        // Unified Graphite/Ink neutral ramp for overlay
-        private const val BG_SURFACE = 0xF2141619.toInt()
-        private const val BG_ELEVATED = 0xFF1C1E22.toInt()
-        private const val BG_SECONDARY = 0xFF25282E.toInt()
-        private const val STROKE_SUBTLE = 0x1FEDEDED.toInt()
-        private const val ACCENT_PRIMARY = 0xFF2563EB.toInt()
-        private const val ACCENT_FORGE = 0xFF60A5FA.toInt()
-        private const val ACCENT_DANGER = 0xFFE5484D.toInt()
-        private const val TEXT_PRIMARY = 0xFFEDEDED.toInt()
-        private const val TEXT_MUTED = 0xFF85858B.toInt()
+        // Hallmark Darkroom: amber colourway overlay tokens
+        private const val BG_SURFACE = 0xF51A1816.toInt()
+        private const val BG_ELEVATED = 0xFF221F1C.toInt()
+        private const val BG_SECONDARY = 0xFF2B2723.toInt()
+        private const val STROKE_SUBTLE = 0xFF3E3934.toInt()
+        private const val ACCENT_PRIMARY = 0xFFD9923B.toInt()
+        private const val ACCENT_INK = 0xFF1A1816.toInt()
+        private const val ACCENT_FORGE = 0xFFD9923B.toInt()
+        private const val ACCENT_DANGER = 0xFFD95C48.toInt()
+        private const val TEXT_PRIMARY = 0xFFEBE6DC.toInt()
+        private const val TEXT_MUTED = 0xFF968E82.toInt()
     }
 
     private lateinit var windowManager: WindowManager
@@ -885,12 +886,12 @@ class FloatingOverlayService : Service() {
 
     private fun makeCardBg(
         fillColor: Int,
-        radiusDp: Int,
+        @Suppress("UNUSED_PARAMETER") radiusDp: Int = 0,
         strokeColor: Int = STROKE_SUBTLE,
         strokeDp: Int = 1
     ): GradientDrawable = GradientDrawable().apply {
         setColor(fillColor)
-        cornerRadius = dp(radiusDp).toFloat()
+        cornerRadius = 0f
         if (strokeDp > 0) setStroke(dp(strokeDp), strokeColor)
     }
 
@@ -899,12 +900,12 @@ class FloatingOverlayService : Service() {
         label: String,
         bgColor: Int = BG_ELEVATED,
         heightDp: Int = 44,
-        radiusDp: Int = 8,
+        radiusDp: Int = 0,
         strokeColor: Int = STROKE_SUBTLE,
         onClick: () -> Unit
     ): Button = Button(ctx).apply {
         text = label
-        setTextColor(if (bgColor == ACCENT_PRIMARY) Color.WHITE else TEXT_PRIMARY)
+        setTextColor(if (bgColor == ACCENT_PRIMARY) ACCENT_INK else TEXT_PRIMARY)
         textSize = 13f
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         isAllCaps = false
@@ -1052,7 +1053,7 @@ class FloatingOverlayService : Service() {
         addGridBtn(
             if (hintsVisible) "Hints: On" else "Hints: Off",
             1, 1,
-            bg = if (hintsVisible) 0x243B82F6.toInt() else BG_ELEVATED
+            bg = if (hintsVisible) 0x26D9923B.toInt() else BG_ELEVATED
         ) {
             toggleMenu()
             hintsVisible = !hintsVisible
@@ -3714,9 +3715,9 @@ class FloatingOverlayService : Service() {
             isClickable = false
             isFocusable = false
             isFocusableInTouchMode = false
-            setTextColor(0xFFEF4444.toInt())
+            setTextColor(0xFFD95C48.toInt())
             setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = makeCardBg(0xCC050914.toInt(), 999)
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
         fpsBadge = tv
         ensureHudOverlay()?.addView(
@@ -3753,7 +3754,7 @@ class FloatingOverlayService : Service() {
             isFocusableInTouchMode = false
             setTextColor(TEXT_PRIMARY)
             setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = makeCardBg(BG_SURFACE, 6, STROKE_SUBTLE, 1)
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
         mappingNameBadge = tv
         val bottomOffset = if (AppPreferences.getShowFps(this, targetPackage)) dp(44) else dp(12)
@@ -3776,14 +3777,14 @@ class FloatingOverlayService : Service() {
         val tv = TextView(this).apply {
             text = message
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             gravity = Gravity.CENTER
             includeFontPadding = false
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             elevation = dp(8).toFloat()
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = makeCardBg(BG_SURFACE, 999)
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
         toastView = tv
         ensureHudOverlay()?.addView(
