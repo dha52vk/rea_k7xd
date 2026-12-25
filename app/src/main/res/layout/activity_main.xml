@@ -10,7 +10,7 @@
     android:paddingEnd="16dp"
     android:paddingBottom="12dp">
 
-    <!-- Top bar: Brand + Settings + About -->
+    <!-- Top bar: Brand + segmented utility strip (Settings | About) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="48dp"
@@ -28,7 +28,7 @@
             android:id="@+id/titleText"
             android:layout_width="0dp"
             android:layout_height="wrap_content"
-            android:layout_marginStart="10dp"
+            android:layout_marginStart="12dp"
             android:layout_weight="1"
             android:ellipsize="end"
             android:fontFamily="sans-serif-medium"
@@ -37,41 +37,48 @@
             android:textColor="@color/af_text"
             android:textSize="18sp" />
 
-        <ImageView
-            android:id="@+id/btnSettings"
-            android:layout_width="36dp"
+        <LinearLayout
+            android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:layout_marginEnd="8dp"
             android:background="@drawable/bg_af_btn"
-            android:clickable="true"
-            android:contentDescription="@string/section_setting_title"
-            android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_af_settings"
-            android:tint="@color/af_text_secondary" />
+            android:gravity="center_vertical"
+            android:orientation="horizontal">
 
-        <ImageView
-            android:id="@+id/btnAbout"
-            android:layout_width="36dp"
-            android:layout_height="36dp"
-            android:background="@drawable/bg_af_btn"
-            android:clickable="true"
-            android:contentDescription="@string/about"
-            android:focusable="true"
-            android:padding="8dp"
-            android:src="@drawable/ic_af_info"
-            android:tint="@color/af_text_secondary" />
+            <ImageView
+                android:id="@+id/btnSettings"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:contentDescription="@string/section_setting_title"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_af_settings"
+                android:tint="@color/af_text_secondary" />
+
+            <View
+                android:layout_width="1dp"
+                android:layout_height="match_parent"
+                android:background="@color/af_stroke" />
+
+            <ImageView
+                android:id="@+id/btnAbout"
+                android:layout_width="36dp"
+                android:layout_height="match_parent"
+                android:clickable="true"
+                android:contentDescription="@string/about"
+                android:focusable="true"
+                android:padding="8dp"
+                android:src="@drawable/ic_af_info"
+                android:tint="@color/af_text_secondary" />
+        </LinearLayout>
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/af_stroke" />
-
-    <!-- 2-column Collector's Telemetry Strip -->
+    <!-- Framed 2-column Darkroom Telemetry Bar -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="40dp"
+        android:layout_marginTop="8dp"
+        android:background="@drawable/bg_af_card"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
@@ -85,6 +92,7 @@
             android:focusable="true"
             android:gravity="center_vertical|start"
             android:orientation="horizontal"
+            android:paddingStart="12dp"
             android:paddingEnd="12dp">
 
             <TextView
@@ -100,7 +108,7 @@
 
         <View
             android:layout_width="1dp"
-            android:layout_height="24dp"
+            android:layout_height="match_parent"
             android:background="@color/af_stroke" />
 
         <LinearLayout
@@ -114,7 +122,7 @@
             android:gravity="center_vertical|end"
             android:orientation="horizontal"
             android:paddingStart="12dp"
-            android:paddingEnd="10dp">
+            android:paddingEnd="12dp">
 
             <ImageView
                 android:layout_width="16dp"
@@ -126,7 +134,7 @@
                 android:id="@+id/tvPermissionsBadge"
                 android:layout_width="wrap_content"
                 android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
+                android:layout_marginStart="8dp"
                 android:fontFamily="sans-serif-medium"
                 android:fontFeatureSettings="tnum"
                 android:singleLine="true"
@@ -135,33 +143,38 @@
         </LinearLayout>
     </LinearLayout>
 
-    <View
-        android:layout_width="match_parent"
-        android:layout_height="1dp"
-        android:background="@color/af_stroke" />
-
-    <!-- Games Header -->
+    <!-- Games Section Header (borderless typographic header + secondary Add button) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="44dp"
-        android:layout_marginTop="12dp"
+        android:layout_marginTop="16dp"
         android:gravity="center_vertical"
         android:orientation="horizontal">
 
         <TextView
-            android:layout_width="0dp"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_weight="1"
             android:fontFamily="sans-serif-medium"
             android:text="@string/section_game_title"
-            android:textColor="@color/af_text_secondary"
-            android:textSize="14sp" />
+            android:textColor="@color/af_text"
+            android:textSize="16sp" />
+
+        <TextView
+            android:id="@+id/tvGameCount"
+            android:layout_width="0dp"
+            android:layout_height="wrap_content"
+            android:layout_marginStart="8dp"
+            android:layout_weight="1"
+            android:fontFamily="monospace"
+            android:fontFeatureSettings="tnum"
+            android:textColor="@color/af_text_muted"
+            android:textSize="12sp" />
 
         <androidx.appcompat.widget.AppCompatButton
             android:id="@+id/addButton"
             android:layout_width="wrap_content"
             android:layout_height="36dp"
-            android:background="@drawable/bg_af_btn_primary"
+            android:background="@drawable/bg_af_btn"
             android:fontFamily="sans-serif-medium"
             android:insetTop="0dp"
             android:insetBottom="0dp"
@@ -172,16 +185,17 @@
             android:stateListAnimator="@null"
             android:text="@string/add_game"
             android:textAllCaps="false"
-            android:textColor="@color/vdm_on_accent"
+            android:textColor="@color/af_text"
             android:textSize="13sp" />
     </LinearLayout>
 
     <View
         android:layout_width="match_parent"
         android:layout_height="1dp"
+        android:layout_marginBottom="12dp"
         android:background="@color/af_stroke" />
 
-    <!-- Collector's Sheet Game List -->
+    <!-- Separated Hallmark Darkroom Game Cards -->
     <FrameLayout
         android:layout_width="match_parent"
         android:layout_height="0dp"

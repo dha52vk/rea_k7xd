@@ -29,6 +29,7 @@ import android.view.animation.PathInterpolator
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
+import android.widget.FrameLayout
 import android.widget.GridLayout
 import android.widget.ImageButton
 import android.widget.ImageView
@@ -1577,6 +1578,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         games.addAll(AppPreferences.loadGames(this))
         val isEmpty = games.isEmpty()
         emptyHint.visibility = if (isEmpty) View.VISIBLE else View.GONE
+        findViewById<TextView?>(R.id.tvGameCount)?.text = if (isEmpty) "" else "(${games.size})"
 
         if (isLandscape) {
             selectedGameIndex = selectedGameIndex.coerceIn(0, (games.size - 1).coerceAtLeast(0))
