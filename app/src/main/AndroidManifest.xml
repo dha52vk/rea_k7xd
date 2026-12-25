@@ -60,6 +60,10 @@
                 android:value="Displays the user-requested in-game key mapping overlay." />
         </service>
 
+        <service
+            android:name=".service.RootVDMapperService"
+            android:exported="false" />
+
         <provider
             android:name="rikka.shizuku.ShizukuProvider"
             android:authorities="${applicationId}.shizuku"

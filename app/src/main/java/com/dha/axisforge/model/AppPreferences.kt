@@ -49,6 +49,10 @@ object AppPreferences {
 
     const val MAX_MAPPING_SLOTS = 10
 
+    const val PRIVILEGED_MODE_AUTO = "auto"
+    const val PRIVILEGED_MODE_ROOT = "root"
+    const val PRIVILEGED_MODE_SHIZUKU = "shizuku"
+
     val POLLING_RATE_VALUES = intArrayOf(60, 125, 250, 500, 1000, 0)
     val POLLING_RATE_LABELS = arrayOf("60 HZ", "125 HZ", "250 HZ", "500 HZ", "1000 HZ", "NO LIMIT")
 
@@ -1099,5 +1103,22 @@ object AppPreferences {
             radials = radials,
             releaseTaps = releaseTaps
         )
+    }
+
+    // --- Privileged backend mode (auto / root / shizuku) ---
+    fun getPrivilegedMode(context: Context): String {
+        val raw = enginePrefs(context).getString("privileged_mode", PRIVILEGED_MODE_AUTO)
+        return when (raw) {
+            PRIVILEGED_MODE_ROOT, PRIVILEGED_MODE_SHIZUKU, PRIVILEGED_MODE_AUTO -> raw
+            else -> PRIVILEGED_MODE_AUTO
+        }
+    }
+
+    fun setPrivilegedMode(context: Context, mode: String) {
+        val normalized = when (mode) {
+            PRIVILEGED_MODE_ROOT, PRIVILEGED_MODE_SHIZUKU -> mode
+            else -> PRIVILEGED_MODE_AUTO
+        }
+        enginePrefs(context).edit().putString("privileged_mode", normalized).apply()
     }
 }
