@@ -23,16 +23,14 @@ flowchart LR
         RSVC["RootVDMapperService (libsu)"]
         SVC["VDMapperServiceImpl"]
         NIG["NativeInputGrabber"]
-        SO["libaxisforge_input.so (vdmaper_input.cpp + uinput_touch.cpp)"]
+        SO["libaxisforge_input.so (vdmaper_input.cpp)"]
         MTI["MultiTouchInjector"]
-        UIB["UinputTouchBridge"]
         ME["MacroEngine"]
         EKM["EvdevKeyMapper"]
     end
 
     DEV["USB / BT /dev/input/event*"]
-    UIN["/dev/uinput (Virtual Touchscreen, UID 0)"]
-    SYS["Android InputManager (injectInputEvent fallback)"]
+    SYS["Android InputManager (injectInputEvent)"]
 
     MA --> AP
     MA --> GM
@@ -51,9 +49,7 @@ flowchart LR
     SVC --> ME
     SVC --> MTI
     ME --> MTI
-    MTI -->|"UID 0"| UIB
-    UIB --> UIN
-    MTI -->|"Fallback / Shizuku"| SYS
+    MTI -->|"Reflection"| SYS
 ```
 
 ---
@@ -75,7 +71,7 @@ flowchart LR
    - Virtual Mouse cursor and click handling.
    - `MacroEngine` script execution on a dedicated background thread.
 4. Physical touchscreen contact detection tracks active finger touches; when fingers lift, held mapped inputs are re-emitted and the FPS look pointer is cleanly reset to center.
-5. `MultiTouchInjector` maintains an asynchronous touch queue, maps logical `pointerId` values to compact slots (`0..15`), and invokes `InputManager.injectInputEvent` / `InputManagerGlobal.injectInputEvent` via reflection identically under both **Root (`UID 0`)** and **Shizuku** (keeping unbounded float coordinates so FPS Look does not require edge reset). `/dev/uinput` (`uinput_touch.cpp` / `UinputTouchBridge`) is kept disabled by default.
+5. `MultiTouchInjector` maintains an asynchronous touch queue, maps logical `pointerId` values to compact slots (`0..15`), and invokes `InputManager.injectInputEvent` / `InputManagerGlobal.injectInputEvent` via reflection identically under both **Root (`UID 0`)** and **Shizuku** (keeping unbounded float coordinates so FPS Look does not require edge reset).
 
 ### 2.2. Typing Mode & Peripheral Hot-Reload
 
@@ -137,7 +133,6 @@ flowchart LR
 | `IVDMapperService.aidl` | IPC contract between the app process and Shizuku `UserService`: lifecycle (`startService`, `stopService`, `isActive`, `destroy`), profile/screen updates (`updateProfile`, `updateScreenSize`, `updateDisplayId`), input control (`updateVirtualMouse`, `moveVirtualMouse`, `injectVirtualMouseClick`, `injectFpsCamera`, `updateJoystick`, `releaseJoystick`, `setFpsMode`, `setTypingMode`, `setMapperPaused`, `setInputDisabled`), raw key capture (`beginRawKeyCapture`, `takeCapturedRawKey`, `cancelRawKeyCapture`), packed state polling (`takeVirtualMouseStatePacked`, `takeControlEventsPacked`), shell execution (`executeCommand`), and diagnostics. |
 | `ShizukuServiceManager` | Unified backend manager for `Auto`, `Root` (`libsu` `RootService`), and `Shizuku`: checks root status asynchronously, handles `RootVDMapperService` and Shizuku `UserService` bind/unbind without overlapping `EVIOCGRAB`, exposes `executeShell()`, and notifies connection listeners. |
 | `RootVDMapperService` | `libsu` `RootService` hosting `VDMapperServiceImpl` directly in a root (`UID 0`) process without requiring the Shizuku app. |
-| `UinputTouchBridge` | JNI bridge to `uinput_touch.cpp` for `/dev/uinput` Multi-Touch Protocol B injection when running under `UID 0`. |
 | `VDMapperServiceImpl` | Orchestrator running inside Shizuku: owns `NativeInputGrabber`, `MultiTouchInjector`, and `MacroEngine`; handles key mapping, virtual mouse, FPS Look, Joystick, physical touch recovery, mapping switching, foreground app detection, and shell execution. |
 | `MultiTouchInjector` | Asynchronous multi-touch injector managing finger slots, `compactId` allocation (`0..9`), `MotionEvent` synthesis, and reflection calls to `InputManager.injectInputEvent`. |
 
@@ -152,7 +147,7 @@ flowchart LR
 
 | Class / File | Responsibility |
 | --- | --- |
-| `vdmaper_input.cpp` + `uinput_touch.cpp` (`libaxisforge_input.so`) | C++17 native library built via CMake/NDK (`arm64-v8a`). `JNI_OnLoad` registers native methods for `NativeInputGrabber`, `NativeGate`, and `UinputTouchBridge`. Manages `/dev/input/event*` discovery, `EVIOCGRAB`, `epoll` reads, mouse delta batching, typing-mode keyboard release/re-grab, and `/dev/uinput` virtual touchscreen creation/events. |
+| `vdmaper_input.cpp` (`libaxisforge_input.so`) | C++17 native library built via CMake/NDK (`arm64-v8a`, 16 KB page-aligned). `JNI_OnLoad` registers native methods for `NativeInputGrabber` (`startGrab`, `stopGrab`, `nativeSetTypingMode`, `nativeSetPollingRate`) and `NativeGate`. Manages `/dev/input/event*` discovery, `EVIOCGRAB`, `epoll` reads, mouse delta batching, and typing-mode keyboard release/re-grab. |
 | `NativeInputGrabber` | JNI bridge loading `libaxisforge_input.so`, exposing `start()`, `stop()`, `setTypingMode()`, `setPollingRate()`, and forwarding `onNativeInputEvent` to `VDMapperServiceImpl`. |
 | `NativeGate` | Declares native gate methods registered in `JNI_OnLoad`. |
 
