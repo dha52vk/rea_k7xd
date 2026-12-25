@@ -474,8 +474,8 @@ class FloatingOverlayService : Service() {
         }
         fpsMonitoring = false
         removeAllOverlayViews()
-        restoreDisplayColorIfNeeded()
-        restoreLaunchOptionsIfNeeded()
+        restoreDisplayColorIfNeeded(detached = true)
+        restoreLaunchOptionsIfNeeded(detached = true)
         runCatching { ShizukuServiceManager.service?.stopService() }
         bgExecutor.shutdownNow()
         fpsExecutor.shutdownNow()
@@ -629,19 +629,36 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun restoreDisplayColorIfNeeded() {
+    private fun restoreDisplayColorIfNeeded(detached: Boolean = false) {
         if (!colorApplied) return
         colorApplied = false
-        bgExecutor.execute {
-            runCatching { DisplayColorManager.reset(this) }
+        val appCtx = applicationContext
+        if (detached) {
+            Thread({ runCatching { DisplayColorManager.reset(appCtx) } }, "AF-ColorRestore").apply {
+                isDaemon = true
+                start()
+            }
+        } else {
+            bgExecutor.execute {
+                runCatching { DisplayColorManager.reset(appCtx) }
+            }
         }
     }
 
-    private fun restoreLaunchOptionsIfNeeded() {
-        if (!launchOptionsApplied) return
+    private fun restoreLaunchOptionsIfNeeded(detached: Boolean = false) {
+        val shouldRestore = launchOptionsApplied || LaunchOptionsManager.hasPendingRestore(this)
+        if (!shouldRestore) return
         launchOptionsApplied = false
-        bgExecutor.execute {
-            runCatching { LaunchOptionsManager.restore(this) }
+        val appCtx = applicationContext
+        if (detached) {
+            Thread({ runCatching { LaunchOptionsManager.restore(appCtx) } }, "AF-LaunchRestore").apply {
+                isDaemon = true
+                start()
+            }
+        } else {
+            bgExecutor.execute {
+                runCatching { LaunchOptionsManager.restore(appCtx) }
+            }
         }
     }
 
