@@ -100,6 +100,16 @@
     <string name="language_title">Language</string>
     <string name="language_vietnamese">Tiếng Việt</string>
     <string name="launch">Launch</string>
+    <string name="launch_options_title">Launch options</string>
+    <string name="launch_options_short">Options</string>
+    <string name="launch_opt_auto_brightness">Disable auto-brightness</string>
+    <string name="launch_opt_dnd">Enable Do Not Disturb</string>
+    <string name="launch_opt_clear_memory">Clear background memory</string>
+    <string name="launch_opt_heads_up">Disable heads-up popups</string>
+    <string name="launch_opt_game_perf">Game performance mode (Android 12+)</string>
+    <string name="launch_opt_animations">Disable system animations</string>
+    <string name="launch_options_restore_hint">System settings restore automatically when you exit the game</string>
+    <string name="launch_options_saved">Launch options saved</string>
     <string name="license_bad_signature">Invalid signature</string>
     <string name="license_blocked">Blocked</string>
     <string name="license_checking">Checking…</string>

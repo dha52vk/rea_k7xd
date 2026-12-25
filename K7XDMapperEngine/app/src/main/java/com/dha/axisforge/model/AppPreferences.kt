@@ -739,6 +739,42 @@ object AppPreferences {
         enginePrefs(context).edit().putBoolean(KeyPositionManager.settingKey("show_mapping_name", pkg), enabled).apply()
     }
 
+    data class LaunchOptions(
+        val disableAutoBrightness: Boolean = false,
+        val enableDnd: Boolean = false,
+        val clearMemory: Boolean = false,
+        val disableHeadsUp: Boolean = false,
+        val gamePerformanceMode: Boolean = false,
+        val disableSystemAnimations: Boolean = false
+    ) {
+        val isAnyEnabled: Boolean
+            get() = disableAutoBrightness || enableDnd || clearMemory ||
+                disableHeadsUp || gamePerformanceMode || disableSystemAnimations
+    }
+
+    fun getLaunchOptions(context: Context, pkg: String): LaunchOptions {
+        val p = enginePrefs(context)
+        return LaunchOptions(
+            disableAutoBrightness = p.getBoolean(KeyPositionManager.settingKey("launch_opt_auto_brightness", pkg), false),
+            enableDnd = p.getBoolean(KeyPositionManager.settingKey("launch_opt_dnd", pkg), false),
+            clearMemory = p.getBoolean(KeyPositionManager.settingKey("launch_opt_clear_memory", pkg), false),
+            disableHeadsUp = p.getBoolean(KeyPositionManager.settingKey("launch_opt_heads_up", pkg), false),
+            gamePerformanceMode = p.getBoolean(KeyPositionManager.settingKey("launch_opt_game_perf", pkg), false),
+            disableSystemAnimations = p.getBoolean(KeyPositionManager.settingKey("launch_opt_animations", pkg), false)
+        )
+    }
+
+    fun setLaunchOptions(context: Context, pkg: String, options: LaunchOptions) {
+        enginePrefs(context).edit()
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_auto_brightness", pkg), options.disableAutoBrightness)
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_dnd", pkg), options.enableDnd)
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_clear_memory", pkg), options.clearMemory)
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_heads_up", pkg), options.disableHeadsUp)
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_game_perf", pkg), options.gamePerformanceMode)
+            .putBoolean(KeyPositionManager.settingKey("launch_opt_animations", pkg), options.disableSystemAnimations)
+            .apply()
+    }
+
     private fun readFloatSafe(prefs: SharedPreferences, key: String, defaultValue: Float): Float {
         return when (val raw = prefs.all[key]) {
             is Float -> raw

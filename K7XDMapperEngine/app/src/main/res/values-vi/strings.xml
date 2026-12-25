@@ -87,6 +87,16 @@
     <string name="joystick_smoothness">Độ mượt joystick</string>
     <string name="language_title">Ngôn ngữ</string>
     <string name="launch">Khởi chạy</string>
+    <string name="launch_options_title">Tùy chọn khởi chạy</string>
+    <string name="launch_options_short">Tùy chọn</string>
+    <string name="launch_opt_auto_brightness">Tắt độ sáng tự động</string>
+    <string name="launch_opt_dnd">Bật Không làm phiền (DND)</string>
+    <string name="launch_opt_clear_memory">Dọn dẹp bộ nhớ (RAM)</string>
+    <string name="launch_opt_heads_up">Tắt thông báo nổi (Heads-up)</string>
+    <string name="launch_opt_game_perf">Bật Game Mode hiệu năng (Android 12+)</string>
+    <string name="launch_opt_animations">Tắt hiệu ứng chuyển cảnh</string>
+    <string name="launch_options_restore_hint">Các thiết lập hệ thống tự khôi phục khi thoát game</string>
+    <string name="launch_options_saved">Đã lưu tùy chọn khởi chạy</string>
     <string name="license_bad_signature">Sai chữ ký</string>
     <string name="license_blocked">Bị chặn</string>
     <string name="license_checking">Đang kiểm tra…</string>

@@ -457,8 +457,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             val vTexture = findViewById<View>(R.id.optTexture)
             val vColors = findViewById<View>(R.id.optColors)
             val vRes = findViewById<View>(R.id.optResolution)
+            val vLaunchOpts = findViewById<View>(R.id.optLaunchOptions)
             val vRemove = findViewById<View>(R.id.optRemove)
-            arcadeOptionViews = listOfNotNull(optMappings, vTexture, vColors, vRes, vRemove)
+            arcadeOptionViews = listOfNotNull(optMappings, vTexture, vColors, vRes, vLaunchOpts, vRemove)
 
             setupLandscapeCarousel()
 
@@ -483,6 +484,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             vRes.setOnClickListener {
                 activeOptionEntry?.let { showResolutionPickerDialog(it.packageName) }
+            }
+            vLaunchOpts.setOnClickListener {
+                activeOptionEntry?.let { showLaunchOptionsDialog(it.packageName) }
             }
             vRemove.setOnClickListener {
                 activeOptionEntry?.let { confirmRemoveGame(it) }
@@ -2250,6 +2254,48 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         dialog.show()
     }
 
+    private fun showLaunchOptionsDialog(pkg: String) {
+        val v = layoutInflater.inflate(R.layout.dialog_launch_options, null)
+        val dialog = AlertDialog.Builder(this).setView(v).create()
+        dialog.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        val current = AppPreferences.getLaunchOptions(this, pkg)
+        val swAutoBrightness = v.findViewById<SwitchCompat>(R.id.swAutoBrightness)
+        val swDnd = v.findViewById<SwitchCompat>(R.id.swDnd)
+        val swClearMemory = v.findViewById<SwitchCompat>(R.id.swClearMemory)
+        val swHeadsUp = v.findViewById<SwitchCompat>(R.id.swHeadsUp)
+        val swGamePerf = v.findViewById<SwitchCompat>(R.id.swGamePerf)
+        val swAnimations = v.findViewById<SwitchCompat>(R.id.swAnimations)
+
+        swAutoBrightness.isChecked = current.disableAutoBrightness
+        swDnd.isChecked = current.enableDnd
+        swClearMemory.isChecked = current.clearMemory
+        swHeadsUp.isChecked = current.disableHeadsUp
+        swGamePerf.isEnabled = Build.VERSION.SDK_INT >= 31
+        swGamePerf.isChecked = current.gamePerformanceMode && Build.VERSION.SDK_INT >= 31
+        if (Build.VERSION.SDK_INT < 31) swGamePerf.alpha = 0.5f
+        swAnimations.isChecked = current.disableSystemAnimations
+
+        v.findViewById<View>(R.id.btnCancel).setOnClickListener { dialog.dismiss() }
+        v.findViewById<View>(R.id.btnSave).setOnClickListener {
+            AppPreferences.setLaunchOptions(
+                this,
+                pkg,
+                AppPreferences.LaunchOptions(
+                    disableAutoBrightness = swAutoBrightness.isChecked,
+                    enableDnd = swDnd.isChecked,
+                    clearMemory = swClearMemory.isChecked,
+                    disableHeadsUp = swHeadsUp.isChecked,
+                    gamePerformanceMode = swGamePerf.isChecked && Build.VERSION.SDK_INT >= 31,
+                    disableSystemAnimations = swAnimations.isChecked
+                )
+            )
+            Toast.makeText(this, R.string.launch_options_saved, Toast.LENGTH_SHORT).show()
+            dialog.dismiss()
+        }
+        dialog.show()
+    }
+
     private fun showColorSettingsDialog(pkg: String) {
         val v = layoutInflater.inflate(R.layout.dialog_color_settings, null)
         val dialog = AlertDialog.Builder(this).setView(v).create()
@@ -2388,6 +2434,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             v.findViewById<View>(R.id.launchButton).setOnClickListener { launchGame(entry) }
             v.findViewById<View>(R.id.btnMappings).setOnClickListener { showSlotManagerDialog(entry.packageName) }
             v.findViewById<View>(R.id.btnGraphics).setOnClickListener { showPortraitGraphicsDialog(entry) }
+            v.findViewById<View>(R.id.btnLaunchOptions).setOnClickListener { showLaunchOptionsDialog(entry.packageName) }
             v.findViewById<View>(R.id.removeButton).setOnClickListener { confirmRemoveGame(entry) }
         }
     }

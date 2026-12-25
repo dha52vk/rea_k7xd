@@ -131,6 +131,30 @@
             android:layout_height="match_parent"
             android:background="@color/af_stroke" />
 
+        <androidx.appcompat.widget.AppCompatButton
+            android:id="@+id/btnLaunchOptions"
+            android:layout_width="0dp"
+            android:layout_height="match_parent"
+            android:layout_weight="1"
+            android:background="@android:color/transparent"
+            android:ellipsize="end"
+            android:fontFamily="sans-serif-medium"
+            android:insetTop="0dp"
+            android:insetBottom="0dp"
+            android:maxLines="1"
+            android:minWidth="0dp"
+            android:minHeight="0dp"
+            android:stateListAnimator="@null"
+            android:text="@string/launch_options_short"
+            android:textAllCaps="false"
+            android:textColor="@color/af_text_secondary"
+            android:textSize="12sp" />
+
+        <View
+            android:layout_width="1dp"
+            android:layout_height="match_parent"
+            android:background="@color/af_stroke" />
+
         <ImageView
             android:id="@+id/removeButton"
             android:layout_width="44dp"

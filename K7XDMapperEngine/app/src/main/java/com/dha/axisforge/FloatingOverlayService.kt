@@ -62,6 +62,7 @@ import com.dha.axisforge.engine.EvdevKeyMapper
 import com.dha.axisforge.engine.MacroEngine
 import com.dha.axisforge.graphics.AngleTextureManager
 import com.dha.axisforge.graphics.DisplayColorManager
+import com.dha.axisforge.graphics.LaunchOptionsManager
 import com.dha.axisforge.graphics.FpsMonitor
 import com.dha.axisforge.graphics.ResolutionDpiManager
 import com.dha.axisforge.model.AppPreferences
@@ -118,6 +119,7 @@ class FloatingOverlayService : Service() {
     private var inGame = false
     private var screenInteractive = true
     private var colorApplied = false
+    private var launchOptionsApplied = false
 
     private var bubbleView: View? = null
     private var bubbleParams: WindowManager.LayoutParams? = null
@@ -473,6 +475,7 @@ class FloatingOverlayService : Service() {
         fpsMonitoring = false
         removeAllOverlayViews()
         restoreDisplayColorIfNeeded()
+        restoreLaunchOptionsIfNeeded()
         runCatching { ShizukuServiceManager.service?.stopService() }
         bgExecutor.shutdownNow()
         fpsExecutor.shutdownNow()
@@ -587,6 +590,15 @@ class FloatingOverlayService : Service() {
                     }
                 }
             }
+            val launchOpts = AppPreferences.getLaunchOptions(this, targetPackage)
+            if (launchOpts.isAnyEnabled) {
+                launchOptionsApplied = true
+                bgExecutor.execute {
+                    if (ShizukuServiceManager.awaitService(this, 2000L) != null) {
+                        runCatching { LaunchOptionsManager.apply(this, targetPackage, launchOpts) }
+                    }
+                }
+            }
             setupFloatingBubble()
             setupCrosshairOverlay()
             setupHudStatusOverlay()
@@ -613,6 +625,7 @@ class FloatingOverlayService : Service() {
             mainHandler.removeCallbacks(fpsRunnable)
             runCatching { ShizukuServiceManager.service?.stopService() }
             restoreDisplayColorIfNeeded()
+        restoreLaunchOptionsIfNeeded()
         }
     }
 
@@ -621,6 +634,14 @@ class FloatingOverlayService : Service() {
         colorApplied = false
         bgExecutor.execute {
             runCatching { DisplayColorManager.reset(this) }
+        }
+    }
+
+    private fun restoreLaunchOptionsIfNeeded() {
+        if (!launchOptionsApplied) return
+        launchOptionsApplied = false
+        bgExecutor.execute {
+            runCatching { LaunchOptionsManager.restore(this) }
         }
     }
 
