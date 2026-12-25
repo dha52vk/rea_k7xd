@@ -134,6 +134,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     private var evOverlayToggle = false
     private var evMouseClick = false
     private var evSecondary = false
+    private var evPhysicalTouchTriggered = false
     private var evMappingTarget = 0
 
     // Key & loop tracking
@@ -509,10 +510,13 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         if (evOverlayToggle) packed = packed or 1L
         if (evMouseClick) packed = packed or 2L
         if (evSecondary) packed = packed or 4L
+        if (physicalTouching) packed = packed or 8L
+        if (evPhysicalTouchTriggered) packed = packed or 16L
         packed = packed or ((evMappingTarget.toLong() and 0xffffffffL) shl 32)
         evOverlayToggle = false
         evMouseClick = false
         evSecondary = false
+        evPhysicalTouchTriggered = false
         evMappingTarget = 0
         packed
     }
@@ -722,6 +726,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         if (!active || paused || inputDisabled) return
         physicalTouching = touching
         if (touching) {
+            synchronized(this) { evPhysicalTouchTriggered = true }
             handler.removeCallbacks(resumeAfterTouchRunnable)
             injector.cancelAll()
             aimDown = false

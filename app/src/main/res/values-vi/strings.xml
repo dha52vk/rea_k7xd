@@ -250,6 +250,8 @@ Cao: Nặng hơn"</string>
     <string name="theme_dark">Tối</string>
     <string name="theme_light">Sáng</string>
     <string name="theme_title">Giao diện</string>
+    <string name="touch_warning_subtitle">Nhấc tay để tiếp tục bàn phím &amp; chuột</string>
+    <string name="touch_warning_title">Phát hiện chạm màn hình</string>
     <string name="wasd_dir_down">Xuống</string>
     <string name="wasd_dir_left">Trái</string>
     <string name="wasd_dir_right">Phải</string>

@@ -41,6 +41,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.WindowManager
+import android.view.animation.PathInterpolator
 import android.view.inputmethod.InputMethodManager
 import android.widget.Button
 import android.widget.CheckBox
@@ -140,6 +141,10 @@ class FloatingOverlayService : Service() {
     private var fpsBadge: TextView? = null
     private var mappingNameBadge: TextView? = null
     private var toastView: TextView? = null
+    private var touchWarningView: LinearLayout? = null
+    private var touchWarningVisible = false
+    private val touchWarningInterpolator = PathInterpolator(0.22f, 1f, 0.36f, 1f)
+    private val touchWarningHideRunnable = Runnable { animateHideTouchWarning() }
     private var activeDialog: AlertDialog? = null
     private var keyCaptureDialog: AlertDialog? = null
 
@@ -315,6 +320,17 @@ class FloatingOverlayService : Service() {
                         if ((ctrlPacked and 4L) != 0L) {
                             val target = (ctrlPacked ushr 32).toInt()
                             switchSlot(if (target > 0) target else nextSlot())
+                        }
+                        val isPhysicalTouching = (ctrlPacked and 8L) != 0L
+                        val physicalTouchTriggered = (ctrlPacked and 16L) != 0L
+                        if (!editMode && menuView == null) {
+                            when {
+                                isPhysicalTouching -> showTouchWarning(holdIndefinitely = true)
+                                physicalTouchTriggered -> showTouchWarning(holdIndefinitely = false)
+                                touchWarningVisible -> scheduleTouchWarningHide()
+                            }
+                        } else if (touchWarningVisible) {
+                            hideTouchWarningImmediate()
                         }
                     }
                 }
@@ -678,6 +694,9 @@ class FloatingOverlayService : Service() {
         fpsBadge = null
         mappingNameBadge = null
         toastView = null
+        touchWarningView = null
+        touchWarningVisible = false
+        mainHandler.removeCallbacks(touchWarningHideRunnable)
         topWindowSeq = 0L
         cursorWindowSeq = -1L
         cursorElevateScheduled = false
@@ -3936,6 +3955,162 @@ class FloatingOverlayService : Service() {
         }, 2000L)
     }
 
+    private fun ensureTouchWarningView(): LinearLayout? {
+        if (!inGame) return null
+        touchWarningView?.let { return it }
+        val loc = localizedContext()
+        val container = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            isClickable = false
+            isFocusable = false
+            isFocusableInTouchMode = false
+            background = makeCardBg(BG_SURFACE, 0, ACCENT_DANGER, 1)
+            visibility = View.GONE
+            alpha = 0f
+            translationY = -dp(12).toFloat()
+        }
+
+        // Left 4dp solid danger hazard rail
+        container.addView(
+            View(this).apply {
+                setBackgroundColor(ACCENT_DANGER)
+                layoutParams = LinearLayout.LayoutParams(dp(4), LinearLayout.LayoutParams.MATCH_PARENT)
+            }
+        )
+
+        // Warning vector glyph compartment
+        container.addView(
+            ImageView(this).apply {
+                setImageResource(R.drawable.ic_af_warning)
+                setColorFilter(ACCENT_DANGER)
+                contentDescription = loc.getString(R.string.touch_warning_title)
+                isClickable = false
+                isFocusable = false
+                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply {
+                    leftMargin = dp(12)
+                    rightMargin = dp(12)
+                }
+            }
+        )
+
+        // 1dp hairline divider between glyph and text
+        container.addView(
+            View(this).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(dp(1), dp(24))
+            }
+        )
+
+        // Alert message stack (sentence case, sans-serif-medium, 4dp grid)
+        val textCol = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            isClickable = false
+            isFocusable = false
+            setPadding(dp(12), dp(8), dp(16), dp(8))
+        }
+        textCol.addView(
+            TextView(this).apply {
+                text = loc.getString(R.string.touch_warning_title)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                setTextColor(TEXT_PRIMARY)
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+            }
+        )
+        textCol.addView(
+            TextView(this).apply {
+                text = loc.getString(R.string.touch_warning_subtitle)
+                textSize = 12f
+                typeface = Typeface.SANS_SERIF
+                setTextColor(TEXT_MUTED)
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.WRAP_CONTENT,
+                    LinearLayout.LayoutParams.WRAP_CONTENT
+                ).apply { topMargin = dp(4) }
+            }
+        )
+        container.addView(textCol)
+
+        touchWarningView = container
+        ensureHudOverlay()?.addView(
+            container,
+            FrameLayout.LayoutParams(
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                FrameLayout.LayoutParams.WRAP_CONTENT,
+                Gravity.TOP or Gravity.CENTER_HORIZONTAL
+            ).apply {
+                topMargin = dp(16)
+                leftMargin = dp(16)
+                rightMargin = dp(16)
+            }
+        )
+        return container
+    }
+
+    private fun showTouchWarning(holdIndefinitely: Boolean) {
+        val view = ensureTouchWarningView() ?: return
+        mainHandler.removeCallbacks(touchWarningHideRunnable)
+        if (!touchWarningVisible) {
+            touchWarningVisible = true
+            view.animate().cancel()
+            view.visibility = View.VISIBLE
+            view.alpha = 0f
+            view.translationY = -dp(12).toFloat()
+            view.animate()
+                .alpha(1f)
+                .translationY(0f)
+                .setDuration(140L)
+                .setInterpolator(touchWarningInterpolator)
+                .withEndAction(null)
+                .start()
+        }
+        if (!holdIndefinitely) {
+            mainHandler.postDelayed(touchWarningHideRunnable, 360L)
+        }
+    }
+
+    private fun scheduleTouchWarningHide() {
+        if (!touchWarningVisible) return
+        mainHandler.removeCallbacks(touchWarningHideRunnable)
+        mainHandler.postDelayed(touchWarningHideRunnable, 320L)
+    }
+
+    private fun animateHideTouchWarning() {
+        val view = touchWarningView ?: run {
+            touchWarningVisible = false
+            return
+        }
+        touchWarningVisible = false
+        view.animate().cancel()
+        view.animate()
+            .alpha(0f)
+            .translationY(-dp(8).toFloat())
+            .setDuration(160L)
+            .setInterpolator(touchWarningInterpolator)
+            .withEndAction {
+                if (!touchWarningVisible) {
+                    view.visibility = View.GONE
+                }
+            }
+            .start()
+    }
+
+    private fun hideTouchWarningImmediate() {
+        mainHandler.removeCallbacks(touchWarningHideRunnable)
+        touchWarningVisible = false
+        touchWarningView?.let { v ->
+            v.animate().cancel()
+            v.visibility = View.GONE
+            v.alpha = 0f
+        }
+    }
+
     private fun applyOverlayVisibility() {
         val inGameVis = if (!inGame) View.GONE else View.VISIBLE
         val bubbleVis = if (!inGame || overlayHidden) View.GONE else View.VISIBLE
@@ -3948,6 +4123,7 @@ class FloatingOverlayService : Service() {
         crosshairView?.visibility = inGameVis
         hudStatusBar?.visibility = inGameVis
         if (!inGame) {
+            hideTouchWarningImmediate()
             lastCursorVisible = false
             cursorIcon?.visibility = View.GONE
             cursorView?.visibility = View.GONE
