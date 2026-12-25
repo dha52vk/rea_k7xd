@@ -569,7 +569,8 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     override fun getSupportDiagnosticsSnapshot(): String = synchronized(diagBuffer) {
-        diagBuffer.joinToString("\n")
+        val header = "uid=${android.os.Process.myUid()}"
+        if (diagBuffer.isEmpty()) header else "$header\n${diagBuffer.joinToString("\n")}"
     }
 
     // --- NativeInputGrabber.Listener ---
