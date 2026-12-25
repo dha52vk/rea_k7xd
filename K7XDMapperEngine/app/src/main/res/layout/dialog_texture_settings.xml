@@ -12,15 +12,14 @@
         android:orientation="vertical"
         android:padding="16dp">
 
-        <!-- Header with Master Toggle -->
+        <!-- Borderless Header with Master Toggle -->
         <LinearLayout
             android:layout_width="match_parent"
             android:layout_height="44dp"
             android:background="@drawable/bg_af_arcade_header"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="16dp"
-            android:paddingEnd="8dp">
+            android:paddingBottom="8dp">
 
             <TextView
                 android:layout_width="0dp"
@@ -29,7 +28,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/texture_downscale"
                 android:textColor="@color/af_text"
-                android:textSize="14sp" />
+                android:textSize="16sp" />
 
             <androidx.appcompat.widget.SwitchCompat
                 android:id="@+id/switchDownscaleEnabled"

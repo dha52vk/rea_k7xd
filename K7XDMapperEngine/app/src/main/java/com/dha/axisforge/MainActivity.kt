@@ -715,7 +715,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -724,7 +724,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         header.addView(TextView(this).apply {
             text = title
             setTextColor(textPrimary)
-            textSize = 14f
+            textSize = 16f
             typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -800,7 +800,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -809,7 +809,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         header.addView(TextView(this).apply {
             text = "${getString(R.string.section_resolution_title)} · ${entry.label}"
             setTextColor(textPrimary)
-            textSize = 14f
+            textSize = 16f
             typeface = mediumType
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
@@ -900,7 +900,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -909,7 +909,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         header.addView(TextView(this).apply {
             text = getString(R.string.permission_label)
             setTextColor(textPrimary)
-            textSize = 14f
+            textSize = 16f
             typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -1047,12 +1047,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
-        // Quiet neutral header bar
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -1061,7 +1061,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val titleTv = TextView(this).apply {
             text = getString(R.string.section_setting_title)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            textSize = 14f
+            textSize = 16f
             typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
@@ -1468,7 +1468,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -1477,7 +1477,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         header.addView(TextView(this).apply {
             text = getString(R.string.section_config_title)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            textSize = 14f
+            textSize = 16f
             typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })

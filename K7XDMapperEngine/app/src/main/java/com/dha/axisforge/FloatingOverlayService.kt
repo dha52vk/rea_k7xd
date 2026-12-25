@@ -997,13 +997,22 @@ class FloatingOverlayService : Service() {
             setColorFilter(TEXT_MUTED)
             setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.cancel)
-            background = makeCardBg(BG_ELEVATED, 8)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            background = null
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { toggleMenu() }
         }
         header.addView(titleCol)
         header.addView(closeBtn)
         panel.addView(header)
+        panel.addView(
+            View(this).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         // Primary action: full-width Edit button
         val editBtn = makePillButton(this, getString(R.string.btn_edit), ACCENT_PRIMARY, heightDp = 44) {
@@ -2608,21 +2617,20 @@ class FloatingOverlayService : Service() {
             .create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header bar
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(12) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.macro_editor)
             setTextColor(TEXT_PRIMARY)
-            textSize = 14f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
@@ -2638,16 +2646,24 @@ class FloatingOverlayService : Service() {
             textSize = 11f
             setPadding(dp(6), 0, dp(6), 0)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         val scroll = ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
@@ -3006,34 +3022,41 @@ class FloatingOverlayService : Service() {
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(12) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_setting)
             setTextColor(TEXT_PRIMARY)
-            textSize = 14f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
@@ -3273,34 +3296,41 @@ class FloatingOverlayService : Service() {
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(BG_ELEVATED, 8, STROKE_SUBTLE, 1)
-            setPadding(dp(16), 0, dp(8), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(12) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_crosshair)
             setTextColor(TEXT_PRIMARY)
-            textSize = 14f
+            textSize = 16f
             typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         // Live preview canvas
         val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG)

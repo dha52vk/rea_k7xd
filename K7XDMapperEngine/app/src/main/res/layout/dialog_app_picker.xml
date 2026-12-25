@@ -12,8 +12,7 @@
         android:background="@drawable/bg_af_arcade_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="16dp"
-        android:paddingEnd="16dp">
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/pickerTitle"
@@ -22,7 +21,7 @@
             android:fontFamily="sans-serif-medium"
             android:text="@string/select_app"
             android:textColor="@color/af_text"
-            android:textSize="14sp" />
+            android:textSize="16sp" />
     </LinearLayout>
 
     <androidx.appcompat.widget.AppCompatEditText
