@@ -3331,10 +3331,11 @@ class FloatingOverlayService : Service() {
         body.addView(swMappingName)
         body.addView(swPtr)
         body.addView(swArea)
+        val prevOpacity = AppPreferences.getOverlayOpacity(this, targetPackage)
         val seekOpacity = addSliderRow(
             R.string.overlay_opacity,
             100,
-            AppPreferences.getOverlayOpacity(this, targetPackage)
+            prevOpacity
         ) { "$it%" }
         val seekSize = addSliderRow(
             R.string.overlay_size,
@@ -3448,8 +3449,13 @@ class FloatingOverlayService : Service() {
             }
             setupHudStatusOverlay()
             pushProfileToEngine()
-            hintsVisible = seekOpacity.progress > 0
-            AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
+            if (seekOpacity.progress == 0) {
+                hintsVisible = false
+                AppPreferences.setHintsVisible(this, targetPackage, false)
+            } else if (prevOpacity == 0) {
+                hintsVisible = true
+                AppPreferences.setHintsVisible(this, targetPackage, true)
+            }
             updateHintsOverlay()
             dlg.dismiss()
         }.apply {
