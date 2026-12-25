@@ -16,6 +16,7 @@
 #include <sys/syscall.h>
 #include <time.h>
 #include <unistd.h>
+#include "uinput_touch.h"
 
 #define LOG_TAG "AxisForgeNative"
 #define LOGI(...) __android_log_print(ANDROID_LOG_INFO, LOG_TAG, __VA_ARGS__)
@@ -665,6 +666,8 @@ JNIEXPORT jint JNICALL JNI_OnLoad(JavaVM* vm, void* /*reserved*/) {
                              static_cast<jint>(sizeof(g_gate_methods) / sizeof(g_gate_methods[0])));
         env->DeleteLocalRef(gateCls);
     }
+
+    register_uinput_touch_natives(env);
 
     return JNI_VERSION_1_6;
 }

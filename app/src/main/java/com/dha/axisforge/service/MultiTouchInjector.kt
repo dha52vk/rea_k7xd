@@ -61,6 +61,24 @@ class MultiTouchInjector {
     @Volatile
     var displayId: Int = 0
 
+    @Volatile
+    private var screenWidth: Int = 1080
+
+    @Volatile
+    private var screenHeight: Int = 2400
+
+    private var cachedRotation: Int = 0
+    private var lastRotationCheckMs: Long = 0L
+    private var displayManagerGlobal: Any? = null
+    private var getDisplayInfoMethod: Method? = null
+
+    @Volatile
+    private var useUinput: Boolean = false
+    private var nextTrackingId: Int = 1
+    private var activeSlotsMask: Int = 0
+
+    val isUsingUinput: Boolean get() = useUinput
+
     private var inputManagerInstance: Any? = null
     private var injectMethod: Method? = null
     private var setDisplayIdMethod: Method? = null
@@ -86,7 +104,62 @@ class MultiTouchInjector {
 
     init {
         initReflection()
+        if (android.os.Process.myUid() == 0) {
+            useUinput = UinputTouchBridge.open()
+            if (useUinput) {
+                Log.i(TAG, "Using /dev/uinput kernel touch injection (UID 0)")
+                refreshDisplayRotationIfNeeded(force = true)
+            } else {
+                Log.w(TAG, "/dev/uinput unavailable under UID 0; falling back to InputManager.injectInputEvent")
+            }
+        }
         worker.start()
+    }
+
+    fun updateScreenSize(width: Int, height: Int) {
+        screenWidth = width.coerceAtLeast(1)
+        screenHeight = height.coerceAtLeast(1)
+        if (useUinput) {
+            refreshDisplayRotationIfNeeded(force = true)
+        }
+    }
+
+    @SuppressLint("PrivateApi")
+    private fun refreshDisplayRotationIfNeeded(force: Boolean = false) {
+        val now = SystemClock.uptimeMillis()
+        if (!force && now - lastRotationCheckMs < 500L) return
+        lastRotationCheckMs = now
+        try {
+            if (displayManagerGlobal == null) {
+                val cls = Class.forName("android.hardware.display.DisplayManagerGlobal")
+                displayManagerGlobal = cls.getMethod("getInstance").invoke(null)
+                getDisplayInfoMethod = cls.getMethod("getDisplayInfo", Int::class.javaPrimitiveType)
+            }
+            val info = getDisplayInfoMethod?.invoke(displayManagerGlobal, displayId) ?: return
+            val field = info.javaClass.getField("rotation")
+            cachedRotation = field.getInt(info) and 3
+        } catch (_: Throwable) {
+            // Keep last known rotation if DisplayManagerGlobal is unavailable
+        }
+    }
+
+    private fun toUinputCoords(x: Float, y: Float): Pair<Int, Int> {
+        refreshDisplayRotationIfNeeded()
+        val nx = (x / screenWidth.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        val ny = (y / screenHeight.coerceAtLeast(1).toFloat()).coerceIn(0f, 1f)
+        val maxAbs = 32767f
+        return when (cachedRotation) {
+            1 -> ((1f - ny) * maxAbs).toInt() to (nx * maxAbs).toInt()        // ROTATION_90
+            2 -> ((1f - nx) * maxAbs).toInt() to ((1f - ny) * maxAbs).toInt() // ROTATION_180
+            3 -> (ny * maxAbs).toInt() to ((1f - nx) * maxAbs).toInt()        // ROTATION_270
+            else -> (nx * maxAbs).toInt() to (ny * maxAbs).toInt()            // ROTATION_0
+        }
+    }
+
+    private fun nextMtTrackingId(): Int {
+        val id = nextTrackingId
+        nextTrackingId = if (id >= 65535) 1 else id + 1
+        return id
     }
 
     @SuppressLint("DiscouragedPrivateApi", "PrivateApi")
@@ -140,6 +213,11 @@ class MultiTouchInjector {
             queueNotEmpty.signalAll()
         }
         worker.interrupt()
+        if (useUinput) {
+            runCatching { worker.join(200L) }
+            UinputTouchBridge.close()
+            useUinput = false
+        }
     }
 
     private fun enqueue(ev: QueuedTouch) {
@@ -205,7 +283,12 @@ class MultiTouchInjector {
                 if (existing >= 0) {
                     activeXs[existing] = ev.x
                     activeYs[existing] = ev.y
-                    dispatch(now, MotionEvent.ACTION_MOVE)
+                    if (useUinput) {
+                        val (ux, uy) = toUinputCoords(ev.x, ev.y)
+                        UinputTouchBridge.move(activeCompactIds[existing], ux, uy)
+                    } else {
+                        dispatch(now, MotionEvent.ACTION_MOVE)
+                    }
                     return
                 }
                 if (activeCount >= MAX_POINTERS) return
@@ -217,7 +300,11 @@ class MultiTouchInjector {
                 activeXs[idx] = ev.x
                 activeYs[idx] = ev.y
                 activeCount++
-                if (activeCount == 1) {
+                if (useUinput) {
+                    val (ux, uy) = toUinputCoords(ev.x, ev.y)
+                    activeSlotsMask = activeSlotsMask or (1 shl compactId)
+                    UinputTouchBridge.down(compactId, nextMtTrackingId(), ux, uy, activeCount == 1)
+                } else if (activeCount == 1) {
                     downTime = now
                     dispatch(now, MotionEvent.ACTION_DOWN)
                 } else {
@@ -229,7 +316,12 @@ class MultiTouchInjector {
                 if (idx < 0) return
                 activeXs[idx] = ev.x
                 activeYs[idx] = ev.y
-                dispatch(now, MotionEvent.ACTION_MOVE)
+                if (useUinput) {
+                    val (ux, uy) = toUinputCoords(ev.x, ev.y)
+                    UinputTouchBridge.move(activeCompactIds[idx], ux, uy)
+                } else {
+                    dispatch(now, MotionEvent.ACTION_MOVE)
+                }
             }
             2 -> { // UP
                 val idx = findSlot(ev.pointerId)
@@ -237,7 +329,22 @@ class MultiTouchInjector {
                 activeXs[idx] = ev.x
                 activeYs[idx] = ev.y
                 val releasedCompactId = activeCompactIds[idx]
-                if (activeCount == 1) {
+                if (useUinput) {
+                    val isLast = activeCount == 1
+                    UinputTouchBridge.up(releasedCompactId, isLast)
+                    activeSlotsMask = activeSlotsMask and (1 shl releasedCompactId).inv()
+                    if (isLast) {
+                        activeCount = 0
+                    } else {
+                        for (j in idx until activeCount - 1) {
+                            activeIds[j] = activeIds[j + 1]
+                            activeCompactIds[j] = activeCompactIds[j + 1]
+                            activeXs[j] = activeXs[j + 1]
+                            activeYs[j] = activeYs[j + 1]
+                        }
+                        activeCount--
+                    }
+                } else if (activeCount == 1) {
                     dispatch(now, MotionEvent.ACTION_UP, liftIndex = idx)
                     activeCount = 0
                 } else {
@@ -253,7 +360,13 @@ class MultiTouchInjector {
                 releaseCompactId(releasedCompactId)
             }
             3 -> { // CANCEL_ALL
-                if (activeCount > 0) {
+                if (useUinput) {
+                    if (activeSlotsMask != 0 || activeCount > 0) {
+                        UinputTouchBridge.cancelAll(activeSlotsMask)
+                        activeSlotsMask = 0
+                        activeCount = 0
+                    }
+                } else if (activeCount > 0) {
                     dispatch(now, MotionEvent.ACTION_CANCEL)
                     activeCount = 0
                 }

@@ -215,6 +215,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     override fun startService(profileJson: String?, width: Int, height: Int): Boolean {
         screenWidth = width.coerceAtLeast(1)
         screenHeight = height.coerceAtLeast(1)
+        injector.updateScreenSize(screenWidth, screenHeight)
         if (!profileJson.isNullOrBlank()) {
             runCatching { profile = KeyMapProfile.fromJsonString(profileJson) }
         }
@@ -366,6 +367,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     override fun updateScreenSize(width: Int, height: Int) {
         screenWidth = width.coerceAtLeast(1)
         screenHeight = height.coerceAtLeast(1)
+        injector.updateScreenSize(screenWidth, screenHeight)
     }
 
     override fun takeOverlayToggle(): Boolean = synchronized(this) {
@@ -569,7 +571,8 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
     }
 
     override fun getSupportDiagnosticsSnapshot(): String = synchronized(diagBuffer) {
-        diagBuffer.joinToString("\n")
+        val header = "uid=${android.os.Process.myUid()} uinput=${injector.isUsingUinput}"
+        if (diagBuffer.isEmpty()) header else "$header\n${diagBuffer.joinToString("\n")}"
     }
 
     // --- NativeInputGrabber.Listener ---
