@@ -104,15 +104,9 @@ class MultiTouchInjector {
 
     init {
         initReflection()
-        if (android.os.Process.myUid() == 0) {
-            useUinput = UinputTouchBridge.open()
-            if (useUinput) {
-                Log.i(TAG, "Using /dev/uinput kernel touch injection (UID 0)")
-                refreshDisplayRotationIfNeeded(force = true)
-            } else {
-                Log.w(TAG, "/dev/uinput unavailable under UID 0; falling back to InputManager.injectInputEvent")
-            }
-        }
+        // Keep /dev/uinput disabled so Root (UID 0) uses the exact same InputManager.injectInputEvent
+        // pipeline as Shizuku (unbounded float coordinates, no forced FPS edge reset).
+        useUinput = false
         worker.start()
     }
 

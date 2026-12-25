@@ -182,9 +182,9 @@ onrelease — các dòng sau chạy khi nhả"</string>
     <string name="permission_overlay_desc">Hiển thị nút map phím và con trỏ chuột ảo trên màn hình game</string>
     <string name="permission_required">Bắt buộc</string>
     <string name="permission_auto_label">Root / Shizuku</string>
-    <string name="permission_root_active">Root (uinput)</string>
+    <string name="permission_root_active">Root (su)</string>
     <string name="permission_root_denied">Quyền Root bị từ chối hoặc thiết bị chưa root.</string>
-    <string name="permission_root_desc">Dùng quyền Root (su) và /dev/uinput không cần Shizuku</string>
+    <string name="permission_root_desc">Dùng quyền Root (su) đọc bàn phím, chuột và mô phỏng cảm ứng không cần Shizuku</string>
     <string name="permission_root_label">Root (su)</string>
     <string name="privileged_mode_auto">Tự động</string>
     <string name="privileged_mode_label">Chế độ thực thi</string>

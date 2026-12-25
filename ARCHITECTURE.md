@@ -75,9 +75,7 @@ flowchart LR
    - Virtual Mouse cursor and click handling.
    - `MacroEngine` script execution on a dedicated background thread.
 4. Physical touchscreen contact detection tracks active finger touches; when fingers lift, held mapped inputs are re-emitted and the FPS look pointer is cleanly reset to center.
-5. `MultiTouchInjector` maintains an asynchronous touch queue and maps logical `pointerId` values to compact slots (`0..15`):
-   - Under **Root (`UID 0`)**, it opens `/dev/uinput` via `UinputTouchBridge` (`uinput_touch.cpp`) to inject Linux Multi-Touch Protocol B events directly into the kernel (display rotation-mapped, named `"AxisForge Virtual Touch"` so `vdmaper_input.cpp` ignores it).
-   - If `/dev/uinput` is unavailable or when running under **Shizuku**, it falls back seamlessly to `InputManager.injectInputEvent` / `InputManagerGlobal.injectInputEvent` via reflection.
+5. `MultiTouchInjector` maintains an asynchronous touch queue, maps logical `pointerId` values to compact slots (`0..15`), and invokes `InputManager.injectInputEvent` / `InputManagerGlobal.injectInputEvent` via reflection identically under both **Root (`UID 0`)** and **Shizuku** (keeping unbounded float coordinates so FPS Look does not require edge reset). `/dev/uinput` (`uinput_touch.cpp` / `UinputTouchBridge`) is kept disabled by default.
 
 ### 2.2. Typing Mode & Peripheral Hot-Reload
 

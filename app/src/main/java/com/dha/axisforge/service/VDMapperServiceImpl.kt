@@ -986,10 +986,7 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
         lastMouseNs = nowNs
 
         // Edge reset modes (0=OFF, 1=FULL SCREEN, 2=RIGHT SCREEN)
-        // Under /dev/uinput, kernel ABS_MT_POSITION_X/Y is physically clamped to screen bounds,
-        // so auto-reset at screen edges even when edgeResetMode == 0 to keep 360° FPS rotation working.
-        val effectiveEdgeReset = if (cfg.edgeResetMode == 0 && injector.isUsingUinput) 1 else cfg.edgeResetMode
-        val outOfBounds = when (effectiveEdgeReset) {
+        val outOfBounds = when (cfg.edgeResetMode) {
             1 -> aimX < 50f || aimX > screenWidth - 50f || aimY < 50f || aimY > screenHeight - 50f
             2 -> aimX < screenWidth / 2f || aimX > screenWidth - 50f || aimY < 50f || aimY > screenHeight - 50f
             else -> false

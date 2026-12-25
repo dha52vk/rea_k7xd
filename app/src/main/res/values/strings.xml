@@ -199,9 +199,9 @@ Default [ms]: 50"</string>
     <string name="permission_overlay_desc">Display key mapping icons and virtual mouse cursor over the game</string>
     <string name="permission_required">Required</string>
     <string name="permission_auto_label">Root / Shizuku</string>
-    <string name="permission_root_active">Root (uinput)</string>
+    <string name="permission_root_active">Root (su)</string>
     <string name="permission_root_denied">Root access was denied or device is not rooted.</string>
-    <string name="permission_root_desc">Use Root (su) and /dev/uinput without Shizuku</string>
+    <string name="permission_root_desc">Use Root (su) to read input and inject multi-touch without Shizuku</string>
     <string name="permission_root_label">Root (su)</string>
     <string name="privileged_mode_auto">Auto</string>
     <string name="privileged_mode_label">Execution mode</string>
