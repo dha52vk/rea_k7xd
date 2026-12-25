@@ -48,15 +48,10 @@ object LaunchOptionsManager {
                 val orig = readSetting("settings get global zen_mode").ifEmpty { "0" }
                 ed.putString(BK_ZEN_MODE, orig)
             }
-            // Try standard AOSP/OEM commands in order, verifying zen_mode actually changes
-            ShizukuServiceManager.executeShell("cmd notification set_dnd on")
-            if (!isDndActive()) {
-                ShizukuServiceManager.executeShell("cmd notification set_dnd priority")
-            }
-            if (!isDndActive()) {
-                ShizukuServiceManager.executeShell("cmd notification set_dnd alarms")
-            }
-            if (!isDndActive()) {
+            // Use priority-only DND (zen_mode=1) so Android keeps STREAM_MUSIC (game media audio)
+            // unmuted; avoid "on" (Total Silence on some OEMs) and "alarms" (always mutes media).
+            ShizukuServiceManager.executeShell("cmd notification set_dnd priority")
+            if (readSetting("settings get global zen_mode") != "1") {
                 ShizukuServiceManager.executeShell("settings put global zen_mode 1")
             }
             needsRestore = true
