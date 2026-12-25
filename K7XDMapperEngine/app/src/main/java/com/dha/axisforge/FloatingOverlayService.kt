@@ -134,6 +134,7 @@ class FloatingOverlayService : Service() {
     private var lastCursorVisible = false
     private var cursorChoreoRunning = false
     private var crosshairView: View? = null
+    private var hudStatusBar: LinearLayout? = null
     private var fpsBadge: TextView? = null
     private var mappingNameBadge: TextView? = null
     private var toastView: TextView? = null
@@ -332,9 +333,9 @@ class FloatingOverlayService : Service() {
                             text = "$fps FPS"
                             setTextColor(
                                 when {
-                                    fps >= 50 -> 0xFF22C55E.toInt()
-                                    fps >= 30 -> 0xFFF59E0B.toInt()
-                                    else -> 0xFFEF4444.toInt()
+                                    fps >= 50 -> 0xFF7FB87A.toInt()
+                                    fps >= 30 -> 0xFFD9923B.toInt()
+                                    else -> 0xFFD95C48.toInt()
                                 }
                             )
                         }
@@ -588,8 +589,7 @@ class FloatingOverlayService : Service() {
             }
             setupFloatingBubble()
             setupCrosshairOverlay()
-            setupFpsOverlay()
-            setupMappingNameOverlay()
+            setupHudStatusOverlay()
             hintsVisible = AppPreferences.isHintsVisible(this, targetPackage) &&
                 AppPreferences.getOverlayOpacity(this, targetPackage) > 0
             updateHintsOverlay()
@@ -636,6 +636,7 @@ class FloatingOverlayService : Service() {
         lastCursorY = -1f
         lastCursorVisible = false
         crosshairView = null
+        hudStatusBar = null
         fpsBadge = null
         mappingNameBadge = null
         toastView = null
@@ -766,7 +767,7 @@ class FloatingOverlayService : Service() {
         } else {
             updateHintsOverlay()
         }
-        setupMappingNameOverlay()
+        setupHudStatusOverlay()
         showOverlayToast(getString(R.string.mapping_switched, AppPreferences.getSlotName(this, targetPackage, activeSlot)))
     }
 
@@ -1920,7 +1921,7 @@ class FloatingOverlayService : Service() {
                             AppPreferences.setSlotName(this@FloatingOverlayService, targetPackage, slot, newName)
                             if (slot == activeSlot) {
                                 pushProfileToEngine()
-                                setupMappingNameOverlay()
+                                setupHudStatusOverlay()
                             }
                             showOverlayToast(loc.getString(R.string.mapping_renamed, newName))
                         }
@@ -1960,7 +1961,7 @@ class FloatingOverlayService : Service() {
                             } else {
                                 updateHintsOverlay()
                             }
-                            setupMappingNameOverlay()
+                            setupHudStatusOverlay()
                             showOverlayToast(loc.getString(R.string.mapping_deleted, slotName))
                             showMappingListDialog()
                         }
@@ -3238,8 +3239,7 @@ class FloatingOverlayService : Service() {
             if (swPtr.isChecked != systemPtrOn) {
                 setSystemPointerLocation(swPtr.isChecked)
             }
-            setupFpsOverlay()
-            setupMappingNameOverlay()
+            setupHudStatusOverlay()
             hintsVisible = seekOpacity.progress > 0
             AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
             updateHintsOverlay()
@@ -3696,32 +3696,77 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun setupFpsOverlay() {
-        fpsBadge?.let { hudOverlay?.removeView(it) }
-        fpsMonitoring = AppPreferences.getShowFps(this, targetPackage)
+    private fun setupHudStatusOverlay() {
+        hudStatusBar?.let { hudOverlay?.removeView(it) }
+        val showFps = AppPreferences.getShowFps(this, targetPackage)
+        val showMapping = AppPreferences.getShowMappingName(this, targetPackage)
+        fpsMonitoring = showFps
         mainHandler.removeCallbacks(fpsRunnable)
-        if (!inGame || !fpsMonitoring) {
+        if (!inGame || (!showFps && !showMapping)) {
+            hudStatusBar = null
             fpsBadge = null
-        mappingNameBadge = null
+            mappingNameBadge = null
             return
         }
-        val tv = TextView(this).apply {
-            text = "0 FPS"
-            textSize = 12f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            fontFeatureSettings = "tnum"
-            includeFontPadding = false
-            contentDescription = "FPS"
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             isClickable = false
             isFocusable = false
             isFocusableInTouchMode = false
-            setTextColor(0xFFD95C48.toInt())
-            setPadding(dp(10), dp(4), dp(10), dp(4))
             background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
-        fpsBadge = tv
+        if (showFps) {
+            val tvFps = TextView(this).apply {
+                text = "0 FPS"
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+                includeFontPadding = false
+                contentDescription = "FPS"
+                isClickable = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setTextColor(ACCENT_DANGER)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            fpsBadge = tvFps
+            bar.addView(tvFps)
+        } else {
+            fpsBadge = null
+        }
+        if (showFps && showMapping) {
+            bar.addView(
+                View(this).apply {
+                    setBackgroundColor(STROKE_SUBTLE)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(14))
+                }
+            )
+        }
+        if (showMapping) {
+            val tvMap = TextView(this).apply {
+                text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = dp(160)
+                contentDescription = text
+                isClickable = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setTextColor(TEXT_PRIMARY)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            mappingNameBadge = tvMap
+            bar.addView(tvMap)
+        } else {
+            mappingNameBadge = null
+        }
+        hudStatusBar = bar
         ensureHudOverlay()?.addView(
-            tv,
+            bar,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -3731,44 +3776,9 @@ class FloatingOverlayService : Service() {
                 bottomMargin = dp(12)
             }
         )
-        mainHandler.post(fpsRunnable)
-    }
-
-    private fun setupMappingNameOverlay() {
-        mappingNameBadge?.let { hudOverlay?.removeView(it) }
-        val show = AppPreferences.getShowMappingName(this, targetPackage)
-        if (!inGame || !show) {
-            mappingNameBadge = null
-            return
+        if (showFps) {
+            mainHandler.post(fpsRunnable)
         }
-        val tv = TextView(this).apply {
-            text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
-            textSize = 12f
-            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-            includeFontPadding = false
-            maxLines = 1
-            ellipsize = TextUtils.TruncateAt.END
-            contentDescription = text
-            isClickable = false
-            isFocusable = false
-            isFocusableInTouchMode = false
-            setTextColor(TEXT_PRIMARY)
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
-        }
-        mappingNameBadge = tv
-        val bottomOffset = if (AppPreferences.getShowFps(this, targetPackage)) dp(44) else dp(12)
-        ensureHudOverlay()?.addView(
-            tv,
-            FrameLayout.LayoutParams(
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                FrameLayout.LayoutParams.WRAP_CONTENT,
-                Gravity.BOTTOM or Gravity.START
-            ).apply {
-                leftMargin = dp(12)
-                bottomMargin = bottomOffset
-            }
-        )
     }
 
     private fun showOverlayToast(message: String) {
@@ -3815,8 +3825,7 @@ class FloatingOverlayService : Service() {
             mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
         }
         crosshairView?.visibility = inGameVis
-        fpsBadge?.visibility = inGameVis
-        mappingNameBadge?.visibility = inGameVis
+        hudStatusBar?.visibility = inGameVis
         if (!inGame) {
             lastCursorVisible = false
             cursorIcon?.visibility = View.GONE
