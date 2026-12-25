@@ -2,6 +2,7 @@ package com.dha.axisforge.engine
 
 import java.util.concurrent.Executors
 import java.util.concurrent.atomic.AtomicBoolean
+import java.util.concurrent.atomic.AtomicLong
 
 /**
  * Macro DSL Runner matching com.dha.axisforge.a (l(List, String)) 1:1.
@@ -20,8 +21,8 @@ class MacroEngine(
     private val callbacks: Callbacks
 ) {
     interface Callbacks {
-        fun tapPoints(points: List<Pair<Float, Float>>, durationMs: Long)
-        fun swipePoints(points: List<Pair<Float, Float>>, durationMs: Long)
+        fun tapPoints(runId: Long, points: List<Pair<Float, Float>>, durationMs: Long)
+        fun swipePoints(runId: Long, points: List<Pair<Float, Float>>, durationMs: Long)
         fun keyDown(key: String)
         fun keyUp(key: String)
         fun mouseAction(action: String, delayMs: Long)
@@ -32,27 +33,31 @@ class MacroEngine(
         Thread(r, "VDM-Macro").apply { isDaemon = true }
     }
 
+    private val nextRunId = AtomicLong(0L)
+
     private class MacroRun(
+        val runId: Long,
         val cancelled: AtomicBoolean = AtomicBoolean(false),
         val keyHeld: AtomicBoolean = AtomicBoolean(true)
     )
 
     private val activeMacros = mutableMapOf<String, MacroRun>()
+    private val activeReleaseMacros = mutableMapOf<String, AtomicBoolean>()
     private val runningTasks = mutableSetOf<AtomicBoolean>()
 
     fun onMacroKeyDown(macroKey: String, script: String) {
         val normKey = EvdevKeyMapper.normalize(macroKey)
         val (pressLines, _) = splitOnRelease(script)
         val run = synchronized(activeMacros) {
-            if (activeMacros[normKey]?.keyHeld?.get() == true) return
-            val created = MacroRun()
+            if (activeMacros.containsKey(normKey)) return
+            val created = MacroRun(runId = nextRunId.getAndIncrement())
             activeMacros[normKey] = created
             runningTasks.add(created.cancelled)
             created
         }
         executor.execute {
             try {
-                executeBlock(pressLines, run.cancelled, run.keyHeld, stopOnRelease = false)
+                executeBlock(run.runId, pressLines, run.cancelled, run.keyHeld, stopOnRelease = false)
             } finally {
                 synchronized(activeMacros) {
                     if (activeMacros[normKey] === run) activeMacros.remove(normKey)
@@ -65,19 +70,24 @@ class MacroEngine(
     fun onMacroKeyUp(macroKey: String, script: String) {
         val normKey = EvdevKeyMapper.normalize(macroKey)
         synchronized(activeMacros) {
-            activeMacros.remove(normKey)?.keyHeld?.set(false)
+            activeMacros[normKey]?.keyHeld?.set(false)
         }
         val (_, releaseLines) = splitOnRelease(script)
         if (releaseLines.isNotEmpty()) {
-            val relCancelled = AtomicBoolean(false)
-            synchronized(activeMacros) {
-                runningTasks.add(relCancelled)
+            val relRunId = nextRunId.getAndIncrement()
+            val relCancelled = synchronized(activeMacros) {
+                if (activeReleaseMacros.containsKey(normKey)) return
+                AtomicBoolean(false).also {
+                    activeReleaseMacros[normKey] = it
+                    runningTasks.add(it)
+                }
             }
             executor.execute {
                 try {
-                    executeBlock(releaseLines, relCancelled, AtomicBoolean(false), stopOnRelease = false)
+                    executeBlock(relRunId, releaseLines, relCancelled, AtomicBoolean(false), stopOnRelease = false)
                 } finally {
                     synchronized(activeMacros) {
+                        if (activeReleaseMacros[normKey] === relCancelled) activeReleaseMacros.remove(normKey)
                         runningTasks.remove(relCancelled)
                     }
                 }
@@ -91,8 +101,10 @@ class MacroEngine(
                 it.keyHeld.set(false)
                 it.cancelled.set(true)
             }
+            activeReleaseMacros.values.forEach { it.set(true) }
             runningTasks.forEach { it.set(true) }
             activeMacros.clear()
+            activeReleaseMacros.clear()
             runningTasks.clear()
         }
     }
@@ -110,6 +122,7 @@ class MacroEngine(
     }
 
     private fun executeBlock(
+        runId: Long,
         lines: List<String>,
         cancelled: AtomicBoolean,
         keyHeld: AtomicBoolean,
@@ -133,7 +146,7 @@ class MacroEngine(
                     val body = if (endIdx > i) lines.subList(i + 1, endIdx) else emptyList()
                     var count = 0
                     while (!cancelled.get() && (!loopStopOnRelease || keyHeld.get()) && (isHoldLoop || count < maxIterations)) {
-                        executeBlock(body, cancelled, keyHeld, loopStopOnRelease)
+                        executeBlock(runId, body, cancelled, keyHeld, loopStopOnRelease)
                         count++
                         if (isHoldLoop && body.isEmpty()) break
                     }
@@ -151,7 +164,7 @@ class MacroEngine(
                         pts.add(nums[p] to nums[p + 1])
                         p += 2
                     }
-                    if (pts.isNotEmpty()) callbacks.tapPoints(pts, durationMs)
+                    if (pts.isNotEmpty()) callbacks.tapPoints(runId, pts, durationMs)
                     i++
                 }
                 "swipe" -> {
@@ -165,7 +178,7 @@ class MacroEngine(
                         pts.add(nums[p] to nums[p + 1])
                         p += 2
                     }
-                    if (pts.size >= 2) callbacks.swipePoints(pts, durationMs)
+                    if (pts.size >= 2) callbacks.swipePoints(runId, pts, durationMs)
                     i++
                 }
                 "sleep" -> {

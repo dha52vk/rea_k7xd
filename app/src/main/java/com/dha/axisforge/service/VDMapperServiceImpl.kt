@@ -1154,32 +1154,45 @@ class VDMapperServiceImpl @androidx.annotation.Keep constructor() :
 
     // --- MacroEngine.Callbacks ---
 
-    override fun tapPoints(points: List<Pair<Float, Float>>, durationMs: Long) {
+    private fun macroPointerId(runId: Long): Long = PTR_MACRO_BASE + (runId and 0x3FL)
+
+    override fun tapPoints(runId: Long, points: List<Pair<Float, Float>>, durationMs: Long) {
+        val ptrId = macroPointerId(runId)
         points.forEach { (x, y) ->
-            injector.down(PTR_MACRO_BASE, x, y)
-            Thread.sleep(durationMs.coerceAtLeast(10L))
-            injector.up(PTR_MACRO_BASE, x, y)
+            injector.down(ptrId, x, y)
+            try {
+                Thread.sleep(durationMs.coerceAtLeast(10L))
+            } finally {
+                injector.up(ptrId, x, y)
+            }
         }
     }
 
-    override fun swipePoints(points: List<Pair<Float, Float>>, durationMs: Long) {
+    override fun swipePoints(runId: Long, points: List<Pair<Float, Float>>, durationMs: Long) {
         if (points.size < 2) return
+        val ptrId = macroPointerId(runId)
         val start = points.first()
-        injector.down(PTR_MACRO_BASE, start.first, start.second)
-        val segDuration = (durationMs / (points.size - 1)).coerceAtLeast(10L)
-        for (i in 0 until points.size - 1) {
-            val a = points[i]
-            val b = points[i + 1]
-            val steps = (segDuration / 10L).toInt().coerceIn(2, 20)
-            val sleepPer = (segDuration / steps).coerceAtLeast(1L)
-            for (s in 1..steps) {
-                val t = s.toFloat() / steps
-                injector.move(PTR_MACRO_BASE, a.first + (b.first - a.first) * t, a.second + (b.second - a.second) * t)
-                Thread.sleep(sleepPer)
+        var lastX = start.first
+        var lastY = start.second
+        injector.down(ptrId, lastX, lastY)
+        try {
+            val segDuration = (durationMs / (points.size - 1)).coerceAtLeast(10L)
+            for (i in 0 until points.size - 1) {
+                val a = points[i]
+                val b = points[i + 1]
+                val steps = (segDuration / 10L).toInt().coerceIn(2, 20)
+                val sleepPer = (segDuration / steps).coerceAtLeast(1L)
+                for (s in 1..steps) {
+                    val t = s.toFloat() / steps
+                    lastX = a.first + (b.first - a.first) * t
+                    lastY = a.second + (b.second - a.second) * t
+                    injector.move(ptrId, lastX, lastY)
+                    Thread.sleep(sleepPer)
+                }
             }
+        } finally {
+            injector.up(ptrId, lastX, lastY)
         }
-        val end = points.last()
-        injector.up(PTR_MACRO_BASE, end.first, end.second)
     }
 
     override fun keyDown(key: String) = handleKeyEvent(key, true)
