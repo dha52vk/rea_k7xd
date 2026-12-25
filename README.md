@@ -1,91 +1,102 @@
 # AxisForge
 
-**AxisForge** (`com.dha.axisforge`, v1.0.0) là bộ máy ánh xạ bàn phím và chuột (keymapping engine) cho game Android không cần root. Ứng dụng sử dụng **Shizuku** kết hợp thư viện native Linux `evdev` (`libaxisforge_input.so`) để đọc trực tiếp sự kiện ngoại vi và mô phỏng cảm ứng đa điểm độ trễ thấp.
+Rootless keyboard and mouse keymapping engine for Android 12+ games, powered by Shizuku and Linux `evdev`.
 
-## Tính năng chính
+**AxisForge** (`com.dha.axisforge`, v1.0.1) runs a privileged Shizuku `UserService` alongside a native C++17 `evdev` reader (`libaxisforge_input.so`) to capture USB OTG and Bluetooth peripherals directly and inject low-latency multi-touch events into Android games.
 
-- **Ánh xạ ngoại vi không cần root**: Đọc trực tiếp chuột/bàn phím USB OTG và Bluetooth qua `EVIOCGRAB` trong tiến trình Shizuku đặc quyền, tự động nhận diện và hot-reload khi cắm/rút thiết bị.
-- **Đầy đủ loại nút ánh xạ**:
-  - **Tap / Hold / Swipe**: Chạm đơn, giữ hoặc vuốt theo vị trí màn hình.
-  - **Joystick (WASD)**: Hỗ trợ chỉnh độ mượt (`smoothness`), mức ngẫu nhiên (`random level`), triệt tiêu phím đối (`opposite cancel`) và chế độ `SHIFT+WASD`.
-  - **FPS Look**: Xoay camera chuột với độ nhạy X/Y, kháng nhạy (`resistance X/Y`) và chế độ reset mép màn hình (`edge reset`).
-  - **Auto Tap & Release Tap**: Nhấn lặp tự động hoặc chạm khi nhả phím.
-  - **Macro DSL**: Kịch bản tự động với `tap`, `swipe`, `sleep`, `mouse on|off|switch|reset`, `swmap`, `keydown`, `keyup`, `loop [n] ... endloop`, `onrelease`.
-  - **Radial Skill Wheel**: Kéo bánh xe kỹ năng theo hướng chuột.
-  - **Phím tắt hệ thống**: Đổi mapping slot (`Switch Mapping`) và ẩn/hiện lớp phủ (`Hide Overlay`).
-- **Quản lý nhiều Mapping Slot**: Tạo mới, nhân bản (`Duplicate`), đổi tên, xóa (có xác nhận), nhập/xuất cấu hình định dạng JSON cho từng game.
-- **Lớp phủ nổi (Floating Overlay)**:
-  - Tự động ẩn nửa nút nổi vào mép màn hình khi không thao tác.
-  - Trình sửa nút kéo thả, thanh công cụ kéo di chuyển, double-tap khoảng trống để thêm nút Tap mới.
-  - Lớp HUD click-through tương thích cơ chế giới hạn untrusted-touch của Android 12–15 (gồm hints, crosshair, FPS badge, toast).
-- **Tối ưu đồ họa & hiển thị**: Độ phân giải/DPI tùy chỉnh, giảm đồ họa / ANGLE texture LOD, chỉnh màu hiển thị (Saturation, Contrast, Hue).
-- **Giao diện Midnight Cobalt & Titanium Cyan**:
-  - Màn hình dọc (portrait): Danh sách game dọc, padding tự động tránh thanh trạng thái (`WindowInsets`).
-  - Màn hình ngang (landscape): Giao diện arcade console dạng carousel ngang, hỗ trợ điều hướng bằng bàn phím/D-Pad, ẩn thanh trạng thái.
-  - Cố định chiều màn hình khi đang mở app (chế độ `System` tự mở khóa khi thoát nền để lần vào lại nhận chiều mới).
-  - Hỗ trợ song ngữ Tiếng Việt & English.
+## Features
 
-## Yêu cầu hệ thống
+- **Rootless Peripheral Input**: Exclusively grabs real keyboard and mouse devices via `EVIOCGRAB` inside the Shizuku process, supports hot-reload on connect/disconnect, and detects physical touchscreen contact to cleanly pause and re-emit held inputs and FPS look when fingers lift.
+- **Mapping Types**:
+  - **Tap / Hold / Swipe**: Single-point tap, hold, or multi-point swipe actions.
+  - **Joystick (WASD)**: Configurable smoothness, random offset level, opposite-key cancellation, and `SHIFT+WASD` modifier mode.
+  - **FPS Look**: Mouse-driven camera aiming with independent X/Y sensitivity and resistance, edge-reset modes, and configurable cursor reappear position (screen center or last hidden position).
+  - **Auto Tap & Release Tap**: Rapid repeated tapping or tap-on-key-release triggers.
+  - **Macro DSL**: Scriptable actions supporting `tap`, `swipe`, `sleep`, `mouse on|off|switch|reset`, `swmap`, `keydown`, `keyup`, `loop [n] ... endloop`, and `onrelease`.
+  - **Radial Skill Wheel**: Mouse-directed radial drag casting.
+  - **System Hotkeys**: Instant mapping slot switching and overlay visibility toggle.
+- **Multi-Slot Profiles**: Create, duplicate, rename, delete (with confirmation), and import/export per-game mapping slots as JSON.
+- **Floating Overlay & Single-Window HUD**:
+  - Auto-tucking floating control bubble with saved position and visibility state.
+  - Drag-and-drop key editor with draggable tool palette and double-tap to add a Tap key.
+  - Single-window click-through `AF-HUD` compatible with Android 12–15 untrusted-touch limits, housing key hints, customizable live-preview crosshair, toast messages, and a unified **Mapping name | FPS** divided status bar.
+- **Per-Game Launch Options** (auto-restored on exit via Shizuku):
+  - Disable auto-brightness, enable Do Not Disturb, clear background memory (`am kill-all`), disable heads-up notifications, enable Android 12+ Game Performance Mode, and disable system animations.
+- **Per-Game Graphics & Display**: Custom resolution/DPI overrides, ANGLE texture LOD/downscale (when supported by device), and display color adjustments (Saturation, Contrast, Hue).
+- **Darkroom UI**:
+  - Warm print-black dark theme and fibre-paper light theme with `0dp` sharp geometry, `1dp` hairline rules, and a single Amber Safelight accent.
+  - Collector's Sheet Portrait game list and Contact Strip Landscape console carousel with keyboard/D-Pad navigation (`← →`, `Enter`, `Esc`).
+  - Localized in English, Vietnamese, Spanish, Indonesian, Portuguese (Brazil), and Thai.
 
-- Android 12 trở lên (`minSdk 32`, `targetSdk 36`).
-- Kiến trúc CPU `arm64-v8a`.
-- Ứng dụng [Shizuku](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) đang chạy và đã cấp quyền cho AxisForge.
-- Quyền bắt buộc: **Overlay** (`SYSTEM_ALERT_WINDOW`) và **Shizuku**.
-- Quyền khuyến nghị: **Thông báo** (`POST_NOTIFICATIONS`) và bỏ tối ưu pin để dịch vụ chạy ổn định.
+## Prerequisites
 
-## Cấu trúc thư mục
+### Device Requirements
 
-```text
-.
-├── AGENTS.md                        # Quy tắc Git commit & làm việc trong repo
-├── ARCHITECTURE.md                  # Tài liệu kiến trúc hệ thống và logic các class
-├── README.md                        # Tài liệu tổng quan dự án (file này)
-├── K7XDMapperEngine/                # Mã nguồn Android Gradle project chính
-│   └── app/src/main/
-│       ├── aidl/com/dha/axisforge/  # Định nghĩa IPC IVDMapperService.aidl
-│       ├── cpp/                     # Mã nguồn native C++ (vdmaper_input.cpp, CMakeLists.txt)
-│       ├── java/com/dha/axisforge/  # Mã nguồn Kotlin (UI, Overlay, Engine, Service, Graphics)
-│       └── res/                     # Layout, drawable, colors, strings (EN/VI)
-├── docs/                            # Ghi chú phân tích ban đầu
-└── uber-apk-signer.jar              # Công cụ ký APK release
-```
+- Android 12 or higher (`minSdk 32`, `targetSdk 36`)
+- `arm64-v8a` CPU architecture
+- [Shizuku](https://play.google.com/store/apps/details?id=moe.shizuku.privileged.api) installed, running, and granted to AxisForge
+- Required permissions: **Overlay** (`SYSTEM_ALERT_WINDOW`) and **Shizuku**
+- Optional permissions: **Notifications** (`POST_NOTIFICATIONS`) and **Ignore battery optimizations** for background stability
 
-## Hướng dẫn Build & Cài đặt
+### Build Environment
 
-### Môi trường yêu cầu
-
-- **JDK 17** (ví dụ `C:\Program Files\Android\Android Studio\jbr`)
+- **JDK 17** (for example, Android Studio's bundled JBR)
 - **Android SDK 36** (`buildToolsVersion 36.1.0`)
-- **NDK** `27.0.12077973` và **CMake** `3.22.1`
+- **NDK** `27.0.12077973` and **CMake** `3.22.1`
 
-### Build bằng PowerShell (Windows)
+## Build & Install
+
+Run Gradle commands from the repository root.
+
+### Windows (PowerShell)
 
 ```powershell
 $env:JAVA_HOME = "C:\Program Files\Android\Android Studio\jbr"
-Set-Location ".\K7XDMapperEngine"
-.\gradlew.bat assembleDebug assembleRelease --offline
+.\gradlew.bat assembleDebug
 ```
 
-### Ký APK Release
+### Linux / macOS
 
-```powershell
-java -jar "..\uber-apk-signer.jar" `
-  -a "app\build\outputs\apk\release\app-release-unsigned.apk" `
-  --ks "$env:USERPROFILE\.android\debug.keystore" `
-  --ksAlias androiddebugkey --ksPass android --ksKeyPass android `
-  --overwrite
+```bash
+./gradlew assembleDebug
 ```
 
-### Cài đặt qua ADB
+### Install via ADB
 
-```powershell
-adb install -r ".\K7XDMapperEngine\app\build\outputs\apk\debug\app-debug.apk"
+```bash
+adb install -r app/build/outputs/apk/debug/app-debug.apk
 adb shell am start -n com.dha.axisforge/.MainActivity
 ```
 
-> Lưu ý: Luôn dùng `adb install -r` khi cập nhật để giữ nguyên cấu hình mapping đã lưu trên máy.
+> Always update with `adb install -r` instead of uninstalling so existing per-game mapping profiles and settings are preserved.
 
-## Tài liệu liên quan
+## Project Structure
 
-- [ARCHITECTURE.md](./ARCHITECTURE.md) — Kiến trúc hai tiến trình, luồng input-to-touch, và mô tả chi tiết từng class.
-- [AGENTS.md](./AGENTS.md) — Quy ước Git commit của dự án.
+```text
+.
+├── app/
+│   ├── build.gradle.kts             # Android module config (SDK 36, NDK 27, AIDL, CMake)
+│   └── src/main/
+│       ├── aidl/com/dha/axisforge/  # IVDMapperService.aidl IPC contract
+│       ├── cpp/                     # Native C++17 evdev grabber (vdmaper_input.cpp, CMakeLists.txt)
+│       ├── java/com/dha/axisforge/  # Kotlin source (UI, Overlay, Engine, Service, Graphics, Model)
+│       └── res/                     # Layouts, drawables, Dark/Light tokens, localized strings
+├── docs/                            # Technical reference notes
+├── gradle/                          # Gradle wrapper
+├── build.gradle.kts                 # Root Gradle build script
+├── settings.gradle.kts              # Gradle settings
+├── ARCHITECTURE.md                  # Two-process architecture, data flows, and class reference
+├── AGENTS.md                        # Repository rules for coding agents (Git commit convention)
+└── README.md                        # Project overview (this file)
+```
+
+## Key Technical Constraints
+
+- **Preserve AIDL transaction codes**: The explicit `= N` IDs in `app/src/main/aidl/com/dha/axisforge/IVDMapperService.aidl` define the IPC contract between the app process and the Shizuku `UserService`. Do not reorder or renumber them without rebuilding both sides together.
+- **Keep `adb install -r` for updates**: Uninstalling wipes all saved `SharedPreferences` mapping slots.
+- **Hardware testing required for raw input**: Peripheral grabbing (`EVIOCGRAB`), multi-touch injection, and Shizuku shell commands require a real `arm64-v8a` device running Shizuku.
+
+## Documentation
+
+- [ARCHITECTURE.md](./ARCHITECTURE.md) — Two-process design, input-to-touch pipeline, launch options lifecycle, and class map.
+- [AGENTS.md](./AGENTS.md) — Git commit conventions and repository rules for coding agents.
