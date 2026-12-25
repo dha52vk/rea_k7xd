@@ -293,6 +293,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         Shizuku.addBinderReceivedListenerSticky(shizukuBinderListener)
         Shizuku.addBinderDeadListener(shizukuDeadListener)
         ShizukuServiceManager.addConnectionListener(shizukuConnListener)
+        ShizukuServiceManager.refreshRootStatusAsync(this) {
+            runOnUiThread {
+                updatePermissionUI()
+                ShizukuServiceManager.bind(this)
+            }
+        }
         applyImmersiveStatusBar()
     }
 
@@ -305,9 +311,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         }
         updatePermissionUI()
         updatePeripheralUI()
-        if (ShizukuServiceManager.isShizukuRunning() && ShizukuServiceManager.hasPermission()) {
-            ShizukuServiceManager.bind(this)
-        }
+        ShizukuServiceManager.bind(this)
     }
 
     override fun onPause() {
@@ -891,6 +895,10 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun showPermissionsDialog() {
         val textPrimary = ContextCompat.getColor(this, R.color.af_text)
         val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
+        val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+        val accentColor = ContextCompat.getColor(this, R.color.af_accent)
+        val strokeColor = ContextCompat.getColor(this, R.color.af_stroke)
+        val surfaceColor = ContextCompat.getColor(this, R.color.af_surface)
         val okColor = ContextCompat.getColor(this, R.color.af_ok)
         val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
         val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
@@ -935,9 +943,12 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val hasNotif = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val hasBattery = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
-        val hasShizuku = ShizukuServiceManager.hasPermission()
+        val currentMode = AppPreferences.getPrivilegedMode(this)
+        val hasRoot = ShizukuServiceManager.isRootGranted()
+        val hasShizuku = ShizukuServiceManager.hasShizukuPermission()
+        val hasPrivileged = ShizukuServiceManager.hasPermission(this)
 
-        fun addPermRow(labelRes: Int, granted: Boolean, onClick: () -> Unit) {
+        fun addPermRow(labelText: String, granted: Boolean, onClick: () -> Unit) {
             val row = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
@@ -955,7 +966,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 }
             }
             row.addView(TextView(this).apply {
-                setText(labelRes)
+                text = labelText
                 setTextColor(textPrimary)
                 textSize = 14f
                 typeface = mediumType
@@ -973,24 +984,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             root.addView(row)
         }
 
-        addPermRow(R.string.permission_overlay, hasOverlay) {
-            if (!hasOverlay) {
-                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
-            }
-        }
-        addPermRow(R.string.permission_notification, hasNotif) {
-            if (!hasNotif && Build.VERSION.SDK_INT >= 33) {
-                ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
-            }
-        }
-        addPermRow(R.string.permission_battery, hasBattery) {
-            if (!hasBattery) {
-                runCatching {
-                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
-                }
-            }
-        }
-        addPermRow(R.string.shizuku, hasShizuku) {
+        fun runShizukuFlow() {
             when {
                 !ShizukuServiceManager.isShizukuInstalled(this) -> {
                     AlertDialog.Builder(this)
@@ -1003,11 +997,131 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 !ShizukuServiceManager.isShizukuRunning() -> {
                     Toast.makeText(this, R.string.permission_shizuku_not_running, Toast.LENGTH_LONG).show()
                 }
-                !ShizukuServiceManager.hasPermission() -> {
+                !ShizukuServiceManager.hasShizukuPermission() -> {
                     ShizukuServiceManager.requestPermission()
                 }
                 else -> {
                     ShizukuServiceManager.bind(this)
+                }
+            }
+        }
+
+        addPermRow(getString(R.string.permission_overlay), hasOverlay) {
+            if (!hasOverlay) {
+                startActivity(Intent(Settings.ACTION_MANAGE_OVERLAY_PERMISSION, Uri.parse("package:$packageName")))
+            }
+        }
+        addPermRow(getString(R.string.permission_notification), hasNotif) {
+            if (!hasNotif && Build.VERSION.SDK_INT >= 33) {
+                ActivityCompat.requestPermissions(this, arrayOf(android.Manifest.permission.POST_NOTIFICATIONS), REQUEST_NOTIFICATIONS)
+            }
+        }
+        addPermRow(getString(R.string.permission_battery), hasBattery) {
+            if (!hasBattery) {
+                runCatching {
+                    startActivity(Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS, Uri.parse("package:$packageName")))
+                }
+            }
+        }
+
+        // Execution mode switcher (Hallmark Darkroom 0dp flat segmented strip)
+        root.addView(TextView(this).apply {
+            text = getString(R.string.privileged_mode_label)
+            setTextColor(textMuted)
+            textSize = 12f
+            typeface = mediumType
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            ).apply {
+                topMargin = dp(4)
+                bottomMargin = dp(4)
+            }
+        })
+
+        val segStrip = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(surfaceColor)
+                setStroke(dp(1), strokeColor)
+            }
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(36)
+            ).apply { bottomMargin = dp(8) }
+        }
+
+        val modeItems = listOf(
+            AppPreferences.PRIVILEGED_MODE_AUTO to R.string.privileged_mode_auto,
+            AppPreferences.PRIVILEGED_MODE_ROOT to R.string.privileged_mode_root,
+            AppPreferences.PRIVILEGED_MODE_SHIZUKU to R.string.privileged_mode_shizuku
+        )
+        modeItems.forEachIndexed { idx, (mode, labelRes) ->
+            if (idx > 0) {
+                segStrip.addView(View(this).apply {
+                    setBackgroundColor(strokeColor)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT)
+                })
+            }
+            val selected = currentMode == mode
+            val segBtn = TextView(this).apply {
+                text = getString(labelRes)
+                textSize = 12f
+                typeface = mediumType
+                gravity = Gravity.CENTER
+                setTextColor(if (selected) accentColor else textSecondary)
+                if (selected) {
+                    setBackgroundResource(R.drawable.bg_af_slot_active)
+                }
+                isClickable = true
+                isFocusable = true
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
+                setOnClickListener {
+                    if (currentMode != mode) {
+                        ShizukuServiceManager.switchMode(this@MainActivity, mode)
+                        dlg.dismiss()
+                        updatePermissionUI()
+                        showPermissionsDialog()
+                    }
+                }
+            }
+            segStrip.addView(segBtn)
+        }
+        root.addView(segStrip)
+
+        val privLabel = when (currentMode) {
+            AppPreferences.PRIVILEGED_MODE_ROOT -> getString(R.string.permission_root_label)
+            AppPreferences.PRIVILEGED_MODE_SHIZUKU -> getString(R.string.shizuku)
+            else -> when {
+                hasRoot -> getString(R.string.permission_root_active)
+                hasShizuku -> getString(R.string.shizuku)
+                else -> getString(R.string.permission_auto_label)
+            }
+        }
+        addPermRow(privLabel, hasPrivileged) {
+            when (currentMode) {
+                AppPreferences.PRIVILEGED_MODE_ROOT -> {
+                    ShizukuServiceManager.requestRootPermission(this) { granted ->
+                        runOnUiThread {
+                            updatePermissionUI()
+                            if (!granted) {
+                                Toast.makeText(this, R.string.permission_root_denied, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
+                }
+                AppPreferences.PRIVILEGED_MODE_SHIZUKU -> runShizukuFlow()
+                else -> {
+                    ShizukuServiceManager.requestRootPermission(this) { granted ->
+                        runOnUiThread {
+                            updatePermissionUI()
+                            if (!granted) {
+                                runShizukuFlow()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -1020,9 +1134,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val hasNotif = Build.VERSION.SDK_INT < 33 ||
             ContextCompat.checkSelfPermission(this, android.Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
         val hasBattery = (getSystemService(Context.POWER_SERVICE) as PowerManager).isIgnoringBatteryOptimizations(packageName)
-        val hasShizuku = ShizukuServiceManager.hasPermission()
+        val hasPrivileged = ShizukuServiceManager.hasPermission(this)
 
-        val grantedCount = listOf(hasOverlay, hasNotif, hasBattery, hasShizuku).count { it }
+        val grantedCount = listOf(hasOverlay, hasNotif, hasBattery, hasPrivileged).count { it }
         tvPermissionsBadge.text = if (isLandscape) {
             "$grantedCount/4"
         } else {
@@ -1778,30 +1892,65 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             dialog.dismiss()
         }
-        addRow(getString(R.string.shizuku), getString(R.string.permission_shizuku_desc), ShizukuServiceManager.hasPermission()) {
-            when {
-                !ShizukuServiceManager.isShizukuInstalled(this) -> {
-                    AlertDialog.Builder(this)
-                        .setTitle(R.string.shizuku_not_installed)
-                        .setMessage(R.string.shizuku_install_message)
-                        .setPositiveButton(R.string.ok) { _, _ -> openUrl(SHIZUKU_PLAY_URL) }
-                        .setNegativeButton(R.string.cancel, null)
-                        .show()
+        val privMode = AppPreferences.getPrivilegedMode(this)
+        val privTitle = when (privMode) {
+            AppPreferences.PRIVILEGED_MODE_ROOT -> getString(R.string.permission_root_label)
+            AppPreferences.PRIVILEGED_MODE_SHIZUKU -> getString(R.string.shizuku)
+            else -> getString(R.string.permission_auto_label)
+        }
+        val privDesc = when (privMode) {
+            AppPreferences.PRIVILEGED_MODE_ROOT -> getString(R.string.permission_root_desc)
+            else -> getString(R.string.permission_shizuku_desc)
+        }
+        addRow(privTitle, privDesc, ShizukuServiceManager.hasPermission(this)) {
+            fun handleShizukuFallback() {
+                when {
+                    !ShizukuServiceManager.isShizukuInstalled(this) -> {
+                        AlertDialog.Builder(this)
+                            .setTitle(R.string.shizuku_not_installed)
+                            .setMessage(R.string.shizuku_install_message)
+                            .setPositiveButton(R.string.ok) { _, _ -> openUrl(SHIZUKU_PLAY_URL) }
+                            .setNegativeButton(R.string.cancel, null)
+                            .show()
+                    }
+                    !ShizukuServiceManager.isShizukuRunning() -> {
+                        Toast.makeText(this, R.string.permission_shizuku_not_running, Toast.LENGTH_LONG).show()
+                    }
+                    !ShizukuServiceManager.hasShizukuPermission() -> {
+                        ShizukuServiceManager.requestPermission()
+                    }
+                    else -> ShizukuServiceManager.bind(this)
                 }
-                !ShizukuServiceManager.isShizukuRunning() -> {
-                    Toast.makeText(this, R.string.permission_shizuku_not_running, Toast.LENGTH_LONG).show()
+            }
+            when (privMode) {
+                AppPreferences.PRIVILEGED_MODE_ROOT -> {
+                    ShizukuServiceManager.requestRootPermission(this) { granted ->
+                        runOnUiThread {
+                            updatePermissionUI()
+                            if (!granted) {
+                                Toast.makeText(this, R.string.permission_root_denied, Toast.LENGTH_LONG).show()
+                            }
+                        }
+                    }
                 }
-                !ShizukuServiceManager.hasPermission() -> {
-                    ShizukuServiceManager.requestPermission()
+                AppPreferences.PRIVILEGED_MODE_SHIZUKU -> handleShizukuFallback()
+                else -> {
+                    ShizukuServiceManager.requestRootPermission(this) { granted ->
+                        runOnUiThread {
+                            updatePermissionUI()
+                            if (!granted) {
+                                handleShizukuFallback()
+                            }
+                        }
+                    }
                 }
-                else -> ShizukuServiceManager.bind(this)
             }
             dialog.dismiss()
         }
         v.findViewById<View>(R.id.btnDismissMissingPerm).setOnClickListener { dialog.dismiss() }
         v.findViewById<View>(R.id.btnLaunchMissingPerm).setOnClickListener {
             dialog.dismiss()
-            if (Settings.canDrawOverlays(this) && ShizukuServiceManager.hasPermission()) {
+            if (Settings.canDrawOverlays(this) && ShizukuServiceManager.hasPermission(this)) {
                 startGameAndOverlay(entry)
             } else {
                 Toast.makeText(this, R.string.permission_need_required_toast, Toast.LENGTH_SHORT).show()
