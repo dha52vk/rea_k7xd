@@ -1504,7 +1504,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         closeBtn.setOnClickListener { dlg.dismiss() }
 
         val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
         val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+        val onAccent = ContextCompat.getColor(this, R.color.vdm_on_accent)
+        val strokeColor = ContextCompat.getColor(this, R.color.af_stroke)
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
 
         fun refresh() {
             container.removeAllViews()
@@ -1523,15 +1527,15 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                     ).apply { bottomMargin = dp(8) }
                 }
                 val selectBtn = AppCompatButton(this).apply {
-                    text = if (isActive) "$slot. $slotName ✓" else "$slot. $slotName"
+                    text = if (isActive) "$slot. $slotName" else "$slot. $slotName"
                     isAllCaps = false
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), 0, dp(12), 0)
-                    setTextColor(textPrimary)
+                    setPadding(dp(12), 0, dp(12), 0)
+                    setTextColor(if (isActive) textPrimary else textSecondary)
                     textSize = 13f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    typeface = mediumType
                     stateListAnimator = null
-                    setBackgroundResource(if (isActive) R.drawable.bg_af_btn_primary else R.drawable.bg_af_btn)
+                    setBackgroundResource(if (isActive) R.drawable.bg_af_slot_active else R.drawable.bg_af_btn)
                     layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
                     setOnClickListener {
                         AppPreferences.setActiveSlot(this@MainActivity, pkg, slot)
@@ -1540,15 +1544,13 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         refresh()
                     }
                 }
-                val renameBtn = AppCompatButton(this).apply {
-                    text = "✎"
-                    textSize = 14f
-                    setPadding(0, 0, 0, 0)
-                    setTextColor(textPrimary)
-                    stateListAnimator = null
+                val renameBtn = ImageView(this).apply {
+                    setImageResource(R.drawable.ic_af_edit)
+                    setColorFilter(textSecondary)
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
                     setBackgroundResource(R.drawable.bg_af_btn)
                     contentDescription = getString(R.string.mapping_rename)
-                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
+                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) }
                     setOnClickListener {
                         val et = EditText(this@MainActivity).apply {
                             setText(slotName)
@@ -1584,11 +1586,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 if (count > 1) {
                     val delBtn = ImageView(this).apply {
                         setImageResource(R.drawable.ic_af_trash)
-                        setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.af_danger))
-                        setPadding(dp(10), dp(10), dp(10), dp(10))
+                        setColorFilter(dangerColor)
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
                         setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
                         contentDescription = getString(R.string.remove)
-                        layoutParams = LinearLayout.LayoutParams(dp(40), dp(40)).apply { marginStart = dp(8) }
+                        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) }
                         setOnClickListener {
                             showConfirmDeleteDialog(
                                 getString(R.string.remove),
@@ -1606,23 +1608,34 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 container.addView(row)
             }
 
-            // Action row 1: + New & Duplicate
+            // Hairline rule separating slot list from actions
+            container.addView(
+                View(this).apply {
+                    setBackgroundColor(strokeColor)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(1)
+                    ).apply { topMargin = dp(4); bottomMargin = dp(12) }
+                }
+            )
+
+            // Primary action tier: + New (amber CTA) & Duplicate (hairline secondary)
             val createRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(4); bottomMargin = dp(8) }
+                )
             }
             val btnNew = AppCompatButton(this).apply {
                 text = getString(R.string.mapping_new)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(onAccent)
+                textSize = 13f
+                typeface = mediumType
                 stateListAnimator = null
                 setBackgroundResource(R.drawable.bg_af_btn_primary)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) }
                 setOnClickListener {
                     val created = AppPreferences.createSlot(this@MainActivity, pkg)
                     if (created == null) {
@@ -1639,11 +1652,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 text = getString(R.string.mapping_duplicate)
                 isAllCaps = false
                 setTextColor(textPrimary)
-                textSize = 12.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = 13f
+                typeface = mediumType
                 stateListAnimator = null
                 setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4) }
                 setOnClickListener {
                     val created = AppPreferences.duplicateSlot(this@MainActivity, pkg, AppPreferences.getActiveSlot(this@MainActivity, pkg))
                     if (created == null) {
@@ -1660,42 +1673,51 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             createRow.addView(btnDup)
             container.addView(createRow)
 
-            // Action row 2: Import & Export
+            // Secondary utility tier: segmented Import | Export strip
             val ioRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_af_btn)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
+                    dp(36)
+                ).apply { topMargin = dp(8) }
             }
             val btnImport = AppCompatButton(this).apply {
                 setText(R.string.import_setting)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
+                setTextColor(textSecondary)
+                textSize = 12f
+                typeface = mediumType
                 stateListAnimator = null
-                setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
+                setBackgroundColor(Color.TRANSPARENT)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     dlg.dismiss()
                     pendingImportPkg = pkg
                     importMappingLauncher.launch(arrayOf("application/json", "*/*"))
                 }
             }
+            val ioDivider = View(this).apply {
+                setBackgroundColor(strokeColor)
+                layoutParams = LinearLayout.LayoutParams(dp(1), dp(20))
+            }
             val btnExport = AppCompatButton(this).apply {
                 setText(R.string.export_setting)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
+                setTextColor(textSecondary)
+                textSize = 12f
+                typeface = mediumType
                 stateListAnimator = null
-                setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
+                setBackgroundColor(Color.TRANSPARENT)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     dlg.dismiss()
                     showExportMappingsDialog(pkg)
                 }
             }
             ioRow.addView(btnImport)
+            ioRow.addView(ioDivider)
             ioRow.addView(btnExport)
             container.addView(ioRow)
         }
