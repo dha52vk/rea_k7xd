@@ -1389,33 +1389,76 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         }
 
         val customPaths = AppPreferences.loadCursorLibrary(this).filter { File(it).exists() }
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
+        val surfaceColor = ContextCompat.getColor(this, R.color.af_surface)
+        val secondaryColor = ContextCompat.getColor(this, R.color.af_text_secondary)
+
+        fun makeCustomDeleteBadge(onDelete: () -> Unit): ImageView = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(dangerColor)
+            setPadding(dp(3), dp(3), dp(3), dp(3))
+            contentDescription = getString(R.string.remove)
+            background = android.graphics.drawable.GradientDrawable().apply {
+                shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                cornerRadius = 0f
+                setColor(surfaceColor)
+                setStroke(dp(1), dangerColor)
+            }
+            isClickable = true
+            isFocusable = true
+            layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END)
+            setOnClickListener { onDelete() }
+        }
+
         customPaths.forEach { path ->
             val isSelected = selectedPath == path
             val bmp = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-            val iv = ImageView(this).apply {
-                setImageBitmap(bmp)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+            fun deleteCursor() {
+                val updated = AppPreferences.loadCursorLibrary(this@MainActivity).filter { it != path }
+                AppPreferences.saveCursorLibrary(this@MainActivity, updated)
+                runCatching { File(path).delete() }
+                if (AppPreferences.getSelectedCursorPath(this@MainActivity) == path) {
+                    AppPreferences.setSelectedCursorPath(this@MainActivity, null)
+                }
+                setupCursorLibraryGrid(grid)
+            }
+            val tile = FrameLayout(this).apply {
                 setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
                 layoutParams = GridLayout.LayoutParams().apply {
                     width = dp(52)
                     height = dp(52)
                     setMargins(dp(4), dp(4), dp(4), dp(4))
                 }
+            }
+            tile.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
                 setOnClickListener {
                     AppPreferences.setSelectedCursorPath(this@MainActivity, path)
                     setupCursorLibraryGrid(grid)
                 }
-            }
-            grid.addView(iv)
+                setOnLongClickListener {
+                    deleteCursor()
+                    true
+                }
+            })
+            tile.addView(makeCustomDeleteBadge { deleteCursor() })
+            grid.addView(tile)
         }
 
-        val addBtn = TextView(this).apply {
-            text = "+"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+        val addBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_plus)
+            setColorFilter(secondaryColor)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            contentDescription = getString(R.string.add_game)
             setBackgroundResource(R.drawable.bg_cursor_unselected)
+            isClickable = true
+            isFocusable = true
             layoutParams = GridLayout.LayoutParams().apply {
                 width = dp(52)
                 height = dp(52)
@@ -1431,6 +1474,9 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     private fun setupFloatIconLibraryGrid(grid: GridLayout) {
         grid.removeAllViews()
         val selectedPath = AppPreferences.getFloatIconPath(this)
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
+        val surfaceColor = ContextCompat.getColor(this, R.color.af_surface)
+        val secondaryColor = ContextCompat.getColor(this, R.color.af_text_secondary)
 
         val defaultIv = ImageView(this).apply {
             setImageResource(R.mipmap.app_icon_nobg)
@@ -1453,40 +1499,67 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         customPaths.forEach { path ->
             val isSelected = selectedPath == path
             val bmp = runCatching { BitmapFactory.decodeFile(path) }.getOrNull()
-            val iv = ImageView(this).apply {
-                setImageBitmap(bmp)
-                scaleType = ImageView.ScaleType.CENTER_INSIDE
-                setPadding(dp(6), dp(6), dp(6), dp(6))
+            fun deleteFloatIcon() {
+                val updated = AppPreferences.loadFloatIconLibrary(this@MainActivity).filter { it != path }
+                AppPreferences.saveFloatIconLibrary(this@MainActivity, updated)
+                runCatching { File(path).delete() }
+                if (AppPreferences.getFloatIconPath(this@MainActivity) == path) {
+                    AppPreferences.setFloatIconPath(this@MainActivity, null)
+                }
+                setupFloatIconLibraryGrid(grid)
+            }
+            val tile = FrameLayout(this).apply {
                 setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
                 layoutParams = GridLayout.LayoutParams().apply {
                     width = dp(52)
                     height = dp(52)
                     setMargins(dp(4), dp(4), dp(4), dp(4))
                 }
+            }
+            tile.addView(ImageView(this).apply {
+                setImageBitmap(bmp)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(6), dp(6), dp(6), dp(6))
+                layoutParams = FrameLayout.LayoutParams(
+                    FrameLayout.LayoutParams.MATCH_PARENT,
+                    FrameLayout.LayoutParams.MATCH_PARENT
+                )
                 setOnClickListener {
                     AppPreferences.setFloatIconPath(this@MainActivity, path)
                     setupFloatIconLibraryGrid(grid)
                 }
                 setOnLongClickListener {
-                    val updated = AppPreferences.loadFloatIconLibrary(this@MainActivity).filter { it != path }
-                    AppPreferences.saveFloatIconLibrary(this@MainActivity, updated)
-                    runCatching { File(path).delete() }
-                    if (AppPreferences.getFloatIconPath(this@MainActivity) == path) {
-                        AppPreferences.setFloatIconPath(this@MainActivity, null)
-                    }
-                    setupFloatIconLibraryGrid(grid)
+                    deleteFloatIcon()
                     true
                 }
-            }
-            grid.addView(iv)
+            })
+            tile.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_af_close)
+                setColorFilter(dangerColor)
+                setPadding(dp(3), dp(3), dp(3), dp(3))
+                contentDescription = getString(R.string.remove)
+                background = android.graphics.drawable.GradientDrawable().apply {
+                    shape = android.graphics.drawable.GradientDrawable.RECTANGLE
+                    cornerRadius = 0f
+                    setColor(surfaceColor)
+                    setStroke(dp(1), dangerColor)
+                }
+                isClickable = true
+                isFocusable = true
+                layoutParams = FrameLayout.LayoutParams(dp(18), dp(18), Gravity.TOP or Gravity.END)
+                setOnClickListener { deleteFloatIcon() }
+            })
+            grid.addView(tile)
         }
 
-        val addBtn = TextView(this).apply {
-            text = "+"
-            textSize = 22f
-            gravity = Gravity.CENTER
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.vdm_text))
+        val addBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_plus)
+            setColorFilter(secondaryColor)
+            setPadding(dp(14), dp(14), dp(14), dp(14))
+            contentDescription = getString(R.string.add_game)
             setBackgroundResource(R.drawable.bg_cursor_unselected)
+            isClickable = true
+            isFocusable = true
             layoutParams = GridLayout.LayoutParams().apply {
                 width = dp(52)
                 height = dp(52)
