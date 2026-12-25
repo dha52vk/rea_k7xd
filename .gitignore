@@ -1,9 +1,13 @@
 # Gradle / Android build outputs
-K7XDMapperEngine/.gradle/
-K7XDMapperEngine/.kotlin/
-K7XDMapperEngine/build/
-K7XDMapperEngine/app/build/
-K7XDMapperEngine/app/.cxx/
-K7XDMapperEngine/local.properties
+.gradle/
+.kotlin/
+build/
+app/build/
+app/.cxx/
+local.properties
 *.iml
 .idea/
+
+# Local tool caches / artifacts
+.hallmark/
+graphify-out/
