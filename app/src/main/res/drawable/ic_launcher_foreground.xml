@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- Four architectural 0dp corner brackets (Hallmark Darkroom bone white #EBE6DC) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M30,42V30H42 M66,30H78V42 M78,66V78H66 M42,78H30V66"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFEBE6DC"
+        android:strokeLineCap="square"
+        android:strokeLineJoin="miter" />
+
+    <!-- Negative-axis crosshair arms (-X left, -Y bottom) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M34,54H47 M54,61V74"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFEBE6DC"
+        android:strokeLineCap="square" />
+
+    <!-- Positive-axis arms (+Y north, +X east) in Amber Safelight (#D9923B) -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M54,47V34 M61,54H74"
+        android:strokeWidth="2.5"
+        android:strokeColor="#FFD9923B"
+        android:strokeLineCap="square" />
+
+    <!-- Precision directional arrowheads on +Y and +X (#D9923B) -->
+    <path
+        android:fillColor="#FFD9923B"
+        android:pathData="M54,27L48.5,35.5H59.5Z M81,54L72.5,48.5V59.5Z" />
+
+    <!-- Forged center origin pip (0dp square, #D9923B) -->
+    <path
+        android:fillColor="#FFD9923B"
+        android:pathData="M51,51h6v6h-6z" />
+</vector>

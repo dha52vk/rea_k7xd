@@ -23,7 +23,7 @@
                 android:layout_gravity="center"
                 android:contentDescription="@string/about"
                 android:scaleType="fitCenter"
-                android:src="@mipmap/app_icon_nobg" />
+                android:src="@drawable/ic_axisforge_mark" />
         </FrameLayout>
 
         <LinearLayout
