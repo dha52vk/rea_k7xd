@@ -1361,33 +1361,29 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         grid.removeAllViews()
         val selectedSkin = AppPreferences.getSelectedCursorSkin(this)
         val selectedPath = AppPreferences.getSelectedCursorPath(this)
-        val skins = listOf("↖", "✛", "◈", "▲")
-        skins.forEachIndexed { idx, symbol ->
+        val builtInDrawables = listOf(
+            R.drawable.cursor_default,
+            R.drawable.ic_cursor_amber_dart,
+            R.drawable.ic_cursor_reticle,
+            R.drawable.ic_cursor_inverted
+        )
+        builtInDrawables.forEachIndexed { idx, drawableRes ->
             val isSelected = selectedPath == null && idx == selectedSkin
-            val cell: View = if (idx == 0) {
-                ImageView(this).apply {
-                    setImageResource(R.drawable.cursor_default)
-                    scaleType = ImageView.ScaleType.CENTER_INSIDE
-                    setPadding(dp(10), dp(10), dp(10), dp(10))
+            val cell = ImageView(this).apply {
+                setImageResource(drawableRes)
+                scaleType = ImageView.ScaleType.CENTER_INSIDE
+                setPadding(dp(10), dp(10), dp(10), dp(10))
+                setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
+                layoutParams = GridLayout.LayoutParams().apply {
+                    width = dp(52)
+                    height = dp(52)
+                    setMargins(dp(4), dp(4), dp(4), dp(4))
                 }
-            } else {
-                TextView(this).apply {
-                    text = symbol
-                    textSize = 20f
-                    gravity = Gravity.CENTER
-                    setTextColor(Color.WHITE)
+                setOnClickListener {
+                    AppPreferences.setSelectedCursorPath(this@MainActivity, null)
+                    AppPreferences.setSelectedCursorSkin(this@MainActivity, idx)
+                    setupCursorLibraryGrid(grid)
                 }
-            }
-            cell.setBackgroundResource(if (isSelected) R.drawable.bg_cursor_selected else R.drawable.bg_cursor_unselected)
-            cell.layoutParams = GridLayout.LayoutParams().apply {
-                width = dp(52)
-                height = dp(52)
-                setMargins(dp(4), dp(4), dp(4), dp(4))
-            }
-            cell.setOnClickListener {
-                AppPreferences.setSelectedCursorPath(this@MainActivity, null)
-                AppPreferences.setSelectedCursorSkin(this@MainActivity, idx)
-                setupCursorLibraryGrid(grid)
             }
             grid.addView(cell)
         }

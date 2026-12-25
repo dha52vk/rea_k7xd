@@ -1,0 +1,21 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Amber Safelight Tactical Dart (hotspot 2,2) -->
+    <path
+        android:fillColor="#FFD9923B"
+        android:pathData="M2.5,2.5 L27.5,13.5 L15.5,16.5 L12.5,28.5 Z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FF1A1816"
+        android:strokeLineJoin="miter" />
+    <!-- Bone-white precision spine -->
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M6.5,6.5 L15.2,15.2"
+        android:strokeWidth="1.6"
+        android:strokeColor="#FFEBE6DC"
+        android:strokeLineCap="square" />
+</vector>

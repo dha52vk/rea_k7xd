@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="32dp"
+    android:height="32dp"
+    android:viewportWidth="32"
+    android:viewportHeight="32">
+    <!-- Hallmark Darkroom Precision Arrow (hotspot 2,2) -->
+    <path
+        android:fillColor="#FFEBE6DC"
+        android:pathData="M2.5,2.5 L2.5,26.5 L9.2,20.2 L14.4,29.5 L18.2,27.5 L13.1,18.2 L22.5,18.2 Z"
+        android:strokeWidth="2.2"
+        android:strokeColor="#FF1A1816"
+        android:strokeLineJoin="miter" />
+    <!-- Amber Safelight inner precision accent -->
+    <path
+        android:fillColor="#FFD9923B"
+        android:pathData="M5.2,7.8 L5.2,19.4 L9.2,15.6 L15.4,15.6 Z" />
+</vector>

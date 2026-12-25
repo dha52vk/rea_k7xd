@@ -3792,10 +3792,15 @@ class FloatingOverlayService : Service() {
             val customBmp = customPath?.takeIf { File(it).exists() }?.let { runCatching { BitmapFactory.decodeFile(it) }.getOrNull() }
             if (customBmp != null) {
                 setImageBitmap(customBmp)
-            } else if (skinIdx == 0) {
-                setImageResource(R.drawable.cursor_default)
             } else {
-                setImageBitmap(renderBuiltInCursor(skinIdx, sz))
+                setImageResource(
+                    when (skinIdx) {
+                        1 -> R.drawable.ic_cursor_amber_dart
+                        2 -> R.drawable.ic_cursor_reticle
+                        3 -> R.drawable.ic_cursor_inverted
+                        else -> R.drawable.cursor_default
+                    }
+                )
             }
         }
         val container = FrameLayout(this).apply {
@@ -3820,36 +3825,6 @@ class FloatingOverlayService : Service() {
         cursorIcon = iv
         cursorParams = params
         addViewSafe(container, params)
-    }
-
-    private fun renderBuiltInCursor(skinIdx: Int, sizePx: Int): Bitmap {
-        val sz = sizePx.coerceAtLeast(24)
-        val bmp = Bitmap.createBitmap(sz, sz, Bitmap.Config.ARGB_8888)
-        val c = Canvas(bmp)
-        val fill = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE; style = Paint.Style.FILL }
-        val stroke = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = 0xFF1565C0.toInt(); style = Paint.Style.STROKE; strokeWidth = 3f }
-        val mid = sz / 2f
-        when (skinIdx) {
-            1 -> {
-                c.drawLine(mid, 2f, mid, sz - 2f, stroke)
-                c.drawLine(2f, mid, sz - 2f, mid, stroke)
-                c.drawCircle(mid, mid, sz * 0.14f, fill)
-            }
-            2 -> {
-                val p = Path().apply {
-                    moveTo(mid, 2f); lineTo(sz - 2f, mid); lineTo(mid, sz - 2f); lineTo(2f, mid); close()
-                }
-                c.drawPath(p, fill); c.drawPath(p, stroke)
-            }
-            else -> {
-                val p = Path().apply {
-                    moveTo(2f, 2f); lineTo(sz * 0.85f, sz * 0.45f); lineTo(sz * 0.45f, sz * 0.55f); lineTo(sz * 0.35f, sz * 0.9f); close()
-                }
-                fill.color = 0xFF00E5FF.toInt()
-                c.drawPath(p, fill); c.drawPath(p, stroke)
-            }
-        }
-        return bmp
     }
 
     private fun updateCursorPosition(x: Int, y: Int, visible: Boolean) {
