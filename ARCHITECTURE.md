@@ -1,12 +1,12 @@
-# Kiến trúc hệ thống AxisForge
+# AxisForge System Architecture
 
-Tài liệu này mô tả kiến trúc hai tiến trình, các luồng dữ liệu chính và trách nhiệm của từng class trong project **AxisForge** (`com.dha.axisforge`).
+This document describes the two-process architecture, core runtime data flows, and class responsibilities of **AxisForge** (`com.dha.axisforge`, v1.0.1).
 
 ---
 
-## 1. Tổng quan kiến trúc hai tiến trình (Two-Process Architecture)
+## 1. Two-Process Architecture
 
-AxisForge tách biệt hoàn toàn lớp giao diện/quản lý cấu hình (chạy quyền ứng dụng thường) và lớp đọc ngoại vi/tiêm cảm ứng (chạy trong tiến trình đặc quyền của **Shizuku** với quyền shell/UID 2000). Hai tiến trình giao tiếp qua AIDL (`IVDMapperService.aidl`).
+AxisForge separates the standard Android UI/configuration process from the privileged input/injection process running under **Shizuku** (`shell` / UID 2000). The two processes communicate exclusively through AIDL (`IVDMapperService.aidl`).
 
 ```mermaid
 flowchart LR
@@ -16,6 +16,7 @@ flowchart LR
         SSM["ShizukuServiceManager"]
         AP["AppPreferences"]
         GM["GraphicsManagers"]
+        LOM["LaunchOptionsManager"]
     end
 
     subgraph Shizuku["Shizuku Process (:vdmaper_service)"]
@@ -34,6 +35,8 @@ flowchart LR
     MA --> GM
     MA --> SSM
     FOS --> AP
+    FOS --> GM
+    FOS --> LOM
     FOS --> SSM
     SSM -->|"AIDL (IVDMapperService)"| SVC
     DEV -->|"EVIOCGRAB + epoll"| SO
@@ -48,100 +51,118 @@ flowchart LR
 
 ---
 
-## 2. Luồng xử lý chính (Core Data Flows)
+## 2. Core Data Flows
 
-### 2.1. Luồng Input → Multi-Touch
-1. `libaxisforge_input.so` (`vdmaper_input.cpp`) quét các thiết bị `/dev/input/event*`, chỉ chiếm quyền (`EVIOCGRAB`) các thiết bị chuột/bàn phím ngoại vi thực thụ.
-2. Vòng lặp đọc sự kiện đẩy dữ liệu lên Java/Kotlin qua `NativeInputGrabber.onNativeInputEvent(channel, p2, p3, p4)`:
-   - `channel 0, 1`: sự kiện `evdev` thô (`type`, `code`, `value`).
-   - `channel 2`: gộp batch delta di chuyển chuột (`dx`, `dy`, `count`).
-   - `channel 3`: thay đổi trạng thái thiết bị (active/inactive).
-   - `channel 4`: keep-alive.
-3. `VDMapperServiceImpl` nhận sự kiện, chuẩn hóa mã phím qua `EvdevKeyMapper`, sau đó phân phối đến bộ xử lý tương ứng:
-   - Nút Tap / Hold / Swipe & Release Tap.
-   - Joystick WASD (smoothness, random offset, opposite cancellation, `SHIFT+WASD`).
-   - FPS Look (aim pointer, sensitivity X/Y, resistance X/Y, edge reset).
-   - Virtual Mouse cursor & click.
-   - Macro Engine (`MacroEngine`) chạy kịch bản trên luồng riêng.
-4. `MultiTouchInjector` quản lý hàng đợi cảm ứng bất đồng bộ, ánh xạ `pointerId` logic sang `compactId` (0..9) và gọi `InputManager.injectInputEvent` qua reflection để phát `MotionEvent`.
+### 2.1. Input to Multi-Touch Pipeline
 
-### 2.2. Typing Mode & Hot-Reload ngoại vi
-- Khi người dùng mở bàn phím ảo để nhập liệu (ví dụ sửa macro, đổi tên mapping), app gọi `setTypingMode(true)` qua AIDL; native layer gọi `ioctl(fd, EVIOCGRAB, 0)` trên bàn phím để trả phím lại cho Android. Khi đóng nhập liệu, `setTypingMode(false)` sẽ `EVIOCGRAB` lại.
-- Khi cắm/rút chuột hoặc bàn phím USB OTG/Bluetooth, cả `MainActivity` (qua `InputManager.InputDeviceListener`) và native layer đều cập nhật trạng thái thiết bị ngoại vi.
+1. `libaxisforge_input.so` (`app/src/main/cpp/vdmaper_input.cpp`) scans `/dev/input/event*` and grabs (`EVIOCGRAB`) only real external keyboard and mouse devices.
+2. The `epoll` event loop forwards events to Kotlin via `NativeInputGrabber.onNativeInputEvent(channel, p2, p3, p4)`:
+   - `channel 0, 1`: raw `evdev` events (`type`, `code`, `value`).
+   - `channel 2`: coalesced mouse delta batches (`dx`, `dy`, `count`) throttled by polling rate.
+   - `channel 3`: device state changes (connected/disconnected).
+   - `channel 4`: keep-alive heartbeat.
+3. `VDMapperServiceImpl` normalizes keycodes via `EvdevKeyMapper` and dispatches them to the active handlers:
+   - Tap, Hold, Swipe, Auto Tap, Release Tap, and Radial Skill Wheel.
+   - WASD Joystick (smoothness, random offset, opposite-key cancellation, `SHIFT+WASD`).
+   - FPS Look (aim pointer, X/Y sensitivity, X/Y resistance, edge reset, and cursor reappear position: screen center vs. last hidden position).
+   - Virtual Mouse cursor and click handling.
+   - `MacroEngine` script execution on a dedicated background thread.
+4. Physical touchscreen contact detection tracks active finger touches; when fingers lift, held mapped inputs are re-emitted and the FPS look pointer is cleanly reset to center.
+5. `MultiTouchInjector` maintains an asynchronous touch queue, maps logical `pointerId` values to compact slots (`0..9`), and invokes `InputManager.injectInputEvent` via reflection.
 
-### 2.3. Overlay & Android 12–15 Untrusted Touch
-- Trên Android 12+, hệ thống chặn thao tác xuyên qua nhiều cửa sổ overlay nếu tổng độ mờ (opacity) vượt ngưỡng.
-- `FloatingOverlayService` gộp toàn bộ các lớp click-through (`hints`, `crosshair`, `fpsBadge`, `toast`) vào **một cửa sổ HUD duy nhất** (`AF-HUD`) với opacity được giới hạn an toàn để luôn đảm bảo click-through.
-- Nút floating điều khiển menu tự động lưu vị trí, trạng thái hiện/ẩn và tự thu gọn nửa nút vào mép màn hình sau một khoảng thời gian không thao tác.
+### 2.2. Typing Mode & Peripheral Hot-Reload
 
-### 2.4. Lưu trữ & Đồng bộ cấu hình
-- `AppPreferences` lưu danh sách game, mapping slot, tùy chọn đồ họa/màu và cài đặt ứng dụng.
-- `KeyMapProfile` và `KeyPositionManager` chuyển đổi giữa dữ liệu cấu hình trên UI/editor và JSON profile gửi sang `VDMapperServiceImpl` thông qua `IVDMapperService.startService(profileJson, width, height)` hoặc `updateProfile(profileJson)`.
+- When the user enters text input (for example, editing a macro script or renaming a slot), the app calls `setTypingMode(true)` over AIDL. The native layer issues `ioctl(fd, EVIOCGRAB, 0)` on keyboards to release events back to Android. Exiting text input calls `setTypingMode(false)` to re-grab.
+- Connecting or disconnecting USB OTG / Bluetooth devices updates both `MainActivity` (via `InputManager.InputDeviceListener`) and the native `epoll` loop.
+
+### 2.3. Single-Window Overlay & Android 12–15 Untrusted Touch
+
+- Android 12+ blocks touches passing through stacked overlay windows if combined opacity exceeds the system threshold.
+- `FloatingOverlayService` consolidates all click-through elements into a single `AF-HUD` window: key hints, crosshair, toast banner, and the unified **Mapping name | FPS** divided status bar (`hudStatusBar`).
+- The floating control bubble persists its position ratios and hidden state, and auto-tucks halfway into the screen edge when idle.
+
+### 2.4. Per-Game Launch Options Lifecycle
+
+- Per-game settings (`AppPreferences.LaunchOptions`) are configured from each game's options menu (`MainActivity.showLaunchOptionsDialog`).
+- On game entry (`FloatingOverlayService.setInGame(true)`), `LaunchOptionsManager.apply()` backs up each setting's original system value individually (defaulting missing/`null` animation scales to `"1.0"` and flushing synchronously with `commit()`), then applies enabled tweaks over Shizuku:
+  - Auto-brightness (`screen_brightness_mode = 0`)
+  - Do Not Disturb (cascading `cmd notification set_dnd on` → `priority` → `alarms` → `settings put global zen_mode 1`, verified via `zen_mode`)
+  - Background memory cleanup (`am kill-all`)
+  - Heads-up notifications (`heads_up_notifications_enabled = 0`)
+  - Game Performance Mode on Android 12+ (`cmd game mode performance <pkg>`)
+  - System animation scales (`window_animation_scale`, `transition_animation_scale`, `animator_duration_scale = 0`, `;`-separated)
+- On game exit (`setInGame(false)`) or service teardown (`onDestroy()`), `LaunchOptionsManager.restore()` restores every backed-up setting and clears backup keys. Inside `onDestroy()`, restore runs on a detached daemon thread (`AF-LaunchRestore`) so `bgExecutor.shutdownNow()` cannot cancel it.
+
+### 2.5. Persistence & Profile Synchronization
+
+- `AppPreferences` stores the game list, mapping slots, Darkroom theme/language/orientation settings, overlay preferences (including `show_mapping_name` and `show_fps`), graphics configs, and per-game launch options in `SharedPreferences`.
+- `KeyMapProfile` and `KeyPositionManager` translate between UI/editor state and JSON payloads pushed to `VDMapperServiceImpl` via `startService(profileJson, width, height)` or `updateProfile(profileJson)`.
 
 ---
 
-## 3. Mô tả chi tiết các nhóm Class
+## 3. Class & Module Reference
 
 ### 3.1. UI & Overlay Service (`com.dha.axisforge`, `com.dha.axisforge.ui.overlay`)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `MainActivity` | Màn hình chính hỗ trợ 2 layout: danh sách dọc (portrait, có padding tránh status bar via `WindowInsets`) và carousel arcade console ngang (landscape, điều khiển D-Pad/WASD/ESC/ENTER, ẩn status bar). Quản lý quyền (Overlay/Shizuku/Notification/Battery), thiết bị ngoại vi, khóa hướng màn hình khi đang mở app (mở khóa ở `onStop`), và các dialog Midnight Cobalt (Mapping Slots, Nhập/Xuất JSON, Đồ họa, Chỉnh màu, Độ phân giải, Cài đặt, Xác nhận xóa). |
-| `FloatingOverlayService` | Foreground service quản lý nút nổi (floating bubble), menu nhanh, trình sửa nút kéo thả (editor canvas, double-tap thêm nút tap, thanh công cụ kéo được), key palette đa ngôn ngữ, dialog danh sách mapping (tạo mới, nhân bản, đổi tên, xóa 2 bước), cửa sổ `AF-HUD` click-through và vòng lặp poll trạng thái từ `VDMapperServiceImpl`. |
-| `OverlayKeyView` | Custom view vẽ từng widget phím ánh xạ trên màn hình editor (vòng tròn tap/hold/swipe, joystick, icon crosshair cho FPS Look, macro, radial, release tap, viền mảnh). |
-| `ExpandSidebarButton` | Nút thu gọn/mở rộng thanh bên. |
-| `GameListScrollbar` | Thanh cuộn tùy chỉnh cho danh sách game. |
-| `NavigationTabsLayout` / `NavigationTabView` | Thành phần tab điều hướng tùy chỉnh. |
-| `OutlinedTextView` | `TextView` hỗ trợ vẽ viền chữ để dễ đọc trên nền game. |
+| `MainActivity` | Dual-orientation launcher built with Hallmark Darkroom UI (`0dp` geometry, `1dp` hairline rules, Amber Safelight accent): Collector's Sheet Portrait list (with `WindowInsets` padding) and Contact Strip Landscape console carousel (D-Pad/WASD/Enter/Esc navigation with keycap hints). Manages permissions (Overlay, Shizuku, Notifications, Battery), peripheral status, orientation locking, and dialogs (Mapping Slots with 2-tier action layout, Import/Export JSON, Graphics, Color, Resolution, Launch Options, Settings, About, Delete confirmation). |
+| `FloatingOverlayService` | Foreground service managing the floating bubble, quick menu, drag-and-drop key editor (double-tap to add Tap key, draggable palette), localized mapping switcher (`showMappingListDialog`), engine settings dialog (including `Show mapping name` toggle), crosshair live-preview editor, unified `AF-HUD` (`Mapping name \| FPS`), and lifecycle hooks for display color and launch options. |
+| `OverlayKeyView` | Custom view rendering mapped widgets on the editor canvas (tap/hold/swipe circles, joystick, FPS crosshair, macro, radial, release tap). |
+| `ExpandSidebarButton` | Custom sidebar expand/collapse button. |
+| `GameListScrollbar` | Custom scrollbar bound to the app picker list. |
+| `NavigationTabsLayout` / `NavigationTabView` | Custom navigation tab components. |
+| `OutlinedTextView` | `TextView` with stroked text rendering for readability over game frames. |
 
-### 3.2. Models & Persistence (`com.dha.axisforge.model`, root)
+### 3.2. Models & Persistence (`com.dha.axisforge.model`, root package)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `AppPreferences` | Singleton quản lý `SharedPreferences`: danh sách game, slot mapping (tạo/nhân bản/đổi tên/xóa/giới hạn tối đa), theme, ngôn ngữ, hướng màn hình, trạng thái floating bubble, hints, cờ diagnostics, cấu hình texture/color/resolution. Chứa data class: `GameEntry`, `ResolutionPreset`, `TextureSettings`, `ColorSettings`. |
-| `ConfigModels.kt` | Định nghĩa mô hình dữ liệu ánh xạ và enum hành động: `KeyActionType`, `MappedKey`, `FpsCameraConfig`, `JoystickConfig`, `VirtualMouseConfig`, `AutoTapConfig`, `MacroConfig`, `RadialConfig`, `ReleaseTapConfig`, `CrosshairConfig`. |
-| `KeyMapProfile` | Gói toàn bộ cấu hình profile của một slot (từ `ConfigModels`) và cung cấp serialize/deserialize JSON gửi cho engine. |
-| `KeyPositionManager` | Quản lý tọa độ phần trăm/pixel, kích thước (`sizeRatio`) và danh sách `KeyPosition` giữa editor và file JSON nhập/xuất. |
+| `AppPreferences` | Singleton managing `SharedPreferences` for games, mapping slots (create/duplicate/rename/delete/limit), theme, language, orientation, floating icon, hints, diagnostics, graphics/color/resolution, `show_mapping_name`, `show_fps`, and `LaunchOptions`. Holds data classes: `GameEntry`, `ResolutionPreset`, `TextureSettings`, `ColorSettings`, `LaunchOptions`. |
+| `ConfigModels.kt` | Data models and enums for keymapping entities: `KeyActionType`, `MappedKey`, `FpsCameraConfig` (including `cursorRestoreMode`), `JoystickConfig`, `VirtualMouseConfig`, `AutoTapConfig`, `MacroConfig`, `RadialConfig`, `ReleaseTapConfig`, `CrosshairConfig`. |
+| `KeyMapProfile` | Aggregates a slot's full configuration and handles JSON serialization/deserialization for the engine. |
+| `KeyPositionManager` | Manages percentage/pixel coordinates, `sizeRatio`, and `KeyPosition` entries across the editor and JSON import/export. |
 
 ### 3.3. IPC & Privileged Service (`aidl`, `com.dha.axisforge.service`)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `IVDMapperService.aidl` | Giao diện IPC giữa app và tiến trình Shizuku. Các nhóm phương thức: vòng đời (`startService`, `stopService`, `isActive`, `destroy`), cập nhật profile/màn hình (`updateProfile`, `updateScreenSize`, `updateDisplayId`), điều khiển input (`updateVirtualMouse`, `moveVirtualMouse`, `injectVirtualMouseClick`, `injectFpsCamera`, `updateJoystick`, `releaseJoystick`, `setFpsMode`, `setTypingMode`, `setMapperPaused`, `setInputDisabled`), bắt phím thô (`beginRawKeyCapture`, `takeCapturedRawKey`, `cancelRawKeyCapture`), đọc trạng thái đóng gói (`takeVirtualMouseStatePacked`, `takeControlEventsPacked`), shell & diagnostics (`executeCommand`, `setSupportDiagnosticsEnabled`, `getSupportDiagnosticsSnapshot`). |
-| `ShizukuServiceManager` | Quản lý kiểm tra cài đặt/trạng thái chạy/quyền Shizuku, bind/unbind `UserService` (`VDMapperServiceImpl` với suffix `vdmaper_service`), giữ tham chiếu `IVDMapperService` và thông báo listener kết nối. |
-| `VDMapperServiceImpl` | Trung tâm điều phối chạy trong tiến trình Shizuku: giữ instance `NativeInputGrabber`, `MultiTouchInjector`, `MacroEngine`; xử lý toàn bộ logic mapping phím, chuột ảo, FPS Look, Joystick, switch mapping, ẩn/hiện overlay, foreground package detection và thực thi lệnh shell. |
-| `MultiTouchInjector` | Bộ tiêm cảm ứng đa điểm bất đồng bộ: quản lý slot ngón tay, cấp phát/thu hồi `compactId`, tạo `MotionEvent` và gọi `InputManager.injectInputEvent` qua reflection. |
+| `IVDMapperService.aidl` | IPC contract between the app process and Shizuku `UserService`: lifecycle (`startService`, `stopService`, `isActive`, `destroy`), profile/screen updates (`updateProfile`, `updateScreenSize`, `updateDisplayId`), input control (`updateVirtualMouse`, `moveVirtualMouse`, `injectVirtualMouseClick`, `injectFpsCamera`, `updateJoystick`, `releaseJoystick`, `setFpsMode`, `setTypingMode`, `setMapperPaused`, `setInputDisabled`), raw key capture (`beginRawKeyCapture`, `takeCapturedRawKey`, `cancelRawKeyCapture`), packed state polling (`takeVirtualMouseStatePacked`, `takeControlEventsPacked`), shell execution (`executeCommand`), and diagnostics. |
+| `ShizukuServiceManager` | Checks Shizuku installation/running/permission state, binds/unbinds `VDMapperServiceImpl` (`:vdmaper_service`), exposes `executeShell()`, and notifies connection listeners. |
+| `VDMapperServiceImpl` | Orchestrator running inside Shizuku: owns `NativeInputGrabber`, `MultiTouchInjector`, and `MacroEngine`; handles key mapping, virtual mouse, FPS Look, Joystick, physical touch recovery, mapping switching, foreground app detection, and shell execution. |
+| `MultiTouchInjector` | Asynchronous multi-touch injector managing finger slots, `compactId` allocation (`0..9`), `MotionEvent` synthesis, and reflection calls to `InputManager.injectInputEvent`. |
 
 ### 3.4. Input & Macro Engine (`com.dha.axisforge.engine`)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `EvdevKeyMapper` | Bảng ánh xạ & chuẩn hóa tên phím/nút chuột giữa Linux `evdev` code (`KEY_*`, `BTN_*`, `SCROLL_*`) và nhãn hiển thị ngắn trên UI. |
-| `MacroEngine` | Parser và executor kịch bản macro chạy trên luồng nền, giao tiếp với `VDMapperServiceImpl` qua `Callback` (`tapPoints`, `swipePoints`, `keyDown`, `keyUp`, `mouseAction`, `switchMapping`). Hỗ trợ `loop [n] ... endloop` (lặp vô hạn đến khi nhả nếu `n = 0`), `onrelease` tách nhánh chạy khi nhả phím và `sleepInterruptible`. |
+| `EvdevKeyMapper` | Maps and normalizes key/button names between Linux `evdev` codes (`KEY_*`, `BTN_*`, `SCROLL_*`) and concise UI labels. |
+| `MacroEngine` | Parser and background-thread executor for the Macro DSL (`tap`, `swipe`, `sleep`, `mouse`, `swmap`, `keydown`, `keyup`, `loop [n] ... endloop`, `onrelease`) communicating via `Callbacks`. |
 
-### 3.5. Native Layer (`cpp` + JNI)
+### 3.5. Native Layer (`app/src/main/cpp` + JNI)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `vdmaper_input.cpp` (`libaxisforge_input.so`) | Mã nguồn C++17 biên dịch bằng CMake/NDK (`arm64-v8a`). Trong `JNI_OnLoad` gọi `RegisterNatives` cho `NativeInputGrabber` (`startGrab`, `stopGrab`, `nativeSetTypingMode`, `nativeSetPollingRate`) và `NativeGate` (`q0`, `q1`, `q2`, ...). Thực hiện mở `/dev/input/event*`, `EVIOCGRAB`, đọc sự kiện, gộp delta chuột theo polling rate và nhả/chiếm lại bàn phím khi đổi typing mode. |
-| `NativeInputGrabber` | Lớp cầu nối JNI nạp `libaxisforge_input.so`, cung cấp `start()`, `stop()`, `setTypingMode()`, `setPollingRate()` và chuyển callback `onNativeInputEvent` về `Listener` trong `VDMapperServiceImpl`. |
-| `NativeGate` | Lớp giữ các hàm native gate (`q0`, `q1`, `q2`, ...) được đăng ký từ `JNI_OnLoad`. |
+| `vdmaper_input.cpp` (`libaxisforge_input.so`) | C++17 native library built via CMake/NDK (`arm64-v8a`). `JNI_OnLoad` registers native methods for `NativeInputGrabber` (`startGrab`, `stopGrab`, `nativeSetTypingMode`, `nativeSetPollingRate`) and `NativeGate`. Manages `/dev/input/event*` discovery, `EVIOCGRAB`, `epoll` reads, mouse delta batching, and typing-mode keyboard release/re-grab. |
+| `NativeInputGrabber` | JNI bridge loading `libaxisforge_input.so`, exposing `start()`, `stop()`, `setTypingMode()`, `setPollingRate()`, and forwarding `onNativeInputEvent` to `VDMapperServiceImpl`. |
+| `NativeGate` | Declares native gate methods registered in `JNI_OnLoad`. |
 
-### 3.6. Graphics & Diagnostics (`com.dha.axisforge.graphics`)
+### 3.6. Graphics, Launch Options & Diagnostics (`com.dha.axisforge.graphics`)
 
-| Class / File | Trách nhiệm chính |
+| Class / File | Responsibility |
 | --- | --- |
-| `ResolutionDpiManager` | Áp dụng và khôi phục độ phân giải màn hình & DPI tùy chỉnh qua lệnh shell. |
-| `AngleTextureManager` | Quản lý thiết lập giảm độ phân giải đồ họa / texture LOD qua ANGLE (nếu thiết bị hỗ trợ). |
-| `DisplayColorManager` | Áp dụng các thông số màu sắc (Saturation, Contrast, Hue) cho màn hình game. |
-| `FpsMonitor` | Theo dõi và tính toán FPS thực tế để hiển thị trên FPS badge ở lớp `AF-HUD`. |
-| `DiagnosticsLogger` | Ghi log chẩn đoán (debug mode) và hỗ trợ xuất `debug.txt`. |
+| `LaunchOptionsManager` | Applies and safely restores per-game system tweaks over Shizuku with per-key `SharedPreferences` backups and verification fallbacks. |
+| `ResolutionDpiManager` | Applies and resets custom display resolution and DPI via Shizuku shell. |
+| `AngleTextureManager` | Configures ANGLE texture LOD and resolution downscaling on supported devices. |
+| `DisplayColorManager` | Applies and resets display color transforms (Saturation, Contrast, Hue). |
+| `FpsMonitor` | Samples target game frame rate for the `AF-HUD` status bar. |
+| `DiagnosticsLogger` | Collects debug-mode diagnostic logs and exports `debug.txt`. |
 
 ---
 
-## 4. Lưu ý kỹ thuật & Bảo trì
+## 4. Maintenance Notes
 
-1. **Giữ nguyên transaction code AIDL**: Các số `= N` trong `IVDMapperService.aidl` là hợp đồng IPC giữa app và UserService; không đổi thứ tự hoặc số ID nếu không rebuild đồng bộ cả hai phía.
-2. **Bảo toàn logic FPS Look**: Các hàm `handleFpsMouseDelta`, `ensureAimDown`, `liftAimPointer` và nhánh `if (fpsMode && cfg.enabled)` trong `VDMapperServiceImpl.kt` đã được cân chỉnh ổn định trên thiết bị thật; tránh chỉnh sửa khi xử lý bug không liên quan.
-3. **Không dùng `adb uninstall` khi test**: Luôn cập nhật bằng `adb install -r` để tránh mất dữ liệu mapping slot của người dùng.
-4. **Quy tắc Git Commit**: Theo [AGENTS.md](./AGENTS.md), mỗi bug fix, tính năng hoặc thay đổi độc lập phải được commit thành một commit riêng biệt.
+1. **Keep AIDL transaction codes intact**: Explicit `= N` IDs in `IVDMapperService.aidl` are a binary IPC contract between app and `UserService`; never reorder or renumber them without rebuilding both sides together.
+2. **Protect tuned FPS Look logic**: `handleFpsMouseDelta`, `ensureAimDown`, `liftAimPointer`, and the `if (fpsMode && cfg.enabled)` path in `VDMapperServiceImpl.kt` are tuned on real hardware; avoid modifying them for unrelated fixes.
+3. **Never use `adb uninstall` when testing**: Always update with `adb install -r` to retain saved mapping slots.
+4. **Atomic Git commits**: Per [AGENTS.md](./AGENTS.md), commit each independent bug fix, feature, or refactor as its own commit.
