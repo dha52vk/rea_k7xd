@@ -4,14 +4,13 @@
     android:layout_height="wrap_content"
     android:orientation="vertical">
 
-    <!-- Unified Appearance Card (Theme · Orientation · Language) -->
+    <!-- Unified Appearance Section (Theme · Orientation · Language) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingTop="4dp"
+        android:paddingBottom="16dp">
 
         <TextView
             android:layout_width="match_parent"
@@ -227,14 +226,18 @@
         </LinearLayout>
     </LinearLayout>
 
-    <!-- Unified Overlay Controls Card (Cursor · Floating Icon) -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/af_stroke" />
+
+    <!-- Unified Overlay Controls Section (Cursor · Floating Icon) -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:layout_marginBottom="12dp"
-        android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingTop="16dp"
+        android:paddingBottom="16dp">
 
         <TextView
             android:layout_width="match_parent"
@@ -415,13 +418,18 @@
             android:useDefaultMargins="false" />
     </LinearLayout>
 
-    <!-- Diagnostics Card -->
+    <View
+        android:layout_width="match_parent"
+        android:layout_height="1dp"
+        android:background="@color/af_stroke" />
+
+    <!-- Diagnostics Section -->
     <LinearLayout
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
-        android:background="@drawable/bg_af_card"
         android:orientation="vertical"
-        android:padding="16dp">
+        android:paddingTop="16dp"
+        android:paddingBottom="4dp">
 
         <androidx.appcompat.widget.SwitchCompat
             android:id="@+id/debugModeSwitch"

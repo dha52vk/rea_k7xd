@@ -15,7 +15,7 @@
         <FrameLayout
             android:layout_width="56dp"
             android:layout_height="56dp"
-            android:background="@drawable/bg_logo_ring">
+            android:background="@drawable/bg_af_card">
 
             <ImageView
                 android:layout_width="44dp"
