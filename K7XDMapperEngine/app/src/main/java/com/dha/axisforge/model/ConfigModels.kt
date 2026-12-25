@@ -95,7 +95,8 @@ data class FpsCameraConfig(
     val resistanceRatio: Float = 0.5f,
     val edgeResetMode: Int = 0,
     val mousePollingRate: Int = 250,
-    val resistanceRatioY: Float = 0.0f
+    val resistanceRatioY: Float = 0.0f,
+    val cursorRestoreMode: Int = 0
 ) : Parcelable {
 
     fun toJson(): JSONObject = JSONObject().apply {
@@ -116,6 +117,7 @@ data class FpsCameraConfig(
         put("edgeResetEnabled", edgeResetMode != 0)
         put("edgeResetMode", edgeResetMode)
         put("mousePollingRate", mousePollingRate)
+        put("cursorRestoreMode", cursorRestoreMode)
     }
 
     override fun describeContents(): Int = 0
@@ -135,6 +137,7 @@ data class FpsCameraConfig(
         dest.writeInt(edgeResetMode)
         dest.writeInt(mousePollingRate)
         dest.writeFloat(resistanceRatioY)
+        dest.writeInt(cursorRestoreMode)
     }
 
     companion object {
@@ -162,7 +165,8 @@ data class FpsCameraConfig(
                 resistanceRatio = resistX,
                 edgeResetMode = edgeMode,
                 mousePollingRate = json.optInt("mousePollingRate", 250),
-                resistanceRatioY = resistY
+                resistanceRatioY = resistY,
+                cursorRestoreMode = json.optInt("cursorRestoreMode", 0).coerceIn(0, 1)
             )
         }
 
@@ -182,7 +186,8 @@ data class FpsCameraConfig(
                 resistanceRatio = source.readFloat(),
                 edgeResetMode = source.readInt(),
                 mousePollingRate = source.readInt(),
-                resistanceRatioY = source.readFloat()
+                resistanceRatioY = source.readFloat(),
+                cursorRestoreMode = source.readInt()
             )
 
             override fun newArray(size: Int): Array<FpsCameraConfig?> = arrayOfNulls(size)

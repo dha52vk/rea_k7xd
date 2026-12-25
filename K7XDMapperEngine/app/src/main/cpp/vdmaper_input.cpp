@@ -57,6 +57,7 @@ static InputDeviceEntry g_devices[MAX_INPUT_DEVICES];
 static int g_device_count = 0;
 static int g_mouse_count = 0;
 static int g_keyboard_count = 0;
+static int g_touch_fd = -1;
 
 static bool test_bit(int bit, const uint8_t* array) {
     return (array[bit / 8] & (1u << (bit % 8))) != 0;
@@ -107,7 +108,7 @@ static void* reader_thread_func(void* /*arg*/) {
     int total = g_device_count;
     int mice = g_mouse_count;
     int kbds = g_keyboard_count;
-    struct pollfd fds[MAX_INPUT_DEVICES];
+    struct pollfd fds[MAX_INPUT_DEVICES + 1];
     int devTypes[MAX_INPUT_DEVICES];
     for (int i = 0; i < total; ++i) {
         fds[i].fd = g_devices[i].fd;
@@ -115,16 +116,28 @@ static void* reader_thread_func(void* /*arg*/) {
         fds[i].revents = 0;
         devTypes[i] = g_devices[i].type;
     }
+    int touchIdx = -1;
+    int pollCount = total;
+    if (g_touch_fd >= 0) {
+        touchIdx = total;
+        fds[touchIdx].fd = g_touch_fd;
+        fds[touchIdx].events = POLLIN;
+        fds[touchIdx].revents = 0;
+        pollCount = total + 1;
+    }
     jobject callbackObj = g_grabber_obj;
     jmethodID callbackMid = g_callback_mid;
     pthread_mutex_unlock(&g_mutex);
 
-    LOGI("Input reader thread started, polling %d devices", total);
+    LOGI("Input reader thread started, polling %d devices (touch=%d)", total, touchIdx >= 0 ? 1 : 0);
     LOGI("Input thread: %d mouse devices (0..%d), %d keyboard devices (%d..%d)",
          mice, mice > 0 ? mice - 1 : 0, kbds, mice, total > mice ? total - 1 : mice);
 
     MouseBatchState mouseBatch[MAX_INPUT_DEVICES] = {};
     int64_t lastKeepAliveNs = monotonic_now_ns();
+    bool physTouchDown = false;
+    bool seenBtnTouch = false;
+    int activeMtSlots = 0;
 
     auto emitEvent = [&](jint p1, jint p2, jint p3, jint p4) {
         env->CallVoidMethod(callbackObj, callbackMid, p1, p2, p3, p4);
@@ -155,7 +168,7 @@ static void* reader_thread_func(void* /*arg*/) {
     };
 
     while (!g_stop_requested) {
-        int pollRet = poll(fds, static_cast<nfds_t>(total), 1);
+        int pollRet = poll(fds, static_cast<nfds_t>(pollCount), 1);
         int hz = g_polling_rate_hz;
 
         if (pollRet > 0) {
@@ -241,6 +254,45 @@ static void* reader_thread_func(void* /*arg*/) {
                     fds[i].revents = 0;
                 }
             }
+
+            // Passive touchscreen listener (never grabbed)
+            if (touchIdx >= 0 && fds[touchIdx].fd >= 0) {
+                if ((fds[touchIdx].revents & (POLLERR | POLLHUP | POLLNVAL)) != 0) {
+                    fds[touchIdx].fd = -1;
+                    fds[touchIdx].revents = 0;
+                } else if ((fds[touchIdx].revents & POLLIN) != 0) {
+                    while (!g_stop_requested) {
+                        ssize_t bytesRead = read(fds[touchIdx].fd, events, sizeof(events));
+                        if (bytesRead < 0) {
+                            if (errno == ENODEV) fds[touchIdx].fd = -1;
+                            break;
+                        }
+                        if (bytesRead == 0) break;
+                        int count = static_cast<int>(bytesRead / static_cast<ssize_t>(sizeof(struct input_event)));
+                        for (int e = 0; e < count; ++e) {
+                            const struct input_event& ev = events[e];
+                            if (ev.type == EV_KEY && ev.code == BTN_TOUCH) {
+                                seenBtnTouch = true;
+                                bool nowDown = (ev.value != 0);
+                                if (nowDown != physTouchDown) {
+                                    physTouchDown = nowDown;
+                                    emitEvent(5, 0, 0, nowDown ? 1 : 0);
+                                }
+                            } else if (!seenBtnTouch && ev.type == EV_ABS && ev.code == ABS_MT_TRACKING_ID) {
+                                if (ev.value >= 0) ++activeMtSlots;
+                                else if (activeMtSlots > 0) --activeMtSlots;
+                            } else if (!seenBtnTouch && ev.type == EV_SYN && ev.code == SYN_REPORT) {
+                                bool nowDown = (activeMtSlots > 0);
+                                if (nowDown != physTouchDown) {
+                                    physTouchDown = nowDown;
+                                    emitEvent(5, 0, 0, nowDown ? 1 : 0);
+                                }
+                            }
+                        }
+                    }
+                    fds[touchIdx].revents = 0;
+                }
+            }
         }
 
         int64_t nowNs = monotonic_now_ns();
@@ -287,6 +339,10 @@ static void ungrab_and_close_all_locked() {
     g_device_count = 0;
     g_mouse_count = 0;
     g_keyboard_count = 0;
+    if (g_touch_fd >= 0) {
+        close(g_touch_fd);
+        g_touch_fd = -1;
+    }
 }
 
 static jint native_startGrab(JNIEnv* env, jobject thiz) {
@@ -316,6 +372,29 @@ static jint native_startGrab(JNIEnv* env, jobject thiz) {
             continue;
         }
 
+        char devName[128] = {};
+        if (ioctl(fd, EVIOCGNAME(sizeof(devName)), devName) >= 0) {
+            for (char* p = devName; *p != '\0'; ++p) {
+                if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + ('a' - 'A'));
+            }
+        }
+
+        // Open real physical touchscreen read-only (never EVIOCGRAB) to detect finger touches
+        if (g_touch_fd < 0 &&
+            strstr(devName, "virtual") == nullptr &&
+            strstr(devName, "uinput") == nullptr) {
+            uint8_t tEvBits[(EV_MAX + 7) / 8] = {};
+            uint8_t tAbsBits[(ABS_MAX + 7) / 8] = {};
+            if (ioctl(fd, EVIOCGBIT(0, sizeof(tEvBits)), tEvBits) >= 0 &&
+                test_bit(EV_ABS, tEvBits) &&
+                ioctl(fd, EVIOCGBIT(EV_ABS, sizeof(tAbsBits)), tAbsBits) >= 0 &&
+                test_bit(ABS_MT_POSITION_X, tAbsBits)) {
+                g_touch_fd = fd;
+                LOGI("Monitoring physical touchscreen: %s (fd=%d)", path, fd);
+                continue;
+            }
+        }
+
         struct input_id id {};
         if (ioctl(fd, EVIOCGID, &id) < 0 ||
             (id.bustype != BUS_USB && id.bustype != BUS_BLUETOOTH)) {
@@ -323,19 +402,13 @@ static jint native_startGrab(JNIEnv* env, jobject thiz) {
             continue;
         }
 
-        char devName[128] = {};
-        if (ioctl(fd, EVIOCGNAME(sizeof(devName)), devName) >= 0) {
-            for (char* p = devName; *p != '\0'; ++p) {
-                if (*p >= 'A' && *p <= 'Z') *p = static_cast<char>(*p + ('a' - 'A'));
-            }
-            if (strstr(devName, "virtual") != nullptr ||
-                strstr(devName, "uinput") != nullptr ||
-                strstr(devName, "gpio") != nullptr ||
-                strstr(devName, "fingerprint") != nullptr ||
-                strstr(devName, "touchscreen") != nullptr) {
-                close(fd);
-                continue;
-            }
+        if (strstr(devName, "virtual") != nullptr ||
+            strstr(devName, "uinput") != nullptr ||
+            strstr(devName, "gpio") != nullptr ||
+            strstr(devName, "fingerprint") != nullptr ||
+            strstr(devName, "touchscreen") != nullptr) {
+            close(fd);
+            continue;
         }
 
         uint8_t evBits[(EV_MAX + 7) / 8] = {};

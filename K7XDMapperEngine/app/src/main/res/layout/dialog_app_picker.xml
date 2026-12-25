@@ -4,7 +4,7 @@
     android:layout_height="wrap_content"
     android:background="@drawable/bg_af_card"
     android:orientation="vertical"
-    android:padding="14dp">
+    android:padding="16dp">
 
     <LinearLayout
         android:layout_width="match_parent"
@@ -12,42 +12,41 @@
         android:background="@drawable/bg_af_arcade_header"
         android:gravity="center_vertical"
         android:orientation="horizontal"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp">
+        android:paddingBottom="8dp">
 
         <TextView
             android:id="@+id/pickerTitle"
             android:layout_width="match_parent"
             android:layout_height="wrap_content"
+            android:fontFamily="sans-serif-medium"
             android:text="@string/select_app"
             android:textColor="@color/af_text"
-            android:textSize="14sp"
-            android:textStyle="bold" />
+            android:textSize="16sp" />
     </LinearLayout>
 
     <androidx.appcompat.widget.AppCompatEditText
         android:id="@+id/pickerSearch"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
-        android:layout_marginTop="10dp"
-        android:background="@drawable/bg_af_btn"
+        android:layout_height="40dp"
+        android:layout_marginTop="12dp"
+        android:background="@drawable/bg_search_field"
         android:gravity="center_vertical"
         android:hint="@string/search_app"
         android:imeOptions="actionSearch"
         android:inputType="text"
         android:maxLines="1"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
+        android:paddingStart="12dp"
+        android:paddingEnd="12dp"
         android:singleLine="true"
         android:textColor="@color/af_text"
         android:textColorHint="@color/af_text_muted"
-        android:textSize="13.5sp" />
+        android:textSize="14sp" />
 
     <FrameLayout
         android:id="@+id/pickerListArea"
         android:layout_width="match_parent"
         android:layout_height="300dp"
-        android:layout_marginTop="10dp">
+        android:layout_marginTop="12dp">
 
         <ListView
             android:id="@+id/pickerList"
@@ -55,8 +54,8 @@
             android:layout_height="match_parent"
             android:clipToPadding="false"
             android:divider="@android:color/transparent"
-            android:dividerHeight="6dp"
-            android:paddingEnd="26dp"
+            android:dividerHeight="8dp"
+            android:paddingEnd="24dp"
             android:scrollbars="none" />
 
         <TextView
@@ -82,20 +81,20 @@
     <androidx.appcompat.widget.AppCompatButton
         android:id="@+id/pickerCancel"
         android:layout_width="match_parent"
-        android:layout_height="44dp"
+        android:layout_height="40dp"
         android:layout_marginTop="12dp"
         android:background="@drawable/bg_af_btn"
+        android:fontFamily="sans-serif-medium"
         android:gravity="center"
         android:insetTop="0dp"
         android:insetBottom="0dp"
         android:minWidth="0dp"
-        android:minHeight="44dp"
-        android:paddingStart="14dp"
-        android:paddingEnd="14dp"
+        android:minHeight="40dp"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp"
         android:stateListAnimator="@null"
         android:text="@string/cancel"
         android:textAllCaps="false"
         android:textColor="@color/af_text"
-        android:textSize="13sp"
-        android:textStyle="bold" />
+        android:textSize="13sp" />
 </LinearLayout>

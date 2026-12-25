@@ -76,6 +76,7 @@ class KeyPositionManager {
         fun fpsResistanceYKey(pkg: String, slot: Int = 1) = slotKey(pkg, "fps_resistance_y", slot)
         fun fpsResistanceOffYKey(pkg: String, slot: Int = 1) = slotKey(pkg, "fps_resistance_off_y", slot)
         fun fpsEdgeResetModeKey(pkg: String, slot: Int = 1) = slotKey(pkg, "fps_edge_reset_mode", slot)
+        fun fpsCursorRestoreModeKey(pkg: String, slot: Int = 1) = slotKey(pkg, "fps_cursor_restore_mode", slot)
         fun mousePollingRateKey(pkg: String, slot: Int = 1) = slotKey(pkg, "mouse_polling_rate", slot)
         fun joyDelayKey(pkg: String, slot: Int = 1) = slotKey(pkg, "joy_delay", slot)
         fun joyKeyUp(pkg: String, slot: Int = 1) = slotKey(pkg, "joy_key_up", slot)

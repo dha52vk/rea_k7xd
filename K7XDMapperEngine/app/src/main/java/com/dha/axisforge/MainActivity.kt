@@ -25,7 +25,7 @@ import android.view.KeyEvent
 import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
-import android.view.animation.DecelerateInterpolator
+import android.view.animation.PathInterpolator
 import android.widget.BaseAdapter
 import android.widget.Button
 import android.widget.EditText
@@ -623,6 +623,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             if (optionsOpen) carousel.visibility = View.INVISIBLE
         }.start()
 
+        val easeOut = PathInterpolator(0.22f, 1f, 0.36f, 1f)
         val shiftX = (overlay.width * 0.28f).takeIf { it > 0f } ?: dp(140).toFloat()
         hero.translationX = shiftX
         hero.alpha = 0.6f
@@ -630,7 +631,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             .translationX(0f)
             .alpha(1f)
             .setDuration(280L)
-            .setInterpolator(DecelerateInterpolator())
+            .setInterpolator(easeOut)
             .start()
 
         val divider = landscapeOptionsDivider
@@ -642,7 +643,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 .scaleY(1f)
                 .setDuration(220L)
                 .setStartDelay(120L)
-                .setInterpolator(DecelerateInterpolator())
+                .setInterpolator(easeOut)
                 .start()
         }
 
@@ -654,7 +655,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             .alpha(1f)
             .setDuration(260L)
             .setStartDelay(60L)
-            .setInterpolator(DecelerateInterpolator())
+            .setInterpolator(easeOut)
             .withEndAction {
                 if (optionsOpen) optMappings?.requestFocus()
             }
@@ -701,18 +702,20 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     private fun showConfirmDeleteDialog(title: String, message: String, onConfirm: () -> Unit) {
         val textPrimary = ContextCompat.getColor(this, R.color.af_text)
-        val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+        val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
+        val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_af_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(14), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -721,26 +724,25 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         header.addView(TextView(this).apply {
             text = title
             setTextColor(textPrimary)
-            textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 16f
+            typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(textPrimary)
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(textSecondary)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         header.addView(closeBtn)
         root.addView(header)
 
         root.addView(TextView(this).apply {
             text = message
-            setTextColor(textMuted)
-            textSize = 13.5f
-            setPadding(dp(4), dp(2), dp(4), dp(16))
+            setTextColor(textSecondary)
+            textSize = 14f
+            setPadding(dp(4), dp(4), dp(4), dp(16))
         })
 
         val btnRow = LinearLayout(this).apply {
@@ -759,20 +761,21 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             isAllCaps = false
             setTextColor(textPrimary)
             textSize = 13f
+            typeface = mediumType
             stateListAnimator = null
             setBackgroundResource(R.drawable.bg_af_btn)
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) }
             setOnClickListener { dlg.dismiss() }
         })
         btnRow.addView(AppCompatButton(this).apply {
             setText(R.string.remove)
             isAllCaps = false
-            setTextColor(textPrimary)
+            setTextColor(dangerColor)
             textSize = 13f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = mediumType
             stateListAnimator = null
             setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
-            layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(6) }
+            layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4) }
             setOnClickListener {
                 dlg.dismiss()
                 onConfirm()
@@ -784,39 +787,40 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
 
     private fun showPortraitGraphicsDialog(entry: GameEntry) {
         val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
         val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+        val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
 
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_af_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(14), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(this).apply {
             text = "${getString(R.string.section_resolution_title)} · ${entry.label}"
             setTextColor(textPrimary)
-            textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 16f
+            typeface = mediumType
             isSingleLine = true
             ellipsize = android.text.TextUtils.TruncateAt.END
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(textPrimary)
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(textSecondary)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         header.addView(closeBtn)
         root.addView(header)
@@ -830,7 +834,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.bg_af_arcade_row)
-                setPadding(dp(14), 0, dp(14), 0)
+                setPadding(dp(16), 0, dp(12), 0)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(
@@ -845,15 +849,14 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             row.addView(TextView(this).apply {
                 text = getString(labelRes)
                 setTextColor(textPrimary)
-                textSize = 13.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = 14f
+                typeface = mediumType
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
-            row.addView(TextView(this).apply {
-                text = "›"
-                setTextColor(textMuted)
-                textSize = 18f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+            row.addView(ImageView(this).apply {
+                setImageResource(R.drawable.ic_af_chevron_right)
+                setColorFilter(textMuted)
+                layoutParams = LinearLayout.LayoutParams(dp(16), dp(16))
             })
             root.addView(row)
         }
@@ -882,35 +885,40 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     private fun showPermissionsDialog() {
+        val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
+        val okColor = ContextCompat.getColor(this, R.color.af_ok)
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
+        val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
+
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_af_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(14), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(this).apply {
             text = getString(R.string.permission_label)
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            setTextColor(textPrimary)
+            textSize = 16f
+            typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(textSecondary)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         header.addView(closeBtn)
         root.addView(header)
@@ -930,7 +938,7 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 orientation = LinearLayout.HORIZONTAL
                 gravity = Gravity.CENTER_VERTICAL
                 setBackgroundResource(R.drawable.bg_af_arcade_row)
-                setPadding(dp(14), 0, dp(12), 0)
+                setPadding(dp(16), 0, dp(12), 0)
                 isClickable = true
                 isFocusable = true
                 layoutParams = LinearLayout.LayoutParams(
@@ -944,16 +952,16 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             }
             row.addView(TextView(this).apply {
                 setText(labelRes)
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-                textSize = 13f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(textPrimary)
+                textSize = 14f
+                typeface = mediumType
                 layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
             })
             row.addView(TextView(this).apply {
                 text = if (granted) "✓" else "!"
-                setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+                setTextColor(if (granted) okColor else dangerColor)
                 textSize = 12f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                typeface = mediumType
                 gravity = Gravity.CENTER
                 setBackgroundResource(if (granted) R.drawable.bg_pill_ok else R.drawable.bg_pill_danger)
                 layoutParams = LinearLayout.LayoutParams(dp(28), dp(24))
@@ -1021,23 +1029,30 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             grantedCount > 0 -> R.drawable.bg_pill_warn
             else -> R.drawable.bg_pill_danger
         }
+        val textColorRes = when {
+            grantedCount >= 4 -> R.color.af_ok
+            grantedCount > 0 -> R.color.af_warn
+            else -> R.color.af_danger
+        }
         btnPermissions.setBackgroundResource(bgRes)
+        tvPermissionsBadge.setTextColor(ContextCompat.getColor(this, textColorRes))
     }
 
     private fun showSettingsDialog() {
+        val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         val v = layoutInflater.inflate(R.layout.inline_cursor_settings, null)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_af_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
-        // Midnight Cobalt arcade header bar
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(14), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
@@ -1046,17 +1061,16 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val titleTv = TextView(this).apply {
             text = getString(R.string.section_setting_title)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 16f
+            typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         }
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.af_text_secondary))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         header.addView(titleTv)
         header.addView(closeBtn)
@@ -1068,14 +1082,14 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         val exitBtn = AppCompatButton(this).apply {
             text = getString(R.string.exit_app)
             isAllCaps = false
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
+            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_danger))
             textSize = 13f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = mediumType
             stateListAnimator = null
             setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
-                dp(44)
+                dp(40)
             ).apply { topMargin = dp(12) }
         }
         scrollContent.addView(exitBtn)
@@ -1444,35 +1458,35 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
     }
 
     private fun showSlotManagerDialog(pkg: String) {
+        val mediumType = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setBackgroundResource(R.drawable.bg_af_card)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
             setBackgroundResource(R.drawable.bg_af_arcade_header)
-            setPadding(dp(14), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         header.addView(TextView(this).apply {
             text = getString(R.string.section_config_title)
             setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            textSize = 14f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            textSize = 16f
+            typeface = mediumType
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(ContextCompat.getColor(this@MainActivity, R.color.af_text))
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(ContextCompat.getColor(this@MainActivity, R.color.af_text_secondary))
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
         }
         header.addView(closeBtn)
         root.addView(header)
@@ -1490,7 +1504,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
         closeBtn.setOnClickListener { dlg.dismiss() }
 
         val textPrimary = ContextCompat.getColor(this, R.color.af_text)
+        val textSecondary = ContextCompat.getColor(this, R.color.af_text_secondary)
         val textMuted = ContextCompat.getColor(this, R.color.af_text_muted)
+        val onAccent = ContextCompat.getColor(this, R.color.vdm_on_accent)
+        val strokeColor = ContextCompat.getColor(this, R.color.af_stroke)
+        val dangerColor = ContextCompat.getColor(this, R.color.af_danger)
 
         fun refresh() {
             container.removeAllViews()
@@ -1509,15 +1527,15 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                     ).apply { bottomMargin = dp(8) }
                 }
                 val selectBtn = AppCompatButton(this).apply {
-                    text = if (isActive) "$slot. $slotName ✓" else "$slot. $slotName"
+                    text = if (isActive) "$slot. $slotName" else "$slot. $slotName"
                     isAllCaps = false
                     gravity = Gravity.START or Gravity.CENTER_VERTICAL
-                    setPadding(dp(14), 0, dp(12), 0)
-                    setTextColor(textPrimary)
+                    setPadding(dp(12), 0, dp(12), 0)
+                    setTextColor(if (isActive) textPrimary else textSecondary)
                     textSize = 13f
-                    typeface = android.graphics.Typeface.DEFAULT_BOLD
+                    typeface = mediumType
                     stateListAnimator = null
-                    setBackgroundResource(if (isActive) R.drawable.bg_af_btn_primary else R.drawable.bg_af_btn)
+                    setBackgroundResource(if (isActive) R.drawable.bg_af_slot_active else R.drawable.bg_af_btn)
                     layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
                     setOnClickListener {
                         AppPreferences.setActiveSlot(this@MainActivity, pkg, slot)
@@ -1526,15 +1544,13 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                         refresh()
                     }
                 }
-                val renameBtn = AppCompatButton(this).apply {
-                    text = "✎"
-                    textSize = 14f
-                    setPadding(0, 0, 0, 0)
-                    setTextColor(textPrimary)
-                    stateListAnimator = null
+                val renameBtn = ImageView(this).apply {
+                    setImageResource(R.drawable.ic_af_edit)
+                    setColorFilter(textSecondary)
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
                     setBackgroundResource(R.drawable.bg_af_btn)
                     contentDescription = getString(R.string.mapping_rename)
-                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
+                    layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) }
                     setOnClickListener {
                         val et = EditText(this@MainActivity).apply {
                             setText(slotName)
@@ -1568,15 +1584,13 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 row.addView(selectBtn)
                 row.addView(renameBtn)
                 if (count > 1) {
-                    val delBtn = AppCompatButton(this).apply {
-                        text = "✕"
-                        textSize = 13f
-                        setPadding(0, 0, 0, 0)
-                        setTextColor(textPrimary)
-                        stateListAnimator = null
+                    val delBtn = ImageView(this).apply {
+                        setImageResource(R.drawable.ic_af_trash)
+                        setColorFilter(dangerColor)
+                        setPadding(dp(12), dp(12), dp(12), dp(12))
                         setBackgroundResource(R.drawable.bg_af_arcade_row_danger)
                         contentDescription = getString(R.string.remove)
-                        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(6) }
+                        layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply { marginStart = dp(8) }
                         setOnClickListener {
                             showConfirmDeleteDialog(
                                 getString(R.string.remove),
@@ -1594,23 +1608,34 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 container.addView(row)
             }
 
-            // Action row 1: + New & Duplicate
+            // Hairline rule separating slot list from actions
+            container.addView(
+                View(this).apply {
+                    setBackgroundColor(strokeColor)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(1)
+                    ).apply { topMargin = dp(4); bottomMargin = dp(12) }
+                }
+            )
+
+            // Primary action tier: + New (amber CTA) & Duplicate (hairline secondary)
             val createRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(4); bottomMargin = dp(8) }
+                )
             }
             val btnNew = AppCompatButton(this).apply {
                 text = getString(R.string.mapping_new)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                setTextColor(onAccent)
+                textSize = 13f
+                typeface = mediumType
                 stateListAnimator = null
                 setBackgroundResource(R.drawable.bg_af_btn_primary)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginEnd = dp(4) }
                 setOnClickListener {
                     val created = AppPreferences.createSlot(this@MainActivity, pkg)
                     if (created == null) {
@@ -1627,11 +1652,11 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
                 text = getString(R.string.mapping_duplicate)
                 isAllCaps = false
                 setTextColor(textPrimary)
-                textSize = 12.5f
-                typeface = android.graphics.Typeface.DEFAULT_BOLD
+                textSize = 13f
+                typeface = mediumType
                 stateListAnimator = null
                 setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply { marginStart = dp(4) }
                 setOnClickListener {
                     val created = AppPreferences.duplicateSlot(this@MainActivity, pkg, AppPreferences.getActiveSlot(this@MainActivity, pkg))
                     if (created == null) {
@@ -1648,42 +1673,51 @@ class MainActivity : AppCompatActivity(), InputManager.InputDeviceListener {
             createRow.addView(btnDup)
             container.addView(createRow)
 
-            // Action row 2: Import & Export
+            // Secondary utility tier: segmented Import | Export strip
             val ioRow = LinearLayout(this).apply {
                 orientation = LinearLayout.HORIZONTAL
+                gravity = Gravity.CENTER_VERTICAL
+                setBackgroundResource(R.drawable.bg_af_btn)
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
-                    LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { bottomMargin = dp(10) }
+                    dp(36)
+                ).apply { topMargin = dp(8) }
             }
             val btnImport = AppCompatButton(this).apply {
                 setText(R.string.import_setting)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
+                setTextColor(textSecondary)
+                textSize = 12f
+                typeface = mediumType
                 stateListAnimator = null
-                setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginEnd = dp(4) }
+                setBackgroundColor(Color.TRANSPARENT)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     dlg.dismiss()
                     pendingImportPkg = pkg
                     importMappingLauncher.launch(arrayOf("application/json", "*/*"))
                 }
             }
+            val ioDivider = View(this).apply {
+                setBackgroundColor(strokeColor)
+                layoutParams = LinearLayout.LayoutParams(dp(1), dp(20))
+            }
             val btnExport = AppCompatButton(this).apply {
                 setText(R.string.export_setting)
                 isAllCaps = false
-                setTextColor(textPrimary)
-                textSize = 12.5f
+                setTextColor(textSecondary)
+                textSize = 12f
+                typeface = mediumType
                 stateListAnimator = null
-                setBackgroundResource(R.drawable.bg_af_btn)
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply { marginStart = dp(4) }
+                setBackgroundColor(Color.TRANSPARENT)
+                layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.MATCH_PARENT, 1f)
                 setOnClickListener {
                     dlg.dismiss()
                     showExportMappingsDialog(pkg)
                 }
             }
             ioRow.addView(btnImport)
+            ioRow.addView(ioDivider)
             ioRow.addView(btnExport)
             container.addView(ioRow)
         }

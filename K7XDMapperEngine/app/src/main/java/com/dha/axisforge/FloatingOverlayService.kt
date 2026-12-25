@@ -86,15 +86,17 @@ class FloatingOverlayService : Service() {
         private const val FG_POLL_INTERVAL_MS = 650L
         private const val BUBBLE_AUTO_TUCK_MS = 3000L
 
-        // Midnight Cobalt & Titanium Cyan overlay design tokens
-        private const val BG_SURFACE = 0xF00B1428.toInt()
-        private const val BG_ELEVATED = 0xFF0E1D3D.toInt()
-        private const val BG_SECONDARY = 0xFF13264D.toInt()
-        private const val STROKE_SUBTLE = 0xFF233B6B.toInt()
-        private const val ACCENT_PRIMARY = 0xFF2563EB.toInt()
-        private const val ACCENT_FORGE = 0xFF38BDF8.toInt()
-        private const val ACCENT_DANGER = 0xFFEF4444.toInt()
-        private const val TEXT_MUTED = 0xFF8FA3C7.toInt()
+        // Hallmark Darkroom: amber colourway overlay tokens
+        private const val BG_SURFACE = 0xF51A1816.toInt()
+        private const val BG_ELEVATED = 0xFF221F1C.toInt()
+        private const val BG_SECONDARY = 0xFF2B2723.toInt()
+        private const val STROKE_SUBTLE = 0xFF3E3934.toInt()
+        private const val ACCENT_PRIMARY = 0xFFD9923B.toInt()
+        private const val ACCENT_INK = 0xFF1A1816.toInt()
+        private const val ACCENT_FORGE = 0xFFD9923B.toInt()
+        private const val ACCENT_DANGER = 0xFFD95C48.toInt()
+        private const val TEXT_PRIMARY = 0xFFEBE6DC.toInt()
+        private const val TEXT_MUTED = 0xFF968E82.toInt()
     }
 
     private lateinit var windowManager: WindowManager
@@ -132,7 +134,9 @@ class FloatingOverlayService : Service() {
     private var lastCursorVisible = false
     private var cursorChoreoRunning = false
     private var crosshairView: View? = null
+    private var hudStatusBar: LinearLayout? = null
     private var fpsBadge: TextView? = null
+    private var mappingNameBadge: TextView? = null
     private var toastView: TextView? = null
     private var activeDialog: AlertDialog? = null
     private var keyCaptureDialog: AlertDialog? = null
@@ -329,9 +333,9 @@ class FloatingOverlayService : Service() {
                             text = "$fps FPS"
                             setTextColor(
                                 when {
-                                    fps >= 50 -> 0xFF22C55E.toInt()
-                                    fps >= 30 -> 0xFFF59E0B.toInt()
-                                    else -> 0xFFEF4444.toInt()
+                                    fps >= 50 -> 0xFF7FB87A.toInt()
+                                    fps >= 30 -> 0xFFD9923B.toInt()
+                                    else -> 0xFFD95C48.toInt()
                                 }
                             )
                         }
@@ -585,7 +589,7 @@ class FloatingOverlayService : Service() {
             }
             setupFloatingBubble()
             setupCrosshairOverlay()
-            setupFpsOverlay()
+            setupHudStatusOverlay()
             hintsVisible = AppPreferences.isHintsVisible(this, targetPackage) &&
                 AppPreferences.getOverlayOpacity(this, targetPackage) > 0
             updateHintsOverlay()
@@ -632,7 +636,9 @@ class FloatingOverlayService : Service() {
         lastCursorY = -1f
         lastCursorVisible = false
         crosshairView = null
+        hudStatusBar = null
         fpsBadge = null
+        mappingNameBadge = null
         toastView = null
         topWindowSeq = 0L
         cursorWindowSeq = -1L
@@ -761,6 +767,7 @@ class FloatingOverlayService : Service() {
         } else {
             updateHintsOverlay()
         }
+        setupHudStatusOverlay()
         showOverlayToast(getString(R.string.mapping_switched, AppPreferences.getSlotName(this, targetPackage, activeSlot)))
     }
 
@@ -880,12 +887,12 @@ class FloatingOverlayService : Service() {
 
     private fun makeCardBg(
         fillColor: Int,
-        radiusDp: Int,
+        @Suppress("UNUSED_PARAMETER") radiusDp: Int = 0,
         strokeColor: Int = STROKE_SUBTLE,
         strokeDp: Int = 1
     ): GradientDrawable = GradientDrawable().apply {
         setColor(fillColor)
-        cornerRadius = dp(radiusDp).toFloat()
+        cornerRadius = 0f
         if (strokeDp > 0) setStroke(dp(strokeDp), strokeColor)
     }
 
@@ -894,14 +901,14 @@ class FloatingOverlayService : Service() {
         label: String,
         bgColor: Int = BG_ELEVATED,
         heightDp: Int = 44,
-        radiusDp: Int = 10,
+        radiusDp: Int = 0,
         strokeColor: Int = STROKE_SUBTLE,
         onClick: () -> Unit
     ): Button = Button(ctx).apply {
         text = label
-        setTextColor(Color.WHITE)
-        textSize = 12.5f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        setTextColor(if (bgColor == ACCENT_PRIMARY) ACCENT_INK else TEXT_PRIMARY)
+        textSize = 13f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         isAllCaps = false
         includeFontPadding = false
         minWidth = 0
@@ -915,9 +922,9 @@ class FloatingOverlayService : Service() {
     }
 
     private fun makeSectionHeader(ctx: Context, title: String): TextView = TextView(ctx).apply {
-        text = title.uppercase()
-        textSize = 11f
-        typeface = android.graphics.Typeface.DEFAULT_BOLD
+        text = title
+        textSize = 12f
+        typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
         setTextColor(TEXT_MUTED)
         setPadding(0, dp(12), 0, dp(4))
     }
@@ -930,13 +937,13 @@ class FloatingOverlayService : Service() {
     ): EditText = EditText(ctx).apply {
         setText(value)
         hint = hintText
-        setTextColor(Color.WHITE)
+        setTextColor(TEXT_PRIMARY)
         setHintTextColor(TEXT_MUTED)
-        textSize = 13.5f
+        textSize = 14f
         inputType = inputTypeFlags
         minHeight = dp(44)
-        setPadding(dp(12), dp(10), dp(12), dp(10))
-        background = makeCardBg(BG_ELEVATED, 10)
+        setPadding(dp(12), dp(8), dp(12), dp(8))
+        background = makeCardBg(BG_ELEVATED, 8)
         layoutParams = LinearLayout.LayoutParams(
             LinearLayout.LayoutParams.MATCH_PARENT,
             LinearLayout.LayoutParams.WRAP_CONTENT
@@ -956,7 +963,7 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
             elevation = dp(12).toFloat()
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
         // Header row: active slot + AxisForge subtitle | Close button
@@ -966,7 +973,7 @@ class FloatingOverlayService : Service() {
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 LinearLayout.LayoutParams.WRAP_CONTENT
-            ).apply { bottomMargin = dp(10) }
+            ).apply { bottomMargin = dp(12) }
         }
         val titleCol = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -974,9 +981,9 @@ class FloatingOverlayService : Service() {
         }
         titleCol.addView(TextView(this).apply {
             text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             textSize = 15f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             maxLines = 1
             ellipsize = TextUtils.TruncateAt.END
         })
@@ -984,21 +991,28 @@ class FloatingOverlayService : Service() {
             text = "AxisForge"
             setTextColor(TEXT_MUTED)
             textSize = 11f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
         })
-        val closeBtn = TextView(this).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        val closeBtn = ImageView(this).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = getString(R.string.cancel)
-            background = makeCardBg(BG_ELEVATED, 20)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
+            background = null
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { toggleMenu() }
         }
         header.addView(titleCol)
         header.addView(closeBtn)
         panel.addView(header)
+        panel.addView(
+            View(this).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         // Primary action: full-width Edit button
         val editBtn = makePillButton(this, getString(R.string.btn_edit), ACCENT_PRIMARY, heightDp = 44) {
@@ -1016,11 +1030,18 @@ class FloatingOverlayService : Service() {
         val grid = GridLayout(this).apply {
             columnCount = 2
             useDefaultMargins = false
-            layoutParams = LinearLayout.LayoutParams(dp(232), LinearLayout.LayoutParams.WRAP_CONTENT)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                LinearLayout.LayoutParams.WRAP_CONTENT
+            )
         }
         val gap = dp(8)
         fun addGridBtn(label: String, row: Int, col: Int, bg: Int = BG_ELEVATED, onClick: () -> Unit) {
-            val btn = makePillButton(this, label, bg, heightDp = 44, onClick = onClick)
+            val btn = makePillButton(this, label, bg, heightDp = 44, onClick = onClick).apply {
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                setPadding(dp(8), 0, dp(8), 0)
+            }
             val lp = GridLayout.LayoutParams(
                 GridLayout.spec(row),
                 GridLayout.spec(col, 1f)
@@ -1042,7 +1063,7 @@ class FloatingOverlayService : Service() {
         addGridBtn(
             if (hintsVisible) "Hints: On" else "Hints: Off",
             1, 1,
-            bg = if (hintsVisible) 0xFF1E3A8A.toInt() else BG_ELEVATED
+            bg = if (hintsVisible) 0x26D9923B.toInt() else BG_ELEVATED
         ) {
             toggleMenu()
             hintsVisible = !hintsVisible
@@ -1060,11 +1081,33 @@ class FloatingOverlayService : Service() {
             applyOverlayVisibility()
             showOverlayToast("Hidden — tap notification to show")
         }
-        addGridBtn(getString(R.string.exit_app), 2, 1, bg = ACCENT_DANGER) { stopSelf() }
+        val exitBtn = makePillButton(
+            this,
+            getString(R.string.exit_app),
+            bgColor = 0x1FE5484D.toInt(),
+            heightDp = 44,
+            radiusDp = 8,
+            strokeColor = 0x4DE5484D.toInt()
+        ) { stopSelf() }.apply {
+            setTextColor(ACCENT_DANGER)
+            maxLines = 1
+            ellipsize = TextUtils.TruncateAt.END
+            setPadding(dp(8), 0, dp(8), 0)
+            layoutParams = GridLayout.LayoutParams(
+                GridLayout.spec(2),
+                GridLayout.spec(1, 1f)
+            ).apply {
+                width = 0
+                height = dp(44)
+                setMargins(gap / 2, gap, 0, 0)
+            }
+        }
+        grid.addView(exitBtn)
         panel.addView(grid)
 
+        val menuW = dp(272).coerceAtMost((screenWidth - dp(32)).coerceAtLeast(dp(220)))
         val params = baseOverlayParams(
-            dp(260),
+            menuW,
             WindowManager.LayoutParams.WRAP_CONTENT,
             notFocusable = true
         ).apply {
@@ -1466,7 +1509,7 @@ class FloatingOverlayService : Service() {
             orientation = LinearLayout.VERTICAL
             background = makeCardBg(BG_SURFACE, 16)
             elevation = dp(12).toFloat()
-            setPadding(dp(10), dp(10), dp(10), dp(10))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
         }
 
         // Compute initial/clamped position
@@ -1507,9 +1550,9 @@ class FloatingOverlayService : Service() {
             })
             addView(TextView(this@FloatingOverlayService).apply {
                 text = loc.getString(R.string.palette_title)
-                setTextColor(Color.WHITE)
-                textSize = 13.5f
-                typeface = Typeface.DEFAULT_BOLD
+                setTextColor(TEXT_PRIMARY)
+                textSize = 14f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
                 maxLines = 1
                 ellipsize = TextUtils.TruncateAt.END
             })
@@ -1577,12 +1620,12 @@ class FloatingOverlayService : Service() {
                     LinearLayout.LayoutParams.WRAP_CONTENT
                 )
             }
-            val gap = dp(6)
+            val gap = dp(8)
             fun addTile(
                 iconKind: String,
                 titleRes: Int,
                 descRes: Int,
-                accentColor: Int,
+                @Suppress("UNUSED_PARAMETER") accentColor: Int,
                 row: Int,
                 col: Int,
                 colSpan: Int = 1,
@@ -1596,10 +1639,10 @@ class FloatingOverlayService : Service() {
                     isClickable = true
                     isFocusable = true
                     contentDescription = "$titleText — $descText"
-                    background = makeCardBg(BG_ELEVATED, 10)
-                    setPadding(dp(8), dp(6), dp(8), dp(6))
-                    addView(ToolIconView(this@FloatingOverlayService, iconKind, accentColor).apply {
-                        layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(8) }
+                    background = makeCardBg(BG_ELEVATED, 8)
+                    setPadding(dp(8), dp(8), dp(8), dp(8))
+                    addView(ToolIconView(this@FloatingOverlayService, iconKind, TEXT_PRIMARY).apply {
+                        layoutParams = LinearLayout.LayoutParams(dp(18), dp(18)).apply { marginEnd = dp(8) }
                     })
                     addView(LinearLayout(this@FloatingOverlayService).apply {
                         orientation = LinearLayout.VERTICAL
@@ -1607,15 +1650,15 @@ class FloatingOverlayService : Service() {
                         addView(TextView(this@FloatingOverlayService).apply {
                             text = titleText
                             textSize = 12f
-                            typeface = Typeface.DEFAULT_BOLD
-                            setTextColor(Color.WHITE)
+                            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                            setTextColor(TEXT_PRIMARY)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
                             includeFontPadding = false
                         })
                         addView(TextView(this@FloatingOverlayService).apply {
                             text = descText
-                            textSize = 10.5f
+                            textSize = 11f
                             setTextColor(TEXT_MUTED)
                             maxLines = 1
                             ellipsize = TextUtils.TruncateAt.END
@@ -1833,10 +1876,55 @@ class FloatingOverlayService : Service() {
     private fun showMappingListDialog() {
         val ctx = dialogContext()
         val loc = localizedContext()
-        val scroll = ScrollView(ctx)
+        val mediumType = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+
+        val root = LinearLayout(ctx).apply {
+            orientation = LinearLayout.VERTICAL
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
+        }
+        val dlg = AlertDialog.Builder(ctx).setView(root).create()
+        dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
+
+        // Borderless typographic header with bottom hairline
+        val header = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(0, 0, 0, dp(8))
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            )
+        }
+        header.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.menu_switch_mapping)
+            setTextColor(TEXT_PRIMARY)
+            textSize = 16f
+            typeface = mediumType
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            contentDescription = loc.getString(R.string.close)
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
+            setOnClickListener { dlg.dismiss() }
+        })
+        root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
+
+        val scroll = ScrollView(ctx).apply { isVerticalScrollBarEnabled = false }
         val layout = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val count = AppPreferences.getSlotCount(this, targetPackage)
         for (slot in 1..count) {
@@ -1852,93 +1940,96 @@ class FloatingOverlayService : Service() {
             }
             val selectBtn = makePillButton(
                 ctx,
-                if (isActive) "$slot. $slotName ✓" else "$slot. $slotName",
-                if (isActive) ACCENT_PRIMARY else BG_ELEVATED,
-                heightDp = 44
+                "$slot. $slotName",
+                if (isActive) 0x26D9923B.toInt() else BG_ELEVATED,
+                heightDp = 44,
+                radiusDp = 0,
+                strokeColor = if (isActive) ACCENT_FORGE else STROKE_SUBTLE
             ) {
                 dismissActiveDialog()
                 switchSlot(slot)
             }.apply {
                 gravity = Gravity.START or Gravity.CENTER_VERTICAL
+                setTextColor(if (isActive) TEXT_PRIMARY else TEXT_MUTED)
                 layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f)
             }
             row.addView(selectBtn)
-            val renameBtn = makePillButton(
-                ctx,
-                "✎",
-                BG_SECONDARY,
-                heightDp = 44
-            ) {
-                val input = makeStyledInput(ctx, slotName, loc.getString(R.string.mapping_name_hint)).apply {
-                    maxLines = 1
-                    isSingleLine = true
-                }
-                val container = LinearLayout(ctx).apply {
-                    orientation = LinearLayout.VERTICAL
-                    setPadding(dp(16), dp(12), dp(16), dp(4))
-                    addView(input)
-                }
-                val renameDlg = AlertDialog.Builder(ctx)
-                    .setTitle(loc.getString(R.string.mapping_rename))
-                    .setView(container)
-                    .setPositiveButton(loc.getString(R.string.save)) { _, _ ->
-                        val newName = input.text.toString().trim()
-                        if (newName.isNotEmpty()) {
-                            AppPreferences.setSlotName(this@FloatingOverlayService, targetPackage, slot, newName)
-                            if (slot == activeSlot) {
-                                pushProfileToEngine()
-                            }
-                            showOverlayToast(loc.getString(R.string.mapping_renamed, newName))
-                        }
-                        showMappingListDialog()
-                    }
-                    .setNegativeButton(loc.getString(R.string.cancel)) { _, _ ->
-                        showMappingListDialog()
-                    }
-                    .create()
-                showManagedDialog(renameDlg)
-            }.apply {
+            val renameBtn = ImageView(ctx).apply {
+                setImageResource(R.drawable.ic_af_edit)
+                setColorFilter(TEXT_MUTED)
+                setPadding(dp(12), dp(12), dp(12), dp(12))
+                background = makeCardBg(BG_ELEVATED, 0, STROKE_SUBTLE, 1)
                 contentDescription = loc.getString(R.string.mapping_rename)
-                setPadding(0, 0, 0, 0)
                 layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
                     leftMargin = dp(8)
                 }
-            }
-            row.addView(renameBtn)
-            if (count > 1) {
-                val deleteBtn = makePillButton(
-                    ctx,
-                    "✕",
-                    ACCENT_DANGER,
-                    heightDp = 44
-                ) {
-                    val confirmDlg = AlertDialog.Builder(ctx)
-                        .setTitle(loc.getString(R.string.remove))
-                        .setMessage(loc.getString(R.string.mapping_delete_confirm, slotName))
-                        .setPositiveButton(loc.getString(R.string.remove)) { _, _ ->
-                            AppPreferences.deleteSlot(this@FloatingOverlayService, targetPackage, slot)
-                            activeSlot = AppPreferences.getActiveSlot(this@FloatingOverlayService, targetPackage)
-                            loadSlotData()
-                            pushProfileToEngine()
-                            if (editMode) {
-                                selectedWidgetTag = null
-                                rebuildEditorViews()
-                            } else {
-                                updateHintsOverlay()
+                setOnClickListener {
+                    val input = makeStyledInput(ctx, slotName, loc.getString(R.string.mapping_name_hint)).apply {
+                        maxLines = 1
+                        isSingleLine = true
+                    }
+                    val container = LinearLayout(ctx).apply {
+                        orientation = LinearLayout.VERTICAL
+                        setPadding(dp(16), dp(12), dp(16), dp(4))
+                        addView(input)
+                    }
+                    val renameDlg = AlertDialog.Builder(ctx)
+                        .setTitle(loc.getString(R.string.mapping_rename))
+                        .setView(container)
+                        .setPositiveButton(loc.getString(R.string.save)) { _, _ ->
+                            val newName = input.text.toString().trim()
+                            if (newName.isNotEmpty()) {
+                                AppPreferences.setSlotName(this@FloatingOverlayService, targetPackage, slot, newName)
+                                if (slot == activeSlot) {
+                                    pushProfileToEngine()
+                                    setupHudStatusOverlay()
+                                }
+                                showOverlayToast(loc.getString(R.string.mapping_renamed, newName))
                             }
-                            showOverlayToast(loc.getString(R.string.mapping_deleted, slotName))
                             showMappingListDialog()
                         }
                         .setNegativeButton(loc.getString(R.string.cancel)) { _, _ ->
                             showMappingListDialog()
                         }
                         .create()
-                    showManagedDialog(confirmDlg)
-                }.apply {
+                    showManagedDialog(renameDlg)
+                }
+            }
+            row.addView(renameBtn)
+            if (count > 1) {
+                val deleteBtn = ImageView(ctx).apply {
+                    setImageResource(R.drawable.ic_af_trash)
+                    setColorFilter(ACCENT_DANGER)
+                    setPadding(dp(12), dp(12), dp(12), dp(12))
+                    background = makeCardBg(0x1FD95C48.toInt(), 0, 0x4DD95C48.toInt(), 1)
                     contentDescription = loc.getString(R.string.remove)
-                    setPadding(0, 0, 0, 0)
                     layoutParams = LinearLayout.LayoutParams(dp(44), dp(44)).apply {
                         leftMargin = dp(8)
+                    }
+                    setOnClickListener {
+                        val confirmDlg = AlertDialog.Builder(ctx)
+                            .setTitle(loc.getString(R.string.remove))
+                            .setMessage(loc.getString(R.string.mapping_delete_confirm, slotName))
+                            .setPositiveButton(loc.getString(R.string.remove)) { _, _ ->
+                                AppPreferences.deleteSlot(this@FloatingOverlayService, targetPackage, slot)
+                                activeSlot = AppPreferences.getActiveSlot(this@FloatingOverlayService, targetPackage)
+                                loadSlotData()
+                                pushProfileToEngine()
+                                if (editMode) {
+                                    selectedWidgetTag = null
+                                    rebuildEditorViews()
+                                } else {
+                                    updateHintsOverlay()
+                                }
+                                setupHudStatusOverlay()
+                                showOverlayToast(loc.getString(R.string.mapping_deleted, slotName))
+                                showMappingListDialog()
+                            }
+                            .setNegativeButton(loc.getString(R.string.cancel)) { _, _ ->
+                                showMappingListDialog()
+                            }
+                            .create()
+                        showManagedDialog(confirmDlg)
                     }
                 }
                 row.addView(deleteBtn)
@@ -1946,18 +2037,28 @@ class FloatingOverlayService : Service() {
             layout.addView(row)
         }
         if (count < AppPreferences.MAX_MAPPING_SLOTS) {
+            layout.addView(
+                View(ctx).apply {
+                    setBackgroundColor(STROKE_SUBTLE)
+                    layoutParams = LinearLayout.LayoutParams(
+                        LinearLayout.LayoutParams.MATCH_PARENT,
+                        dp(1)
+                    ).apply { topMargin = dp(4); bottomMargin = dp(12) }
+                }
+            )
             val actionRow = LinearLayout(ctx).apply {
                 orientation = LinearLayout.HORIZONTAL
                 layoutParams = LinearLayout.LayoutParams(
                     LinearLayout.LayoutParams.MATCH_PARENT,
                     LinearLayout.LayoutParams.WRAP_CONTENT
-                ).apply { topMargin = dp(6) }
+                )
             }
             val addBtn = makePillButton(
                 ctx,
                 loc.getString(R.string.mapping_new),
                 ACCENT_PRIMARY,
-                heightDp = 44
+                heightDp = 40,
+                radiusDp = 0
             ) {
                 val newSlot = AppPreferences.createSlot(this@FloatingOverlayService, targetPackage)
                 if (newSlot != null) {
@@ -1967,7 +2068,7 @@ class FloatingOverlayService : Service() {
                     showOverlayToast(loc.getString(R.string.mapping_limit, AppPreferences.MAX_MAPPING_SLOTS))
                 }
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                     rightMargin = dp(4)
                 }
             }
@@ -1975,7 +2076,8 @@ class FloatingOverlayService : Service() {
                 ctx,
                 loc.getString(R.string.mapping_duplicate),
                 BG_ELEVATED,
-                heightDp = 44
+                heightDp = 40,
+                radiusDp = 0
             ) {
                 val dupSlot = AppPreferences.duplicateSlot(this@FloatingOverlayService, targetPackage, activeSlot)
                 if (dupSlot == null) {
@@ -1987,7 +2089,7 @@ class FloatingOverlayService : Service() {
                     showMappingListDialog()
                 }
             }.apply {
-                layoutParams = LinearLayout.LayoutParams(0, dp(44), 1f).apply {
+                layoutParams = LinearLayout.LayoutParams(0, dp(40), 1f).apply {
                     leftMargin = dp(4)
                 }
             }
@@ -1996,11 +2098,7 @@ class FloatingOverlayService : Service() {
             layout.addView(actionRow)
         }
         scroll.addView(layout)
-        val dlg = AlertDialog.Builder(ctx)
-            .setTitle(loc.getString(R.string.menu_switch_mapping))
-            .setView(scroll)
-            .setNegativeButton(loc.getString(R.string.cancel), null)
-            .create()
+        root.addView(scroll, LinearLayout.LayoutParams(LinearLayout.LayoutParams.MATCH_PARENT, LinearLayout.LayoutParams.WRAP_CONTENT))
         showManagedDialog(dlg)
     }
 
@@ -2318,11 +2416,17 @@ class FloatingOverlayService : Service() {
             val selIdx = AppPreferences.POLLING_RATE_VALUES.indexOf(curPoll).takeIf { it >= 0 } ?: 2
             check(300 + selIdx)
         }
+        val loc = localizedContext()
         val edgeGroup = RadioGroup(ctx).apply {
             addView(RadioButton(ctx).apply { id = 200; setText(R.string.edge_off); setTextColor(Color.WHITE) })
             addView(RadioButton(ctx).apply { id = 201; setText(R.string.edge_full_screen); setTextColor(Color.WHITE) })
             addView(RadioButton(ctx).apply { id = 202; setText(R.string.edge_right_screen); setTextColor(Color.WHITE) })
             check(200 + kp.getInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), 0).coerceIn(0, 2))
+        }
+        val restoreGroup = RadioGroup(ctx).apply {
+            addView(RadioButton(ctx).apply { id = 400; text = loc.getString(R.string.fps_cursor_restore_center); setTextColor(Color.WHITE) })
+            addView(RadioButton(ctx).apply { id = 401; text = loc.getString(R.string.fps_cursor_restore_last); setTextColor(Color.WHITE) })
+            check(400 + kp.getInt(KeyPositionManager.fpsCursorRestoreModeKey(targetPackage, activeSlot), 0).coerceIn(0, 1))
         }
 
         layout.addView(makeSectionHeader(ctx, "Trigger & Size"))
@@ -2344,6 +2448,8 @@ class FloatingOverlayService : Service() {
         layout.addView(pollGroup)
         layout.addView(makeSectionHeader(ctx, "Edge Reset"))
         layout.addView(edgeGroup)
+        layout.addView(makeSectionHeader(ctx, loc.getString(R.string.fps_cursor_restore_title)))
+        layout.addView(restoreGroup)
         scroll.addView(layout)
 
         val dlg = AlertDialog.Builder(ctx)
@@ -2366,6 +2472,7 @@ class FloatingOverlayService : Service() {
                     .putFloat(KeyPositionManager.fpsResistanceYKey(targetPackage, activeSlot), etResY.text.toString().toFloatOrNull() ?: 50.0f)
                     .putInt(KeyPositionManager.mousePollingRateKey(targetPackage, activeSlot), pollHz)
                     .putInt(KeyPositionManager.fpsEdgeResetModeKey(targetPackage, activeSlot), (edgeGroup.checkedRadioButtonId - 200).coerceIn(0, 2))
+                    .putInt(KeyPositionManager.fpsCursorRestoreModeKey(targetPackage, activeSlot), (restoreGroup.checkedRadioButtonId - 400).coerceIn(0, 1))
                     .apply()
                 runCatching { ShizukuServiceManager.service?.setPollingRate(pollHz) }
                 pushProfileToEngine()
@@ -2554,8 +2661,8 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
 
         val dlg = AlertDialog.Builder(ctx)
@@ -2563,22 +2670,21 @@ class FloatingOverlayService : Service() {
             .create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header bar
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.macro_editor)
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(TEXT_PRIMARY)
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             isSingleLine = true
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
@@ -2593,16 +2699,24 @@ class FloatingOverlayService : Service() {
             textSize = 11f
             setPadding(dp(6), 0, dp(6), 0)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         val scroll = ScrollView(ctx).apply {
             isVerticalScrollBarEnabled = false
@@ -2955,40 +3069,47 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_setting)
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(TEXT_PRIMARY)
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         val body = LinearLayout(ctx).apply { orientation = LinearLayout.VERTICAL }
 
@@ -3058,6 +3179,7 @@ class FloatingOverlayService : Service() {
         val swRandom = makeSwitchRow(R.string.random_mode, AppPreferences.getRandomMode(this, targetPackage))
         val swShift = makeSwitchRow(R.string.shift_wasd_mode, AppPreferences.getShiftWasdMode(this, targetPackage))
         val swFps = makeSwitchRow(R.string.show_fps, AppPreferences.getShowFps(this, targetPackage))
+        val swMappingName = makeSwitchRow(R.string.show_mapping_name, AppPreferences.getShowMappingName(this, targetPackage))
         val systemPtrOn = runCatching {
             Settings.System.getInt(contentResolver, "pointer_location", 0) != 0
         }.getOrDefault(false)
@@ -3076,6 +3198,7 @@ class FloatingOverlayService : Service() {
         addDivider()
         body.addView(makeSectionHeader(ctx, "Display & Debug"))
         body.addView(swFps)
+        body.addView(swMappingName)
         body.addView(swPtr)
         body.addView(swArea)
         val seekOpacity = addSliderRow(
@@ -3172,6 +3295,7 @@ class FloatingOverlayService : Service() {
             AppPreferences.setRandomJoystickLevel(this, targetPackage, seekJoyRand.progress)
             AppPreferences.setShiftWasdMode(this, targetPackage, swShift.isChecked)
             AppPreferences.setShowFps(this, targetPackage, swFps.isChecked)
+            AppPreferences.setShowMappingName(this, targetPackage, swMappingName.isChecked)
             AppPreferences.setPointerLocation(this, targetPackage, swPtr.isChecked)
             AppPreferences.setCursorAreaLimit(this, targetPackage, swArea.isChecked)
             AppPreferences.setOverlayOpacity(this, targetPackage, seekOpacity.progress)
@@ -3191,7 +3315,7 @@ class FloatingOverlayService : Service() {
             if (swPtr.isChecked != systemPtrOn) {
                 setSystemPointerLocation(swPtr.isChecked)
             }
-            setupFpsOverlay()
+            setupHudStatusOverlay()
             hintsVisible = seekOpacity.progress > 0
             AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
             updateHintsOverlay()
@@ -3219,40 +3343,47 @@ class FloatingOverlayService : Service() {
 
         val root = LinearLayout(ctx).apply {
             orientation = LinearLayout.VERTICAL
-            background = makeCardBg(BG_SURFACE, 14, STROKE_SUBTLE, 1)
-            setPadding(dp(14), dp(14), dp(14), dp(14))
+            background = makeCardBg(BG_SURFACE, 12, STROKE_SUBTLE, 1)
+            setPadding(dp(16), dp(16), dp(16), dp(16))
         }
         val dlg = AlertDialog.Builder(ctx).setView(root).create()
         dlg.window?.setBackgroundDrawableResource(android.R.color.transparent)
 
-        // Header
+        // Borderless typographic header with bottom hairline
         val header = LinearLayout(ctx).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            background = makeCardBg(0xFF1D4ED8.toInt(), 10, ACCENT_FORGE, 1)
-            setPadding(dp(12), 0, dp(6), 0)
+            setPadding(0, 0, 0, dp(8))
             layoutParams = LinearLayout.LayoutParams(
                 LinearLayout.LayoutParams.MATCH_PARENT,
                 dp(44)
-            ).apply { bottomMargin = dp(10) }
+            )
         }
         header.addView(TextView(ctx).apply {
             text = loc.getString(R.string.btn_crosshair)
-            setTextColor(Color.WHITE)
-            textSize = 14f
-            typeface = Typeface.DEFAULT_BOLD
+            setTextColor(TEXT_PRIMARY)
+            textSize = 16f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
             layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
         })
-        header.addView(TextView(ctx).apply {
-            text = "✕"
-            textSize = 15f
-            setTextColor(Color.WHITE)
-            gravity = Gravity.CENTER
+        header.addView(ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
             contentDescription = loc.getString(R.string.close)
-            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+            layoutParams = LinearLayout.LayoutParams(dp(32), dp(32))
             setOnClickListener { dlg.dismiss() }
         })
         root.addView(header)
+        root.addView(
+            View(ctx).apply {
+                setBackgroundColor(STROKE_SUBTLE)
+                layoutParams = LinearLayout.LayoutParams(
+                    LinearLayout.LayoutParams.MATCH_PARENT,
+                    dp(1)
+                ).apply { bottomMargin = dp(12) }
+            }
+        )
 
         // Live preview canvas
         val previewPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -3648,31 +3779,77 @@ class FloatingOverlayService : Service() {
         }
     }
 
-    private fun setupFpsOverlay() {
-        fpsBadge?.let { hudOverlay?.removeView(it) }
-        fpsMonitoring = AppPreferences.getShowFps(this, targetPackage)
+    private fun setupHudStatusOverlay() {
+        hudStatusBar?.let { hudOverlay?.removeView(it) }
+        val showFps = AppPreferences.getShowFps(this, targetPackage)
+        val showMapping = AppPreferences.getShowMappingName(this, targetPackage)
+        fpsMonitoring = showFps
         mainHandler.removeCallbacks(fpsRunnable)
-        if (!inGame || !fpsMonitoring) {
+        if (!inGame || (!showFps && !showMapping)) {
+            hudStatusBar = null
             fpsBadge = null
+            mappingNameBadge = null
             return
         }
-        val tv = TextView(this).apply {
-            text = "0 FPS"
-            textSize = 12f
-            typeface = android.graphics.Typeface.DEFAULT_BOLD
-            fontFeatureSettings = "tnum"
-            includeFontPadding = false
-            contentDescription = "FPS"
+        val bar = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
             isClickable = false
             isFocusable = false
             isFocusableInTouchMode = false
-            setTextColor(0xFFEF4444.toInt())
-            setPadding(dp(10), dp(4), dp(10), dp(4))
-            background = makeCardBg(0xCC050914.toInt(), 999)
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
-        fpsBadge = tv
+        if (showMapping) {
+            val tvMap = TextView(this).apply {
+                text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                includeFontPadding = false
+                maxLines = 1
+                ellipsize = TextUtils.TruncateAt.END
+                maxWidth = dp(160)
+                contentDescription = text
+                isClickable = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setTextColor(TEXT_PRIMARY)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            mappingNameBadge = tvMap
+            bar.addView(tvMap)
+        } else {
+            mappingNameBadge = null
+        }
+        if (showMapping && showFps) {
+            bar.addView(
+                View(this).apply {
+                    setBackgroundColor(STROKE_SUBTLE)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(14))
+                }
+            )
+        }
+        if (showFps) {
+            val tvFps = TextView(this).apply {
+                text = "0 FPS"
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+                includeFontPadding = false
+                contentDescription = "FPS"
+                isClickable = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setTextColor(ACCENT_DANGER)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            fpsBadge = tvFps
+            bar.addView(tvFps)
+        } else {
+            fpsBadge = null
+        }
+        hudStatusBar = bar
         ensureHudOverlay()?.addView(
-            tv,
+            bar,
             FrameLayout.LayoutParams(
                 FrameLayout.LayoutParams.WRAP_CONTENT,
                 FrameLayout.LayoutParams.WRAP_CONTENT,
@@ -3682,7 +3859,9 @@ class FloatingOverlayService : Service() {
                 bottomMargin = dp(12)
             }
         )
-        mainHandler.post(fpsRunnable)
+        if (showFps) {
+            mainHandler.post(fpsRunnable)
+        }
     }
 
     private fun showOverlayToast(message: String) {
@@ -3691,14 +3870,14 @@ class FloatingOverlayService : Service() {
         val tv = TextView(this).apply {
             text = message
             textSize = 13f
-            setTextColor(Color.WHITE)
+            setTextColor(TEXT_PRIMARY)
             gravity = Gravity.CENTER
             includeFontPadding = false
             maxLines = 2
             ellipsize = TextUtils.TruncateAt.END
             elevation = dp(8).toFloat()
             setPadding(dp(18), dp(10), dp(18), dp(10))
-            background = makeCardBg(BG_SURFACE, 999)
+            background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
         toastView = tv
         ensureHudOverlay()?.addView(
@@ -3729,7 +3908,7 @@ class FloatingOverlayService : Service() {
             mainHandler.removeCallbacks(bubbleAutoTuckRunnable)
         }
         crosshairView?.visibility = inGameVis
-        fpsBadge?.visibility = inGameVis
+        hudStatusBar?.visibility = inGameVis
         if (!inGame) {
             lastCursorVisible = false
             cursorIcon?.visibility = View.GONE
