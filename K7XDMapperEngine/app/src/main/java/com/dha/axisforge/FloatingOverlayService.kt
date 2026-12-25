@@ -3716,33 +3716,6 @@ class FloatingOverlayService : Service() {
             isFocusableInTouchMode = false
             background = makeCardBg(BG_SURFACE, 0, STROKE_SUBTLE, 1)
         }
-        if (showFps) {
-            val tvFps = TextView(this).apply {
-                text = "0 FPS"
-                textSize = 12f
-                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
-                fontFeatureSettings = "tnum"
-                includeFontPadding = false
-                contentDescription = "FPS"
-                isClickable = false
-                isFocusable = false
-                isFocusableInTouchMode = false
-                setTextColor(ACCENT_DANGER)
-                setPadding(dp(10), dp(4), dp(10), dp(4))
-            }
-            fpsBadge = tvFps
-            bar.addView(tvFps)
-        } else {
-            fpsBadge = null
-        }
-        if (showFps && showMapping) {
-            bar.addView(
-                View(this).apply {
-                    setBackgroundColor(STROKE_SUBTLE)
-                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(14))
-                }
-            )
-        }
         if (showMapping) {
             val tvMap = TextView(this).apply {
                 text = AppPreferences.getSlotName(this@FloatingOverlayService, targetPackage, activeSlot)
@@ -3763,6 +3736,33 @@ class FloatingOverlayService : Service() {
             bar.addView(tvMap)
         } else {
             mappingNameBadge = null
+        }
+        if (showMapping && showFps) {
+            bar.addView(
+                View(this).apply {
+                    setBackgroundColor(STROKE_SUBTLE)
+                    layoutParams = LinearLayout.LayoutParams(dp(1), dp(14))
+                }
+            )
+        }
+        if (showFps) {
+            val tvFps = TextView(this).apply {
+                text = "0 FPS"
+                textSize = 12f
+                typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+                fontFeatureSettings = "tnum"
+                includeFontPadding = false
+                contentDescription = "FPS"
+                isClickable = false
+                isFocusable = false
+                isFocusableInTouchMode = false
+                setTextColor(ACCENT_DANGER)
+                setPadding(dp(10), dp(4), dp(10), dp(4))
+            }
+            fpsBadge = tvFps
+            bar.addView(tvFps)
+        } else {
+            fpsBadge = null
         }
         hudStatusBar = bar
         ensureHudOverlay()?.addView(
