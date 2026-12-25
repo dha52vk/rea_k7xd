@@ -1223,6 +1223,7 @@ class FloatingOverlayService : Service() {
         root.alpha = opacity
 
         positions.forEach { pos ->
+            if (pos.key == "KEY_SWITCH_MAPPING") return@forEach
             val defaultSz = if (pos.key == "KEY_WASD_JOYSTICK") dp(130) else dp(44)
             val baseSz = resolveWidgetSizePx(pos, defaultSz)
             val sz = (baseSz * scale).toInt().coerceIn(dp(20), 600)
@@ -1378,8 +1379,9 @@ class FloatingOverlayService : Service() {
             }
         }
 
-        // Render mapped positions
+        // Render mapped positions (skip legacy KEY_SWITCH_MAPPING now managed in overlay settings)
         positions.toList().forEachIndexed { idx, pos ->
+            if (pos.key == "KEY_SWITCH_MAPPING") return@forEachIndexed
             val tag = "pos_$idx"
             val isSelected = (selectedWidgetTag == tag)
             val label = when (pos.key) {
@@ -1788,17 +1790,7 @@ class FloatingOverlayService : Service() {
                 selectedWidgetTag = "rt_${releaseTaps.lastIndex}"
                 rebuildEditorViews()
             }
-            addTile("swap", R.string.menu_switch_mapping, R.string.palette_desc_swap, 0xFFFBBF24.toInt(), 3, 1) {
-                val existingIdx = positions.indexOfFirst { it.key == "KEY_SWITCH_MAPPING" }
-                if (existingIdx < 0) {
-                    positions.add(KeyPositionManager.KeyPosition("KEY_SWITCH_MAPPING", 15f, 25f, dp(52)))
-                    selectedWidgetTag = "pos_${positions.lastIndex}"
-                } else {
-                    selectedWidgetTag = "pos_$existingIdx"
-                }
-                rebuildEditorViews()
-            }
-            addTile("hide", R.string.menu_hide_overlay, R.string.palette_desc_hide, 0xFFBA68C8.toInt(), 4, 0, colSpan = 2) {
+            addTile("hide", R.string.menu_hide_overlay, R.string.palette_desc_hide, 0xFFBA68C8.toInt(), 3, 1) {
                 val existingIdx = positions.indexOfFirst { it.key == "KEY_HIDE_OVERLAY" }
                 if (existingIdx < 0) {
                     positions.add(KeyPositionManager.KeyPosition("KEY_HIDE_OVERLAY", 25f, 25f, dp(52)))
@@ -3252,6 +3244,87 @@ class FloatingOverlayService : Service() {
         ) { "$it" }
         body.addView(swShift)
 
+        // Switch mapping shortcut key setting (Hallmark Darkroom 0dp flat segmented control)
+        var pendingSwitchKey = AppPreferences.getSwitchKey(this, targetPackage)
+        val switchKeyRow = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.MATCH_PARENT,
+                dp(44)
+            ).apply { topMargin = dp(4) }
+        }
+        switchKeyRow.addView(TextView(ctx).apply {
+            text = loc.getString(R.string.menu_switch_mapping)
+            setTextColor(TEXT_PRIMARY)
+            textSize = 13f
+            typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+            layoutParams = LinearLayout.LayoutParams(0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f)
+        })
+        val switchKeySeg = LinearLayout(ctx).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            background = makeCardBg(BG_ELEVATED, 0, STROKE_SUBTLE, 1)
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                dp(36)
+            )
+        }
+        val switchKeyBtn = TextView(ctx).apply {
+            textSize = 12f
+            typeface = Typeface.MONOSPACE
+            fontFeatureSettings = "tnum"
+            gravity = Gravity.CENTER
+            minWidth = dp(76)
+            setPadding(dp(12), 0, dp(12), 0)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(
+                LinearLayout.LayoutParams.WRAP_CONTENT,
+                LinearLayout.LayoutParams.MATCH_PARENT
+            )
+        }
+        val switchKeyDivider = View(ctx).apply {
+            setBackgroundColor(STROKE_SUBTLE)
+            layoutParams = LinearLayout.LayoutParams(dp(1), LinearLayout.LayoutParams.MATCH_PARENT)
+        }
+        val switchKeyClear = ImageView(ctx).apply {
+            setImageResource(R.drawable.ic_af_close)
+            setColorFilter(TEXT_MUTED)
+            setPadding(dp(8), dp(8), dp(8), dp(8))
+            contentDescription = loc.getString(R.string.remove)
+            isClickable = true
+            isFocusable = true
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36))
+        }
+        fun refreshSwitchKeyUi() {
+            val hasKey = pendingSwitchKey.isNotEmpty()
+            switchKeyBtn.text = if (hasKey) {
+                EvdevKeyMapper.toShortLabel(pendingSwitchKey)
+            } else {
+                loc.getString(R.string.switch_mapping_key_unset)
+            }
+            switchKeyBtn.setTextColor(if (hasKey) ACCENT_PRIMARY else TEXT_MUTED)
+            switchKeyDivider.visibility = if (hasKey) View.VISIBLE else View.GONE
+            switchKeyClear.visibility = if (hasKey) View.VISIBLE else View.GONE
+        }
+        switchKeyBtn.setOnClickListener {
+            showKeyCaptureDialog(loc.getString(R.string.menu_switch_mapping), allowLeftClick = false) { newKey ->
+                pendingSwitchKey = newKey
+                refreshSwitchKeyUi()
+            }
+        }
+        switchKeyClear.setOnClickListener {
+            pendingSwitchKey = ""
+            refreshSwitchKeyUi()
+        }
+        refreshSwitchKeyUi()
+        switchKeySeg.addView(switchKeyBtn)
+        switchKeySeg.addView(switchKeyDivider)
+        switchKeySeg.addView(switchKeyClear)
+        switchKeyRow.addView(switchKeySeg)
+        body.addView(switchKeyRow)
+
         addDivider()
         body.addView(makeSectionHeader(ctx, "Display & Debug"))
         body.addView(swFps)
@@ -3351,6 +3424,7 @@ class FloatingOverlayService : Service() {
             AppPreferences.setRandomMode(this, targetPackage, swRandom.isChecked)
             AppPreferences.setRandomJoystickLevel(this, targetPackage, seekJoyRand.progress)
             AppPreferences.setShiftWasdMode(this, targetPackage, swShift.isChecked)
+            AppPreferences.setSwitchKey(this, targetPackage, pendingSwitchKey)
             AppPreferences.setShowFps(this, targetPackage, swFps.isChecked)
             AppPreferences.setShowMappingName(this, targetPackage, swMappingName.isChecked)
             AppPreferences.setPointerLocation(this, targetPackage, swPtr.isChecked)
@@ -3373,6 +3447,7 @@ class FloatingOverlayService : Service() {
                 setSystemPointerLocation(swPtr.isChecked)
             }
             setupHudStatusOverlay()
+            pushProfileToEngine()
             hintsVisible = seekOpacity.progress > 0
             AppPreferences.setHintsVisible(this, targetPackage, hintsVisible)
             updateHintsOverlay()

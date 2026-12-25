@@ -156,6 +156,7 @@ Default [ms]: 50"</string>
     <string name="menu_radial">Radial</string>
     <string name="menu_release_tap">Release tap</string>
     <string name="menu_switch_mapping">Switch mapping</string>
+    <string name="switch_mapping_key_unset">Not set</string>
     <string name="menu_tap">Tap</string>
     <string name="menu_title">AxisForge</string>
     <string name="menu_wasd">Joystick</string>

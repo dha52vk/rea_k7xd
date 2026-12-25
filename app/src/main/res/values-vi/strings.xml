@@ -141,6 +141,7 @@ onrelease — các dòng sau chạy khi nhả"</string>
     <string name="menu_radial">Xoay tự do</string>
     <string name="menu_release_tap">Thả tap</string>
     <string name="menu_switch_mapping">Đổi mapping</string>
+    <string name="switch_mapping_key_unset">Chưa đặt</string>
     <string name="menu_tap">Tap</string>
     <string name="menu_wasd">Joystick</string>
     <string name="palette_title">Công cụ nút</string>
